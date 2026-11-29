@@ -57,7 +57,7 @@ Duckweed's Aeldara is a printed-book look: parchment, ink, and two accents, wine
 | Connections | A dropdown: Hallways / Doorways | How most rooms are joined |
 | Connection randomization | 0-100 (default 14) | % chance that a connection uses the other type. 14 is about 1 in 7; 0 never mixes; 50 is an even mix; 100 flips every connection |
 | Hallway types | short, spine, curly, branching (default on the page: Short, Spine and Branching) | Which kinds of hallway may be built; see below. At least one of short, spine and curly must be on wherever hallways can occur at all. Every type that is on is used at least once in the dungeon: the builder favours a type that has not turned up yet, and builds the dungeon again (a few times, from other numbers) if one still has not. This holds where hallways can occur at all and the dungeon has hallways enough; a Gauntlet has no spines, and Radial and Main St. have few hallways, so they cannot always manage it |
-| Hallway width | Whole number 1–10 (default 1) | How many squares across the generated hallways are. A wide hallway is a band that many squares across, with a full square at each bend; rooms still open onto it through a single door square, as before. The spacing rules stay the same, so the dungeon simply comes out bigger, and at wide settings a small or tightly packed dungeon may fit fewer rooms than asked for (the page says so). Hallways you draw yourself in Edit mode, or add with the MCP server's `edit_dungeon`, are always 1 wide |
+| Hallway width | Whole number 1–10 (default 2, so 10 ft) | How many squares across the generated hallways are. A wide hallway is a band that many squares across, with a full square at each bend; rooms still open onto it through a single door square, as before. The spacing rules stay the same, so the dungeon simply comes out bigger, and at wide settings a small or tightly packed dungeon may fit fewer rooms than asked for (the page says so). Hallways you draw yourself in Edit mode, or add with the MCP server's `edit_dungeon`, are always 1 wide. The page started at 1 until November 2026 (link version 1); a link from before then leaves the width out and still builds 5 ft hallways (see *Share and export*) |
 | Hallway doors | A dropdown: None / Less / More / All (default All on the page) | How many of a hallway's openings into rooms have a door rather than an open archway: none, about 1 in 3, about 2 in 3, or all. Doorway connections always have a door. Changing it only adds or removes doors: with the same seed the rooms and hallways stay put |
 | Seed (optional) | any text | Same inputs + same seed = identical dungeon. If the box is blank when you press **Generate Dungeon**, the seed that was used is put in the box, so you can keep it, change it or share it; the next Generate then rebuilds that same dungeon, so clear the box (or use **Random Dungeon**, which ignores whatever is in the box, builds a new dungeon and puts its seed in the box) for a new one. The first dungeon, drawn when the page opens, does not fill the box |
 
@@ -477,7 +477,9 @@ theme is about the viewer, not the dungeon, so a share link does not hold it and
   a new dungeon.
 - The settings are stored in the browser's `localStorage` under `dungeonMaker.settings`,
   as the same text a share link holds (so they are read as forgivingly: anything that is not
-  valid is dropped and the usual value is used). Nothing is sent anywhere. If the browser
+  valid is dropped and the usual value is used). Unlike a link, remembered settings follow the page's starting values: an
+  input you changed is kept, and one left at its starting value takes the new one when a starting value changes (so the
+  10 ft hallway width reaches settings remembered before it). Nothing is sent anywhere. If the browser
   blocks storage (private windows, a local file in some browsers), the page works as before
   and nothing is remembered. Clearing the site's data forgets them.
 
@@ -532,6 +534,18 @@ At the bottom of the Export column (Share & export). All of it is made in the pa
   the form now, so change something and press Generate first if you want a link to that.
   If the browser will not let the page use the clipboard, the link appears in a box to
   copy by hand. Making any new dungeon takes the link out of the address bar.
+- **Links keep working across versions of the page.** A link leaves out every input at its starting value, so every
+  link starts with `v=` and the version of the starting values it was made with (version 2 today). When a starting value
+  changes, the page reads each link with the starting values of its own version, so the link builds what it built when it
+  was made. Links from before versions were added have no `v=` and are read as version 1. So far one starting value has
+  changed: the hallway width, from 1 (5 ft) in version 1 to 2 (10 ft) in version 2, so an old link with no width still
+  builds 5 ft hallways. A link from a newer version of the page than the one opening it (an old copy, cached or saved) is
+  still opened, with a note under the map saying it may not come out the same.
+- What versions cannot cover is a change to how dungeons are built: a link holds the inputs and the seed, not the map, so
+  a change to the generator could build a different dungeon from the same link. To stop that happening by accident, the
+  tests keep a set of real links (`tests/pinned-links.json`) with a fingerprint of the dungeon each one built when it was
+  pinned, and fail if any of them builds something else. The version 1 set was written and fingerprinted by the page as it
+  was before versions. Edits made by hand are not in a link either (see *Remembered settings*).
 - **Picture (PNG)** saves the whole map, not just the part on screen, as `dungeon-<seed>.png`.
   It is drawn bigger than the screen (about 4000 pixels on the long side, but never less
   than 8 pixels a square, so a very large dungeon gives a larger file) so it stays sharp
@@ -659,6 +673,8 @@ mcp/lib/describe.js      a dungeon in words, by the numbers on the map
 mcp/lib/store.js         dungeons in use, saving and opening files
 tests/mcp.js             tests of the server:  node tests/mcp.js  (after npm install in mcp/)
 tools/update-tile-catalog.js  copies the Dungeon Tiles catalog into src/tiles-catalog.js, from GitHub or a local file (run by hand)
+tools/pin-links.js       checks the pinned links in tests/pinned-links.json (node tools/pin-links.js); --add pins a new version's links
+tests/pinned-links.json  real share links and a fingerprint of the dungeon each builds, checked by tests/run.js
 ```
 
 `DM.generateDungeon(params)` returns plain JSON-serialisable data, which is what

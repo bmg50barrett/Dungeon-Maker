@@ -17,26 +17,56 @@
 (function () {
   const DM = (globalThis.DM = globalThis.DM || {});
 
+  /**
+   * The page's starting values, version by version. Every link names the version it was made with (v=N), and leaves out each
+   * input that has that version's starting value, so a link is read with the starting values it was made with and keeps
+   * building the same dungeon after the page's starting values change. A link with no version is version 1: links from before
+   * versions were added, which used the version 1 values.
+   *
+   * To change a starting value: add a version at the end, naming only what changed, and change index.html (and the MCP server's
+   * APP_DEFAULTS) to match, then pin the new version's links with `node tools/pin-links.js --add`. Never edit an earlier version:
+   * links made with it would change. tests/run.js pins each version's starting values and links.
+   */
+  const VERSIONS = [
+    {
+      v: 1,
+      values: {
+        roomCount: 12,
+        avgRoomSize: 30,
+        minRoomWidth: 3,
+        minRoomLength: 3,
+        sizeVariance: 30,
+        spacing: 'compact',
+        layout: 'random',
+        roomShapes: ['rect', 'chamfer'],
+        connectionType: 'hall',
+        connectionRandomness: 14,
+        hallTypes: ['short', 'spine', 'branching'],
+        hallDoors: 'all',
+        hallWidth: 1,
+        levels: 1,
+        levelStairs: 1,
+        entrances: 1,
+        edgeEntrancesOnly: true,
+      },
+    },
+    { v: 2, date: '2026-11', changes: { hallWidth: 2 }, note: 'hallways start 2 squares (10 ft) wide' },
+  ];
+  const LINK_VERSION = VERSIONS[VERSIONS.length - 1].v;
+
+  /** The starting values of version v (the latest if v is unknown or newer than this page knows). */
+  function startingValues(v = LINK_VERSION) {
+    const out = {};
+    for (const step of VERSIONS) {
+      if (step.v > v) break;
+      Object.assign(out, step.values || {}, step.changes || {});
+    }
+    for (const k of Object.keys(out)) if (Array.isArray(out[k])) out[k] = out[k].slice();
+    return out;
+  }
+
   /** What the page starts with (see index.html; tests/mcp.js checks these against it, and against the MCP server's own copy). */
-  const FORM_DEFAULTS = {
-    roomCount: 12,
-    avgRoomSize: 30,
-    minRoomWidth: 3,
-    minRoomLength: 3,
-    sizeVariance: 30,
-    spacing: 'compact',
-    layout: 'random',
-    roomShapes: ['rect', 'chamfer'],
-    connectionType: 'hall',
-    connectionRandomness: 14,
-    hallTypes: ['short', 'spine', 'branching'],
-    hallDoors: 'all',
-    hallWidth: 1,
-    levels: 1,
-    levelStairs: 1,
-    entrances: 1,
-    edgeEntrancesOnly: true,
-  };
+  const FORM_DEFAULTS = startingValues(LINK_VERSION);
 
   /** A fresh copy of the page's starting values, to change as you like. */
   function formDefaults() {
@@ -44,8 +74,8 @@
   }
 
   /** Is this the usual value for the input? (Typed text counts: '12' is the usual 12. A list is the same whatever its order.) */
-  function isUsual(name, value) {
-    const usual = FORM_DEFAULTS[name];
+  function isUsual(name, value, usualValues = FORM_DEFAULTS) {
+    const usual = usualValues[name];
     if (Array.isArray(usual)) return Array.isArray(value) && [...value].sort().join() === [...usual].sort().join();
     return String(value) === String(usual);
   }
@@ -76,7 +106,8 @@
    * @param {object} [state.display] { labelPosition, showGrid, showLabels, colors: { categoryId: '#rrggbb' } }
    */
   function encodeShare({ params = {}, display = {} } = {}) {
-    const parts = [];
+    // every link starts with the version of the starting values it leaves out (see VERSIONS)
+    const parts = [`v=${LINK_VERSION}`];
     // an input is left out when it has the usual value (or none)
     // Tile mode sets the room size, shape and hallway width itself, so a tile-mode link leaves those out: opening it gives the
     // same dungeon (tile mode sets them again), and switching tile mode off afterwards goes back to the usual room settings.
@@ -131,15 +162,24 @@
    *   link names: the rest have their usual values (DM.formDefaults()).
    *   display: { labelPosition?, showGrid?, showLabels?, colors: { categoryId: '#rrggbb' } }
    */
-  function decodeShare(text) {
+  /**
+   * Read a link (or kept settings) back into the inputs it names.
+   * For a link, an input it leaves out had its version's starting value: where that differs from today's, the form gets the
+   * link's value, so the link builds what it built when it was made. Kept settings are what the page was set to, not a promise of
+   * a dungeon, so with `kept` an input left at its starting value takes today's (only what was changed is kept).
+   * @returns {{ form, display, hasSettings, version, newer }}  newer: made by a later version of the page than this one
+   */
+  function decodeShare(text, { kept = false } = {}) {
     const form = {};
     const display = { colors: {} };
     let q;
     try {
       q = new URLSearchParams(String(text || '').replace(/^[#?]/, ''));
     } catch (err) {
-      return { form, display, hasSettings: false };
+      return { form, display, hasSettings: false, version: 1, newer: false };
     }
+    const vText = q.get('v');
+    const version = vText !== null && /^\d{1,4}$/.test(vText) && Number(vText) >= 1 ? Number(vText) : 1;
     // accept a value only if the generator accepts it (checked on its own, among inputs that are fine)
     const accept = (name, value) => {
       const errors = DM.validateParams({ ...BASE, [name]: value }).errors;
@@ -180,7 +220,14 @@
     }
 
     const hasSettings = Object.keys(form).length > 0 || Object.keys(display).some((k) => k !== 'colors') || Object.keys(display.colors).length > 0;
-    return { form, display, hasSettings };
+    // an input the link left out had the starting value of the link's version; where that is not today's, say so in the form
+    if (hasSettings && !kept) {
+      const then = startingValues(version);
+      for (const [name, value] of Object.entries(then)) {
+        if (form[name] === undefined && !isUsual(name, value)) form[name] = Array.isArray(value) ? value.slice() : value;
+      }
+    }
+    return { form, display, hasSettings, version, newer: version > LINK_VERSION };
   }
 
   const KEPT_VERSION = 1;
@@ -235,6 +282,9 @@
 
   DM.FORM_DEFAULTS = FORM_DEFAULTS;
   DM.formDefaults = formDefaults;
+  DM.LINK_VERSION = LINK_VERSION;
+  DM.LINK_VERSIONS = VERSIONS;
+  DM.startingValues = startingValues;
   DM.encodeShare = encodeShare;
   DM.decodeShare = decodeShare;
   DM.encodeKept = encodeKept;

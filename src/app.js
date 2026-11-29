@@ -970,7 +970,7 @@
    * fillSeed is for the Generate Dungeon button: if the seed box was blank, it is filled in
    * with the seed the new dungeon was built from, so that seed can be kept, changed or shared.
    */
-  function generate({ randomSeed = false, fromLink = false, fillSeed = false } = {}) {
+  function generate({ randomSeed = false, fromLink = false, fillSeed = false, note = '' } = {}) {
     const raw = readParams();
     if (randomSeed) raw.seed = '';
     const check = DM.validateParams(raw);
@@ -1007,6 +1007,7 @@
         builtMs = ms;
         showFloor();
         showSummary(dungeon, ms);
+        if (note) $('summary').insertAdjacentHTML('beforeend', `<p class="warn">${escapeHtml(note)}</p>`);
         if (namePanelOpen()) showRoomNames(dungeon);
         setExportStatus('');
         if (!firstBuild) saveDungeon(); // (a new dungeon has no edits: the kept one goes)
@@ -1555,7 +1556,9 @@
     if (!link.hasSettings) return false;
     applyForm(link.form);
     applyDisplay(link.display);
-    generate({ fromLink: true });
+    // a link from a later version of the page than this one (an old copy of the page, cached or saved) may not build the same
+    const note = link.newer ? 'This link was made with a newer version of Dungeon Maker than this page. Reload the page to get the latest version, or the dungeon may not come out the same.' : '';
+    generate({ fromLink: true, note });
     return true;
   }
 
@@ -1602,7 +1605,7 @@
     } catch (err) {
       return false;
     }
-    const kept = DM.decodeShare(text);
+    const kept = DM.decodeShare(text, { kept: true });
     if (!kept.hasSettings) return false;
     delete kept.form.seed;
     applyForm(kept.form);
