@@ -85,7 +85,8 @@ const ENCOUNTERS = {
     chance: { type: 'string', enum: ['wilderness', 'dangerous', 'treacherous', 'certain'], description: 'How likely a room is to have something: wilderness 1 in 6, dangerous 1 in 3 (default), treacherous 1 in 2, certain every room.' },
     zone: { type: 'string', description: 'The roller\'s faction zone, such as neutral (default), hobgoblin, bandits, coville, dwarves or covenant.' },
     gang: { type: 'string', description: 'For the bandits zone: kingless (default), redpike, knaves or brackenlow.' },
-    table: { type: 'string', description: "The roller's 2d6 table, which sets the theme: coville (its overland table, the default), crypt, underdark, hideout (bandit hideout, the zone's gang), temple (fiendish temple), lair (monster lair) or vault (arcane vault)." },
+    table: { type: 'string', description: "The roller's 2d6 table, which sets the theme: coville (its overland table, the default), crypt, underdark, hideout (bandit hideout, the zone's gang), temple (fiendish temple), lair (monster lair), vault (arcane vault) or wilds (any creature; best with env)." },
+    env: { type: 'string', description: 'An environment the creatures live in, which the roller\'s filtered themes keep to: arctic, coastal, desert, forest, grassland, hill, mountain, planar, swamp, underdark, underwater or urban (default: any).' },
     types: { type: 'array', items: { type: 'string' }, maxItems: 20, description: 'Keep the creatures to these types, such as ["undead", "ooze"] (default: every type). A table line that can give none of them is rolled again.' },
   },
   additionalProperties: false,
@@ -109,6 +110,7 @@ function readEncounters(v) {
   if (!E.GANGS[s.gang]) throw new ToolError(`"${s.gang}" is not one of the roller's gangs: ${Object.keys(E.GANGS).join(', ')}.`);
   const tables = E.TABLES ? Object.keys(E.TABLES) : ['coville'];
   if (!tables.includes(s.table)) throw new ToolError(`"${s.table}" is not one of the roller's tables: ${tables.join(', ')}.`);
+  if (s.env && !(E.ENVIRONMENTS || []).includes(s.env)) throw new ToolError(`"${s.env}" is not an environment the roller knows${E.ENVIRONMENTS ? `: ${E.ENVIRONMENTS.join(', ')}` : ' (update your copy of the roller)'}.`);
   const bad = s.types.filter((t) => !(E.CREATURE_TYPES || []).includes(t));
   if (bad.length) throw new ToolError(`Not a creature type the roller knows: ${bad.join(', ')}.${E.CREATURE_TYPES ? ` They are: ${E.CREATURE_TYPES.join(', ')}.` : ' (This copy of the roller is too old for type filters: update it.)'}`);
   return { settings: s, E };

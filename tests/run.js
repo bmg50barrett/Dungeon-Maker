@@ -4832,6 +4832,8 @@ console.log('== statistics');
   if (!themed.endsWith('&enc=1&enct=crypt&ency=ooze,undead')) fail('encounters', `table and types in a link: ${themed}`);
   const themedBack = DM.decodeShare(themed).encounters.settings;
   if (themedBack.table !== 'crypt' || themedBack.types.join() !== 'ooze,undead') fail('encounters', `table and types read back wrong: ${JSON.stringify(themedBack)}`);
+  const env = DM.decodeShare(DM.encodeShare({ params: { seed: 5 }, encounters: { settings: { on: true, table: 'wilds', env: 'swamp' } } })).encounters.settings;
+  if (env.env !== 'swamp' || env.table !== 'wilds') fail('encounters', `environment in a link read back wrong: ${JSON.stringify(env)}`);
   if (DM.decodeShare('v=2&seed=5').encounters !== null) fail('encounters', 'a link without enc=1 has no encounters');
   if (JSON.stringify(DM.parseParty('3, 3 4')) !== '[3,3,4]' || DM.parseParty('3, 21') !== null || DM.parseParty('') !== null) fail('encounters', 'party levels are read wrong');
 

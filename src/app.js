@@ -758,6 +758,8 @@
     fill('encGang', gangs, encSettings.gang);
     const tables = roller && roller.TABLES ? Object.entries(roller.TABLES).map(([k, t]) => [k, t.name]) : [['coville', 'Coville overland']];
     fill('encTable', tables, encSettings.table);
+    const envs = roller && roller.ENVIRONMENTS ? roller.ENVIRONMENTS : ['underdark'];
+    fill('encEnv', [['', 'Any'], ...envs.map((k) => [k, k.charAt(0).toUpperCase() + k.slice(1)])], encSettings.env);
     if (roller && roller.TABLES && roller.TABLES[encSettings.table]) $('encTable').title = roller.TABLES[encSettings.table].text;
     // the creature types: the roller's list (none ticked means every type)
     const types = roller && roller.CREATURE_TYPES ? roller.CREATURE_TYPES : ENC_TYPES;
@@ -812,7 +814,7 @@
     if (!party) return;
     $('encParty').removeAttribute('aria-invalid');
     const types = [...$('encTypes').querySelectorAll('input:checked')].map((i) => i.value);
-    encSettings = DM.cleanEncounterSettings({ on: $('encOn').checked, party, difficulty: $('encDifficulty').value, chance: $('encChance').value, zone: $('encZone').value, gang: $('encGang').value, table: $('encTable').value, types });
+    encSettings = DM.cleanEncounterSettings({ on: $('encOn').checked, party, difficulty: $('encDifficulty').value, chance: $('encChance').value, zone: $('encZone').value, gang: $('encGang').value, table: $('encTable').value, types, env: $('encEnv').value });
     showEncounterSettings();
     saveSettings();
     applyEncounters(DM.current);
@@ -820,7 +822,7 @@
   }
   $('encOn').addEventListener('change', readEncounterSettings);
   $('encParty').addEventListener('change', readEncounterSettings);
-  for (const id of ['encDifficulty', 'encChance', 'encZone', 'encGang', 'encTable']) $(id).addEventListener('change', readEncounterSettings);
+  for (const id of ['encDifficulty', 'encChance', 'encZone', 'encGang', 'encTable', 'encEnv']) $(id).addEventListener('change', readEncounterSettings);
 
   const linkText = (text, href) => {
     const a = document.createElement('a');
