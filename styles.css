@@ -658,6 +658,7 @@ input[aria-invalid='true'] { border-color: var(--heading); box-shadow: inset 0 0
   text-shadow: 0 0 2px var(--c-room, var(--tint2)), 0 0 2px var(--c-room, var(--tint2)), 0 0 3px var(--c-room, var(--tint2));
 }
 .sw-entrance { width: 16px; height: 8px; margin: 0 3px; background: var(--c-entrance, var(--wine)); border-color: var(--c-entrance-line, var(--ink)); }
+.sw-encounter { width: 10px; height: 10px; margin: 0 6px 0 6px; border: 0; background: var(--c-arrow, var(--wine)); transform: rotate(45deg); }
 .sw-stairs {
   width: 16px;
   height: 14px;
@@ -838,6 +839,25 @@ input[aria-invalid='true'] { border-color: var(--heading); box-shadow: inset 0 0
 .room-name-row label { font-variant-numeric: tabular-nums; font-weight: 600; text-align: right; color: var(--heading); }
 .room-name-row input { min-width: 0; min-height: 36px; font-size: 15px; }
 .room-name-empty { grid-column: 1 / -1; color: var(--muted); }
+/* the Encounters panel: the settings in a row of small fields, then one entry for each room */
+.encounter-roller { flex: none; margin: 0 0 8px; font-size: 14.5px; color: var(--muted); }
+.encounter-roller .warn { color: var(--wine); }
+.encounter-settings { flex: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 4px 14px; align-items: end; }
+.encounter-settings .toggle-field { grid-column: 1 / -1; }
+.encounter-settings .hint { margin: 2px 0 0; font-size: 13px; }
+.encounter-settings input[type='text'] { width: 100%; min-width: 0; }
+.encounter-settings[aria-disabled='true'] { opacity: 0.55; }
+.encounter-actions { flex: none; display: flex; gap: 16px; padding: 6px 0; margin-bottom: 6px; border-bottom: 1px solid var(--gold); }
+.encounter-list { flex: 1; min-height: 0; overflow-y: auto; padding: 2px 6px 6px 0; }
+.encounter-row { display: grid; grid-template-columns: 2.6em 1fr auto; gap: 4px 10px; align-items: start; padding: 6px 0; border-bottom: 1px solid var(--tint); }
+.encounter-row .tag { font-variant-numeric: tabular-nums; font-weight: 600; text-align: right; color: var(--heading); }
+.encounter-row .what { min-width: 0; }
+.encounter-row .what b { color: var(--heading); font-weight: 600; }
+.encounter-row .what .sub { display: block; font-size: 14px; color: var(--muted); }
+.encounter-row .what a { color: inherit; }
+.encounter-row.none .what { color: var(--muted); }
+.encounter-row button { align-self: center; }
+
 
 /* the tool picked */
 .edit-tools button { font-size: 15px; }

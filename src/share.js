@@ -104,8 +104,9 @@
    * @param {object} state
    * @param {object} state.params   the dungeon's validated inputs (dungeon.params, which includes the seed)
    * @param {object} [state.display] { labelPosition, showGrid, showLabels, colors: { categoryId: '#rrggbb' } }
+   * @param {object} [state.encounters] { settings, rerolls } (see src/encounters.js): only named when switched on
    */
-  function encodeShare({ params = {}, display = {} } = {}) {
+  function encodeShare({ params = {}, display = {}, encounters = null } = {}) {
     // every link starts with the version of the starting values it leaves out (see VERSIONS)
     const parts = [`v=${LINK_VERSION}`];
     // an input is left out when it has the usual value (or none)
@@ -141,6 +142,8 @@
     if (params.spacing && differs('spacing')) parts.push(pair('spacing', params.spacing));
     if (params.layout && differs('layout')) parts.push(pair('layout', params.layout));
     if (params.seed !== undefined && params.seed !== null && String(params.seed) !== '') parts.push(pair('seed', params.seed));
+    // the encounters in the rooms (see src/encounters.js): they do not change the map
+    if (DM.encodeEncounters) for (const [key, value] of DM.encodeEncounters(encounters)) parts.push(pair(key, value));
 
     // how it is drawn: only what is not the usual
     if (display.labelPosition && display.labelPosition !== 'inside') parts.push(pair('label', display.labelPosition));
@@ -167,7 +170,8 @@
    * For a link, an input it leaves out had its version's starting value: where that differs from today's, the form gets the
    * link's value, so the link builds what it built when it was made. Kept settings are what the page was set to, not a promise of
    * a dungeon, so with `kept` an input left at its starting value takes today's (only what was changed is kept).
-   * @returns {{ form, display, hasSettings, version, newer }}  newer: made by a later version of the page than this one
+   * @returns {{ form, display, encounters, hasSettings, version, newer }}  newer: made by a later version of the page than this one;
+   *   encounters: { settings, rerolls } when the link switches encounters on, else null
    */
   function decodeShare(text, { kept = false } = {}) {
     const form = {};
@@ -176,7 +180,7 @@
     try {
       q = new URLSearchParams(String(text || '').replace(/^[#?]/, ''));
     } catch (err) {
-      return { form, display, hasSettings: false, version: 1, newer: false };
+      return { form, display, encounters: null, hasSettings: false, version: 1, newer: false };
     }
     const vText = q.get('v');
     const version = vText !== null && /^\d{1,4}$/.test(vText) && Number(vText) >= 1 ? Number(vText) : 1;
@@ -219,7 +223,8 @@
       if (hex !== null && /^[0-9a-f]{6}$/i.test(hex)) display.colors[cat.id] = `#${hex.toLowerCase()}`;
     }
 
-    const hasSettings = Object.keys(form).length > 0 || Object.keys(display).some((k) => k !== 'colors') || Object.keys(display.colors).length > 0;
+    const encounters = DM.decodeEncounters ? DM.decodeEncounters(q) : null;
+    const hasSettings = Object.keys(form).length > 0 || Object.keys(display).some((k) => k !== 'colors') || Object.keys(display.colors).length > 0 || !!encounters;
     // an input the link left out had the starting value of the link's version; where that is not today's, say so in the form
     if (hasSettings && !kept) {
       const then = startingValues(version);
@@ -227,7 +232,7 @@
         if (form[name] === undefined && !isUsual(name, value)) form[name] = Array.isArray(value) ? value.slice() : value;
       }
     }
-    return { form, display, hasSettings, version, newer: version > LINK_VERSION };
+    return { form, display, encounters, hasSettings, version, newer: version > LINK_VERSION };
   }
 
   const KEPT_VERSION = 1;

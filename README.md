@@ -522,6 +522,36 @@ are reached by stairs only.
   (the link rebuilds the dungeon from its settings and seed).
 - A share link holds `levels` and `lstairs` (stairs between levels), and rebuilds every floor from them.
 
+## Encounters
+
+The **Encounters** button on the map opens a panel that puts an encounter in the rooms, from
+[Duckweed's Encounter Roller](https://github.com/bmg50barrett/duckweeds-encounter-roller). Each room gets the roller's
+encounter check. On a hit it gets what the roller makes: a themed group of creatures built to the party's XP budget, a find
+of loot, and who spots who. A room with an encounter has a small wine diamond beside its number on the map (and in the
+legend and the picture's key).
+
+- **The roller is not part of this app.** Its monster catalog comes from books that are not free to share, so it stays in
+  its own private repo. Press **Load encounters.js** in the panel once and pick `dist/encounters.js` from your copy of the
+  roller (run `python tools/build.py` there first). This browser keeps it, so it is there on the next visit. A page opened
+  from a file in a folder beside a `duckweeds-encounter-roller` folder finds the roller there by itself. Without the
+  roller, everything else works as before. The settings are kept, and a dungeon that already has encounters still shows them.
+- **Settings**: Encounters in rooms (on or off; off to start with), Party levels (one per character, like `3, 3, 4`),
+  Difficulty (Low, Moderate, High, by the 2024 XP budgets), Chance per room (1 in 6, 1 in 3, 1 in 2, or every room: the
+  roller's Wilderness, Dangerous, Treacherous and Certain checks), and the roller's Faction zone (and Bandit gang). A change
+  rolls every room again at once. The map does not change.
+- **Reroll** beside a room gives it fresh dice. **Reroll all** does every room. **Save as note (.md)** writes the encounters
+  as one Markdown note, room by room, with D&D Beyond links and each room's roller seed code.
+- **Saved with the seed.** Encounters never change the map, and every room's roll has a seed of its own, made from the
+  dungeon's seed, the room, and how many times it has been rerolled. So a share link holds the encounter settings and the
+  rerolls, and opening it rolls the same encounters, with the same roller. The data (JSON) and an edited dungeon kept on this
+  device hold each room's encounter as it was rolled (`room.encounter`, and the settings in `encounters`), so they do not
+  depend on the roller staying the same. Every encounter has the roller's seed code (`code`), which replays it in the roller.
+- A room drawn by hand has no encounter until it is rerolled. A level built again gets fresh ones.
+
+The link keys are `enc=1` (on), then only what is not the starting value: `encp` (party, like `5-5-5-4`), `encd`
+(`l`, `m`, `h`), `enca` (`w`, `d`, `t`, `c`), `encz` (zone), `encg` (gang) and `encr` (rerolls, `level-id.count` by commas,
+where `id` is the room's id in the data, not its number). Pages from before encounters ignore them.
+
 ## Share and export
 
 At the bottom of the Export column (Share & export). All of it is made in the page: nothing is uploaded.
@@ -622,6 +652,7 @@ the map, then writes the content for each room by the numbers printed on it.
 | `describe_dungeon` | The description alone: each room by its number on the map, with its shape, size in feet and place on the map, its doors and what they lead to. |
 | `edit_dungeon` | A list of edits: change a door (door, locked, secret, no door), add or remove one, draw a hallway through some squares, delete a stretch of hallway, add and remove entrances, renumber and name rooms, draw, move and delete rooms, and (several levels) add, move and remove stairs. The rules are Edit mode's. |
 | `regenerate_level` | For a dungeon of several levels: builds one `level` again (from a random `seed`, or the one given) and leaves the others as they are, keeping the stairs that still fit. Answers with the new description and picture. |
+| `roll_encounters` | Encounters in the rooms from [Duckweed's Encounter Roller](https://github.com/bmg50barrett/duckweeds-encounter-roller) (see Encounters above): `encounters` (`party`, `difficulty`, `chance`, `zone`, `gang`) rolls every room, `reroll` (room numbers like `"5"` or `"2-5"`) rolls those again, `off` takes them away. `generate_dungeon` takes `encounters` too. The description then lists each room's creatures, XP, who spots who and roller seed code. The server finds the roller at `ENCOUNTER_ROLLER` (the path of its `dist/encounters.js`, set in the `"env"` of the server entry) or in a `duckweeds-encounter-roller` folder beside this app's folder. |
 | `undo_edit` | Takes back the last change made with `edit_dungeon` or `regenerate_level` (it can be called again to go further back). Answers with what was undone, the new description and picture. |
 | `redo_edit` | Makes a change again that `undo_edit` took back. A new edit after an undo ends what could be redone. |
 | `draw_map` | The picture alone, with the legend, grid, room numbers, number position and colors as chosen. For a dungeon of several levels, `level` draws just that one (the default is all, one above the other). |
@@ -658,6 +689,7 @@ src/building.js          Building mode: footprints, circulation, and the floor c
 src/generator.js         layout: placement, hallway routing (A*), entrances, output model
 src/labels.js            where room numbers go (inside, or outside the walls): `DM.placeOutsideLabels`
 src/palette.js           map colors: the ready-made choices per category, `DM.themeFrom`
+src/encounters.js        encounters in the rooms from Duckweed's Encounter Roller (loaded from the user's copy): `DM.rollEncounters`, `DM.rerollRoom`, link keys, the Markdown note
 src/share.js             share links, file names, JSON and caption for exports: `DM.encodeShare`, `DM.decodeShare`
 src/bom.js               the tile list: which printed Dungeon Tiles a dungeon needs, and what to print: `DM.tileList`, `DM.tilePrintPlan`, `DM.tileListText`
 src/tiles-catalog.js     the Dungeon Tiles catalog kept in the app (`DM.TILE_CATALOG`); refresh with  node tools/update-tile-catalog.js

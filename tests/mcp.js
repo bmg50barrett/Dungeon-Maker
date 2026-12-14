@@ -939,7 +939,7 @@ console.log('== the protocol');
 
   const list = call('tools/list').result.tools;
   const names = list.map((t) => t.name).sort().join();
-  if (names !== 'describe_dungeon,draw_map,edit_dungeon,generate_dungeon,list_dungeons,open_dungeon,redo_edit,regenerate_level,save_dungeon,tile_list,undo_edit') fail('protocol', `the tools are ${names}`);
+  if (names !== 'describe_dungeon,draw_map,edit_dungeon,generate_dungeon,list_dungeons,open_dungeon,redo_edit,regenerate_level,roll_encounters,save_dungeon,tile_list,undo_edit') fail('protocol', `the tools are ${names}`);
   for (const t of list) {
     if (!/^[a-z_]+$/.test(t.name) || typeof t.description !== 'string' || t.description.length < 40) fail('protocol', `${t.name} needs a name in snake_case and a real description`);
     const s = t.inputSchema;
@@ -1009,7 +1009,7 @@ console.log('== the real process');
   const byId = new Map(parsed.map((m) => [m.id, m]));
   if (parsed.length !== 5) fail('process', `${parsed.length} replies for 4 requests and 1 bad line (the notification gets none)`);
   if (!byId.get(1) || byId.get(1).result.protocolVersion !== '2025-06-18') fail('process', 'no answer to initialize');
-  if (!byId.get(2) || byId.get(2).result.tools.length !== 11) fail('process', 'no list of eleven tools');
+  if (!byId.get(2) || byId.get(2).result.tools.length !== 12) fail('process', 'no list of twelve tools');
   const generated = byId.get(3) && byId.get(3).result;
   if (!generated || generated.content.length !== 2 || !isPng(Buffer.from(generated.content[1].data, 'base64'))) fail('process', 'no dungeon with a picture');
   if (!parsed.some((m) => m.error && m.error.code === -32700 && m.id === null)) fail('process', 'a line that is not JSON should get a parse error');
@@ -1092,6 +1092,46 @@ console.log('== building');
   // a dungeon not made in building mode says nothing about buildings
   tools.generate_dungeon.run({ seed: 'not-bld', roomCount: 6, picture: false });
   if (tools.describe_dungeon.run({}).text.includes('A building')) fail('building', 'an ordinary dungeon is described as a building');
+  if (done) done();
+  console.log('  done');
+}
+
+
+console.log('== encounters');
+{
+  // the roller is private and not in this repo: these run when a copy is found (ENCOUNTER_ROLLER, or beside this repo)
+  const { loadRoller } = require('../mcp/lib/dm.js');
+  const found = loadRoller();
+  const { tools, done } = freshTools();
+  if (found.problem) {
+    const err = toolError(() => tools.generate_dungeon.run({ seed: 'enc', encounters: {}, picture: false }));
+    if (!err || !/ENCOUNTER_ROLLER/.test(err.message)) fail('encounters', `without the roller, asking for encounters should say how to set it up: ${err}`);
+    console.log('  no copy of the encounter roller: checked only that its absence is explained');
+  } else {
+    const made = tools.generate_dungeon.run({ seed: 'enc-mcp', roomCount: 10, levels: 2, encounters: { party: [5, 5, 5, 5], chance: 'certain', difficulty: 'high' }, picture: false }).text;
+    if (!/Encounters \(Duckweed's Encounter Roller\): a party of 4 \(levels 5, 5, 5, 5\), high, every room/.test(made)) fail('encounters', `the description has no encounter summary: ${made.slice(0, 300)}`);
+    if ((made.match(/ {2}- encounter: /g) || []).length !== 20) fail('encounters', 'every room should list its encounter');
+    // the same settings again: the same encounters; a reroll changes just that room
+    const again = tools.generate_dungeon.run({ seed: 'enc-mcp', roomCount: 10, levels: 2, encounters: { party: [5, 5, 5, 5], chance: 'certain', difficulty: 'high' }, picture: false }).text;
+    if (again.replace(/Dungeon d\d/, '') !== made.replace(/Dungeon d\d/, '')) fail('encounters', 'the same dungeon and settings should give the same encounters');
+    const re = tools.roll_encounters.run({ reroll: ['2-3'], picture: false }).text;
+    if (!/^Room 2-3: /.test(re)) fail('encounters', `a reroll should say what the room has now: ${re.slice(0, 100)}`);
+    const roomText = (text, tag) => text.split('\n').slice(text.split('\n').findIndex((l) => l.startsWith(`Room ${tag}:`)), undefined).join('\n').split(/\nRoom /)[0];
+    if (roomText(re, '1-3') !== roomText(made, '1-3')) fail('encounters', 'a reroll of 2-3 changed room 1-3');
+    for (const [args, want] of [[{ reroll: ['99'] }, /no room 99/], [{ encounters: { zone: 'moon' } }, /not one of the roller's zones/], [{ encounters: { party: [0] } }, /party/], [{ encounters: { color: 1 } }, /has no "color"/], [{}, /Give "encounters"/]]) {
+      const err = toolError(() => tools.roll_encounters.run({ picture: false, ...args }));
+      if (!err || !want.test(err.message)) fail('encounters', `${JSON.stringify(args)} should be refused (${want}), got ${err}`);
+    }
+    const off = tools.roll_encounters.run({ off: true, picture: false }).text;
+    if (/ - encounter:/.test(off) || /Encounters \(/.test(off)) fail('encounters', 'off should take every encounter away');
+    // saved and opened again, the encounters come back as they were rolled
+    tools.roll_encounters.run({ encounters: { chance: 'treacherous' }, picture: false });
+    const before = tools.describe_dungeon.run({}).text.replace(/Dungeon d\d+[^\n]*/, '');
+    const files = tools.save_dungeon.run({ name: 'enc-test' }).text.match(/Data: (.*)/)[1];
+    tools.open_dungeon.run({ path: files, picture: false });
+    if (tools.describe_dungeon.run({}).text.replace(/Dungeon d\d+[^\n]*/, '') !== before) fail('encounters', 'the saved data did not bring the encounters back');
+    console.log(`  with the roller at ${found.file}`);
+  }
   if (done) done();
   console.log('  done');
 }

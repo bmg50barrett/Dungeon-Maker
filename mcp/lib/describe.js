@@ -98,6 +98,7 @@ function describeDungeon(d, { id, edited, part = false } = {}) {
     lines.push(`One square is ${ft} ft. North is up. Rooms are numbered as on the map. Squares are written (x,y), counted from the top left corner (0,0): x grows to the east, y to the south.`);
     lines.push('A door written like "(12,7) east" is on the east side of square (12,7); edit_dungeon takes that square and side to change it.');
     if (d.building) lines.push(buildingLine(d.building));
+    if (encountersOn(d)) lines.push(encounterSummary(d));
     for (const w of d.warnings) lines.push(`Note: ${w}`);
   }
 
@@ -119,6 +120,8 @@ function describeDungeon(d, { id, edited, part = false } = {}) {
       lines.push(`  - ${SIDES[x.wall]} wall: ${STYLES[x.style] || x.style} to ${x.to}${also}  [${ref(x.x, x.y, x.d)}]`);
     }
     if (mine.length === 0) lines.push('  - no doors (this room cannot be reached)');
+    if (r.encounter) lines.push(...encounterLines(r.encounter));
+    else if (encountersOn(d)) lines.push('  - encounter: none (the encounter check came up empty)');
   }
 
   lines.push('', 'HALLWAYS');
@@ -161,6 +164,7 @@ function describeLevels(d, { id, edited } = {}) {
   lines.push(`One square is ${ft} ft. North is up. Squares are written (x,y), counted from the top left corner (0,0): x grows to the east, y to the south. Every level has the same size of map, and a square (x,y) is the same place on every level.`);
   lines.push('Level 1 is the top, with the entrances from outside; stairs lead down to level 2, and so on. Rooms are numbered by level and number as on the map: "2-5" is room 5 of level 2.');
   if (d.building) lines.push(buildingLine(d.building, n));
+  if (encountersOn(d)) lines.push(encounterSummary(d));
   lines.push('edit_dungeon changes one level at a time: give the "level" of each edit. The doors and hallways of a level are written as (x,y) squares of the shared map, and if a hallway makes the map bigger every level and every stair moves with it.');
   for (const w of d.warnings) lines.push(`Note: ${w}`);
 
@@ -181,6 +185,29 @@ function describeLevels(d, { id, edited } = {}) {
     lines.push(describeDungeon(floor, { part: true }));
   }
   return lines.join('\n');
+}
+
+/** Does the dungeon (or the dungeon a floor belongs to) have encounters switched on? */
+const encountersOn = (d) => !!(d._model || d).encounters;
+
+/** The line about the encounters at the top: their settings and how many rooms have one. */
+function encounterSummary(d) {
+  const dm = load();
+  const root = d._model || d;
+  const s = root.encounters.settings;
+  const list = dm.encounterList(root);
+  const chance = dm.ENCOUNTER_CHANCES.find((c) => c.id === s.chance);
+  return `Encounters (Duckweed's Encounter Roller): a party of ${s.party.length} (levels ${s.party.join(', ')}), ${s.difficulty}, ${chance ? chance.odds : s.chance} chance a room has something, zone ${s.zone}${s.zone === 'bandits' ? ` (${s.gang})` : ''}. ` +
+    `${list.rooms.length} of ${dm.allRooms(root).length} rooms have something: ${list.fights} fights and ${list.loot} finds of loot, ${list.xp} XP in all. Each is listed under its room; roll_encounters changes them.`;
+}
+
+/** A room's encounter, as lines under the room. */
+function encounterLines(e) {
+  if (e.loot) return [`  - encounter: loot, ${e.loot.name}. ${e.loot.text} ${e.loot.use}  [roller seed ${e.code}]`];
+  const lines = [`  - encounter: ${e.type}, ${e.ok ? e.theme : 'nothing in the roster fits the budget'}. ${e.text || ''}${e.faction ? ` (${e.faction})` : ''}`.trimEnd()];
+  for (const c of e.creatures || []) lines.push(`    - ${c.count}× ${c.name} (CR ${c.cr}, ${c.xp} XP each, ${c.source})${c.url ? ` ${c.url}` : ''}`);
+  lines.push(`    - ${e.xp} XP, ${e.difficulty}${e.spot ? `; ${e.spot.name}: ${e.spot.effect}` : ''}  [roller seed ${e.code}]`);
+  return lines;
 }
 
 module.exports = { describeDungeon, ref, SIDES, SIDE_LETTERS, STYLES };

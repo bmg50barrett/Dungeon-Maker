@@ -483,6 +483,8 @@
     }
     try {
       DM.current = kept.dungeon;
+      if (kept.dungeon.encounters) encSettings = DM.cleanEncounterSettings(kept.dungeon.encounters.settings);
+      showEncounterSettings();
       editsAsBuilt = kept.asBuilt;
       floorsAsBuilt = kept.floors;
       builtMs = kept.builtMs;
@@ -543,6 +545,7 @@
     $('legendEntrance').hidden = !d || !d.entrances.some((e) => e.kind !== 'stairs');
     $('legendStairsEntrance').hidden = !d || !d.entrances.some((e) => e.kind === 'stairs');
     $('legendLevelStairs').hidden = !d || (d.stairs || []).length === 0;
+    $('legendEncounter').hidden = !d || !d.rooms.some((r) => r.encounter);
   }
 
   // ---- room names ---------------------------------------------------------------------
@@ -621,6 +624,7 @@
     $('roomPanel').hidden = !open;
     $('roomNamesButton').setAttribute('aria-pressed', String(open));
     if (open) {
+      if (encPanelOpen()) setEncountersOpen(false);
       showRoomNames(DM.current);
       const first = $('roomNameList').querySelector('input');
       if (first) first.focus();
@@ -643,6 +647,285 @@
     for (const room of DM.allRooms(DM.current)) delete room.name;
     showRoomNames(DM.current);
     recordEdit('Clear the room names', token);
+  });
+
+  // ---- encounters in the rooms -----------------------------------------------------------------------------------------
+  // Each room can have an encounter from Duckweed's Encounter Roller (see src/encounters.js). The roller's monster catalog is
+  // private, so the roller is not part of this page: it is loaded from the user's own copy of its headless build
+  // (dist/encounters.js), picked once with Load encounters.js and then kept in this browser. A page opened from a file next to a
+  // copy of the roller's repo (a folder called duckweeds-encounter-roller beside this one) finds it there by itself.
+  // Encounters do not change the map and are not edits: a share link holds their settings and rerolls.
+
+  const ROLLER_KEY = 'dungeonMaker.encounterRoller';
+  const ROLLER_BESIDE = '../duckweeds-encounter-roller/dist/encounters.js';
+  let roller = null; // the roller's Encounters, once loaded
+  let rollerProblem = ''; // why the last try to load it failed
+  let encSettings = DM.encounterDefaults(); // what the Encounters panel is set to
+  let pendingRerolls = null; // the rerolls a link names, for the dungeon it is about to build
+
+  const encPanelOpen = () => !$('encounterPanel').hidden;
+
+  /** Run the roller's code (the text of encounters.js). Returns its Encounters, or null if the text is not the roller. */
+  function runRoller(text) {
+    const before = window.Encounters;
+    window.Encounters = undefined;
+    try {
+      const el = document.createElement('script');
+      el.textContent = text;
+      document.head.append(el);
+      el.remove();
+    } catch (err) {
+      // a script that cannot run: the check below says so
+    }
+    const E = window.Encounters;
+    if (DM.usableRoller(E) && Array.isArray(E.catalog)) return E;
+    window.Encounters = before;
+    return null;
+  }
+
+  /** The roller is here: roll the encounters the dungeon on show is waiting for. */
+  function rollerReady(E) {
+    roller = E;
+    rollerProblem = '';
+    const d = DM.current;
+    if (d && encSettings.on && !DM.encounterList(d).rooms.length) applyEncounters(d, d.encounters ? d.encounters.rerolls : {});
+    fillEncounterChoices();
+    showEncounters();
+    renderer.requestDraw();
+    updateDoorLegend();
+  }
+
+  /** Load the roller kept in this browser, or else look for a copy beside this page. */
+  function loadRoller() {
+    let text = null;
+    try {
+      text = localStorage.getItem(ROLLER_KEY);
+    } catch (err) {
+      text = null;
+    }
+    const E = text ? runRoller(text) : null;
+    if (E) return rollerReady(E);
+    if (text) rollerProblem = 'The encounter roller kept in this browser would not load. Load encounters.js again.';
+    const el = document.createElement('script');
+    el.src = ROLLER_BESIDE;
+    el.onload = () => (DM.usableRoller(window.Encounters) ? rollerReady(window.Encounters) : null);
+    el.onerror = () => el.remove(); // (not there: it is picked by hand instead)
+    document.head.append(el);
+  }
+
+  $('rollerFile').addEventListener('change', async () => {
+    const file = $('rollerFile').files[0];
+    $('rollerFile').value = '';
+    if (!file) return;
+    const text = await file.text();
+    const E = runRoller(text);
+    if (!E) {
+      rollerProblem = `${file.name} is not the encounter roller. Pick dist/encounters.js from your copy of Duckweed's Encounter Roller.`;
+      return showEncounters();
+    }
+    try {
+      localStorage.setItem(ROLLER_KEY, text);
+    } catch (err) {
+      rollerProblem = 'Loaded, but this browser would not keep it: you will need to load it again next time.';
+    }
+    rollerReady(E);
+  });
+
+  /** Fill the dropdowns: difficulty and chance are this page's; the zones and gangs are the roller's own lists. */
+  function fillEncounterChoices() {
+    const fill = (id, items, value) => {
+      const sel = $(id);
+      sel.textContent = '';
+      for (const [v, text] of items) sel.add(new Option(text, v));
+      if (!items.some(([v]) => v === value)) sel.add(new Option(value, value)); // (a zone this roller does not know is kept)
+      sel.value = value;
+    };
+    fill('encDifficulty', DM.ENCOUNTER_DIFFICULTIES.map((x) => [x.id, x.name]), encSettings.difficulty);
+    fill('encChance', DM.ENCOUNTER_CHANCES.map((x) => [x.id, x.id === 'certain' ? 'Every room' : x.odds]), encSettings.chance);
+    const zones = roller ? Object.entries(roller.ZONES).map(([k, z]) => [k, z.name]) : [['neutral', 'Neutral']];
+    const gangs = roller ? Object.entries(roller.GANGS).map(([k, g]) => [k, g.name]) : [['kingless', 'The Kingless Company']];
+    fill('encZone', zones, encSettings.zone);
+    fill('encGang', gangs, encSettings.gang);
+  }
+
+  /** Put encSettings in the panel's inputs. */
+  function showEncounterSettings() {
+    $('encOn').checked = encSettings.on;
+    $('encOnState').textContent = encSettings.on ? 'On' : 'Off';
+    $('encParty').value = encSettings.party.join(', ');
+    $('encParty').removeAttribute('aria-invalid');
+    fillEncounterChoices();
+    $('encGangField').hidden = encSettings.zone !== 'bandits';
+    $('encounterSettings').setAttribute('aria-disabled', String(!encSettings.on));
+  }
+
+  /** Roll the encounters for a dungeon with the panel's settings (or take them away, when off). */
+  function applyEncounters(d, rerolls = {}) {
+    if (!d) return;
+    if (!encSettings.on) DM.rollEncounters(null, d, { settings: encSettings });
+    else if (roller) DM.rollEncounters(roller, d, { settings: encSettings, rerolls });
+    else d.encounters = { settings: DM.cleanEncounterSettings(encSettings), rerolls: { ...rerolls } }; // (rolled once the roller is loaded)
+  }
+
+  /** After the encounters change: the panel, the marks on the map, the kept dungeon. The address no longer names this. */
+  function encountersChanged() {
+    showEncounters();
+    renderer.requestDraw();
+    updateDoorLegend();
+    saveDungeon();
+    dropLinkFromAddress();
+  }
+
+  // a change to a setting rolls every room again, at once (the map stays as it is)
+  function readEncounterSettings() {
+    const party = DM.parseParty($('encParty').value);
+    $('encParty').setAttribute('aria-invalid', String(!party));
+    if (!party) return;
+    $('encParty').removeAttribute('aria-invalid');
+    encSettings = DM.cleanEncounterSettings({ on: $('encOn').checked, party, difficulty: $('encDifficulty').value, chance: $('encChance').value, zone: $('encZone').value, gang: $('encGang').value });
+    showEncounterSettings();
+    saveSettings();
+    applyEncounters(DM.current);
+    encountersChanged();
+  }
+  $('encOn').addEventListener('change', readEncounterSettings);
+  $('encParty').addEventListener('change', readEncounterSettings);
+  for (const id of ['encDifficulty', 'encChance', 'encZone', 'encGang']) $(id).addEventListener('change', readEncounterSettings);
+
+  const linkText = (text, href) => {
+    const a = document.createElement('a');
+    a.href = href;
+    a.target = '_blank';
+    a.rel = 'noopener';
+    a.textContent = text;
+    return a;
+  };
+
+  /** The panel: whether the roller is loaded, and one row for each room with its encounter and a Reroll button. */
+  function showEncounters() {
+    const d = DM.current;
+    const status = $('rollerStatus');
+    status.textContent = '';
+    const loadBtn = document.createElement('button');
+    loadBtn.type = 'button';
+    loadBtn.className = 'link-btn';
+    loadBtn.addEventListener('click', () => $('rollerFile').click());
+    if (roller) {
+      loadBtn.textContent = 'Load another';
+      status.append(`Duckweed's Encounter Roller is loaded (${roller.catalog.length.toLocaleString('en-US')} creatures). `, loadBtn);
+    } else {
+      loadBtn.textContent = 'Load encounters.js';
+      status.append("Duckweed's Encounter Roller is not loaded. Pick dist/encounters.js from your copy of it, once: this browser keeps it. ", loadBtn);
+    }
+    if (rollerProblem) {
+      const warn = document.createElement('span');
+      warn.className = 'warn';
+      warn.textContent = ` ${rollerProblem}`;
+      status.append(warn);
+    }
+
+    const list = $('encounterList');
+    list.textContent = '';
+    const on = !!(d && d.encounters);
+    $('rerollAllEncounters').disabled = !on || !roller;
+    $('saveEncounters').disabled = !on || !d || !DM.encounterList(d).rooms.length;
+    if (!d) {
+      $('encounterCount').textContent = '';
+      return;
+    }
+    const summary = DM.encounterList(d);
+    $('encounterCount').textContent = on ? `${summary.rooms.length} of ${DM.allRooms(d).length} rooms, ${summary.xp.toLocaleString('en-US')} XP` : '';
+    if (!on) {
+      const p = document.createElement('p');
+      p.className = 'room-name-empty';
+      p.textContent = 'Switch on Encounters in rooms to roll an encounter check for every room.';
+      list.append(p);
+      return;
+    }
+    if (!roller && !summary.rooms.length) {
+      const p = document.createElement('p');
+      p.className = 'room-name-empty';
+      p.textContent = 'Load the roller to roll the encounters.';
+      list.append(p);
+      return;
+    }
+    for (const room of [...DM.allRooms(d)].sort((a, b) => (a.level || 1) - (b.level || 1) || a.label - b.label)) {
+      const e = room.encounter;
+      const row = document.createElement('div');
+      row.className = `encounter-row${e ? '' : ' none'}`;
+      const tag = document.createElement('span');
+      tag.className = 'tag';
+      tag.textContent = DM.roomTag(room);
+      const what = document.createElement('div');
+      what.className = 'what';
+      if (!e) what.textContent = room.name ? `${room.name}: nothing here` : 'Nothing here';
+      else if (e.loot) {
+        const b = document.createElement('b');
+        b.textContent = `Loot: ${e.loot.name}. `;
+        what.append(b, e.loot.text);
+      } else {
+        const b = document.createElement('b');
+        b.textContent = `${e.ok ? e.theme : `${e.type}: nothing fits`}. `;
+        what.append(b);
+        (e.creatures || []).forEach((c, i) => {
+          if (i) what.append(', ');
+          what.append(`${c.count}× `, c.url ? linkText(c.name, c.url) : c.name);
+        });
+        const sub = document.createElement('span');
+        sub.className = 'sub';
+        sub.textContent = `${(e.xp || 0).toLocaleString('en-US')} XP, ${e.difficulty}${e.spot ? ` · ${e.spot.name}` : ''}`;
+        what.append(sub);
+      }
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'link-btn';
+      btn.textContent = 'Reroll';
+      btn.disabled = !roller;
+      btn.title = `Roll room ${DM.roomTag(room)} again`;
+      btn.addEventListener('click', () => {
+        DM.rerollRoom(roller, d, room);
+        encountersChanged();
+      });
+      row.append(tag, what, btn);
+      list.append(row);
+    }
+  }
+
+  $('rerollAllEncounters').addEventListener('click', () => {
+    const d = DM.current;
+    if (!d || !d.encounters || !roller) return;
+    const rerolls = { ...d.encounters.rerolls };
+    for (const room of DM.allRooms(d)) rerolls[DM.encounterRoomKey(room)] = (rerolls[DM.encounterRoomKey(room)] || 0) + 1;
+    applyEncounters(d, rerolls);
+    encountersChanged();
+  });
+
+  $('saveEncounters').addEventListener('click', () => {
+    if (!DM.current) return;
+    const name = DM.exportFileName(DM.current, 'md').replace(/^dungeon-/, 'encounters-');
+    download(new Blob([DM.encounterMarkdown(DM.current)], { type: 'text/markdown' }), name);
+    setExportStatus(`Saved ${name}`);
+  });
+
+  function setEncountersOpen(open) {
+    $('encounterPanel').hidden = !open;
+    $('encounterButton').setAttribute('aria-pressed', String(open));
+    if (open) {
+      if (namePanelOpen()) setRoomNamesOpen(false);
+      showEncounterSettings();
+      showEncounters();
+      $('encOn').focus();
+    }
+  }
+  $('encounterButton').addEventListener('click', () => setEncountersOpen(!encPanelOpen()));
+  $('closeEncounters').addEventListener('click', () => {
+    setEncountersOpen(false);
+    $('encounterButton').focus();
+  });
+  $('encounterPanel').addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    setEncountersOpen(false);
+    $('encounterButton').focus();
   });
 
   const MAP_HINT = 'Scroll to zoom · drag to pan · double-click or press F to fit';
@@ -732,6 +1015,7 @@
   function recordEdit(label, token, shift) {
     if (DM.current) editHistory.push(DM.current, label, token, shift);
     updateHistoryButtons();
+    if (encPanelOpen()) showEncounters(); // (a room drawn or deleted)
     saveDungeon();
   }
 
@@ -747,6 +1031,7 @@
     updateDoorLegend();
     showSummary(d, builtMs);
     if (namePanelOpen()) showRoomNames(d);
+    if (encPanelOpen()) showEncounters();
     $('canvasHint').textContent = `${verb}: ${res.label}`;
     updateHistoryButtons();
     saveDungeon();
@@ -882,6 +1167,8 @@
         $('canvasHint').textContent = res.reason.charAt(0).toUpperCase() + res.reason.slice(1);
         return;
       }
+      // the new rooms get fresh encounters (rolled as rerolls, so they differ from what the old rooms had)
+      if (d.encounters && roller) for (const room of DM.allRooms(d).filter((r) => (r.level || 1) === n)) DM.rerollRoom(roller, d, room);
       recordEdit(`Generate Level ${n}`, token, res);
       floorsAsBuilt[n - 1] = floorStates(d)[n - 1];
       // the map may have changed size and moved every level: the view moves the other way, so the picture stays where it was
@@ -1000,6 +1287,8 @@
         const dungeon = DM.generateDungeon(check.params);
         const ms = performance.now() - t0;
         DM.current = dungeon;
+        applyEncounters(dungeon, pendingRerolls || {}); // (the encounters a link names, or a fresh set)
+        pendingRerolls = null;
         editsAsBuilt = DM.editState(dungeon);
         floorsAsBuilt = floorStates(dungeon);
         editHistory.clear();
@@ -1009,6 +1298,7 @@
         showSummary(dungeon, ms);
         if (note) $('summary').insertAdjacentHTML('beforeend', `<p class="warn">${escapeHtml(note)}</p>`);
         if (namePanelOpen()) showRoomNames(dungeon);
+        if (encPanelOpen()) showEncounters();
         setExportStatus('');
         if (!firstBuild) saveDungeon(); // (a new dungeon has no edits: the kept one goes)
         // the random button always shows the seed it picked; a blank box is filled
@@ -1402,7 +1692,7 @@
 
   /** The link for the dungeon on show: its inputs (with the seed it really used) and how it is drawn. */
   function shareLink() {
-    const text = DM.encodeShare({ params: DM.current.params, display: currentDisplay() });
+    const text = DM.encodeShare({ params: DM.current.params, display: currentDisplay(), encounters: DM.current.encounters });
     return `${location.href.split('#')[0]}#${text}`;
   }
 
@@ -1556,6 +1846,10 @@
     if (!link.hasSettings) return false;
     applyForm(link.form);
     applyDisplay(link.display);
+    // a link without encounters has them off, like any setting it leaves out
+    encSettings = link.encounters ? link.encounters.settings : DM.encounterDefaults();
+    pendingRerolls = link.encounters ? link.encounters.rerolls : null;
+    showEncounterSettings();
     // a link from a later version of the page than this one (an old copy of the page, cached or saved) may not build the same
     const note = link.newer ? 'This link was made with a newer version of Dungeon Maker than this page. Reload the page to get the latest version, or the dungeon may not come out the same.' : '';
     generate({ fromLink: true, note });
@@ -1587,7 +1881,7 @@
   function settingsText() {
     const params = readParams();
     delete params.seed;
-    return DM.encodeShare({ params, display: currentDisplay() });
+    return DM.encodeShare({ params, display: currentDisplay(), encounters: { settings: encSettings } });
   }
 
   function saveSettings() {
@@ -1610,6 +1904,8 @@
     delete kept.form.seed;
     applyForm(kept.form);
     applyDisplay(kept.display);
+    encSettings = kept.encounters ? kept.encounters.settings : DM.encounterDefaults();
+    showEncounterSettings();
     return true;
   }
 
@@ -1624,6 +1920,8 @@
     ifEditsDiscarded(() => {
       applyForm({ ...factoryForm, roomShapes: factoryForm.roomShapes.slice(), hallTypes: factoryForm.hallTypes.slice() });
       applyDisplay(factoryDisplay);
+      encSettings = DM.encounterDefaults();
+      showEncounterSettings();
       $('exportLegend').checked = true;
       showSwitchState('exportLegend');
       try {
@@ -1645,6 +1943,8 @@
   updateShapesHint();
   updateLabelPosition(); // (a browser can bring back a choice made before a reload)
   applyColors();
+  showEncounterSettings();
+  loadRoller();
   if (!openLink()) {
     restoreSettings();
     if (!restoreDungeon()) generate();

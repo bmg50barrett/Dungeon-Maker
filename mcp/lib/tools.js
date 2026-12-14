@@ -4,7 +4,7 @@
  * returns { text, png? }: words, and optionally a picture (a PNG Buffer). server.js turns that into MCP
  * messages; nothing here knows about the protocol, so the tools can be tried directly.
  */
-const { load, renderPng } = require('./dm');
+const { load, renderPng, loadRoller } = require('./dm');
 const { describeDungeon, SIDES, STYLES } = require('./describe');
 const { Store } = require('./store');
 const { ToolError } = require('./errors');
@@ -72,6 +72,40 @@ const SETTINGS = {
   tileMode: { type: 'boolean', description: 'Build only what the printed Dungeon Tiles set (bmg50barrett/Dungeon-Tiles) can make (default false): every room is the size of a room tile (4x4 or 5x5 squares unless tileSizes says otherwise) with its doors where the room tiles have them (the middle of an odd-length wall; one square clockwise of the middle on an even one), hallways are 1 square (5 ft) wide, and rooms joined directly by a doorway sit so both doors line up. When true, avgRoomSize, minRoomWidth, minRoomLength, sizeVariance, roomShapes and hallWidth are ignored. A very big dungeon may not fit every room (each room has only 4 door spots); the answer says so.' },
   seed: { type: 'string', description: 'Any text or number. The same settings and seed always give the same dungeon. Leave out for a random one.' },
 };
+
+// the encounters in the rooms, from Duckweed's Encounter Roller (see src/encounters.js)
+const ENCOUNTERS = {
+  type: 'object',
+  description:
+    "Encounters in the rooms, from Duckweed's Encounter Roller: each room gets the roller's encounter check, and on a hit a themed group of creatures built to the party's XP budget (or a find of loot). " +
+    'They never change the map. Give the object (even {}) to switch them on; every field is optional.',
+  properties: {
+    party: { type: 'array', items: { type: 'integer', minimum: 1, maximum: 20 }, minItems: 1, maxItems: 12, description: 'Character levels, one per character (default [3, 3, 3, 3]).' },
+    difficulty: { type: 'string', enum: ['low', 'moderate', 'high'], description: 'Encounter difficulty by the 2024 XP budgets (default moderate).' },
+    chance: { type: 'string', enum: ['wilderness', 'dangerous', 'treacherous', 'certain'], description: 'How likely a room is to have something: wilderness 1 in 6, dangerous 1 in 3 (default), treacherous 1 in 2, certain every room.' },
+    zone: { type: 'string', description: 'The roller\'s faction zone, such as neutral (default), hobgoblin, bandits, coville, dwarves or covenant.' },
+    gang: { type: 'string', description: 'For the bandits zone: kingless (default), redpike, knaves or brackenlow.' },
+  },
+  additionalProperties: false,
+};
+
+/** The encounter settings Claude sent, checked, switched on. */
+function readEncounters(v) {
+  if (!isObject(v)) throw new ToolError('"encounters" must be an object such as {"party":[3,3,3,3],"difficulty":"moderate"}.');
+  only(v, Object.keys(ENCOUNTERS.properties), '"encounters"');
+  const dm = load();
+  const s = dm.cleanEncounterSettings({ ...v, on: true });
+  for (const k of Object.keys(v)) {
+    const got = k === 'party' ? JSON.stringify(s.party) : s[k];
+    const want = k === 'party' ? JSON.stringify(v.party) : v[k];
+    if (got !== want) throw new ToolError(`"encounters.${k}" is not valid: ${JSON.stringify(v[k])}. ${ENCOUNTERS.properties[k].description}`);
+  }
+  const { E, problem } = loadRoller();
+  if (problem) throw new ToolError(problem);
+  if (!E.ZONES[s.zone]) throw new ToolError(`"${s.zone}" is not one of the roller's zones: ${Object.keys(E.ZONES).join(', ')}.`);
+  if (!E.GANGS[s.gang]) throw new ToolError(`"${s.gang}" is not one of the roller's gangs: ${Object.keys(E.GANGS).join(', ')}.`);
+  return { settings: s, E };
+}
 
 const COLORS = ['background', 'rooms', 'hallways', 'lines', 'grid', 'doors', 'entrances'];
 
@@ -172,10 +206,11 @@ function createTools({ store = new Store() } = {}) {
       'With levels above 1 it makes a dungeon of several floors joined by stairs (a stair is the same square on both floors it joins). ' +
       'Answers with a picture of the map and a room-by-room description using the numbers printed on the map, so the content you write for each room matches it. ' +
       'The dungeon is kept under an id (d1, d2, ...) for the other tools.',
-    inputSchema: { type: 'object', properties: { ...SETTINGS, picture: PICTURE }, additionalProperties: false },
+    inputSchema: { type: 'object', properties: { ...SETTINGS, encounters: ENCOUNTERS, picture: PICTURE }, additionalProperties: false },
     annotations: { title: 'Generate a dungeon', readOnlyHint: true, openWorldHint: false },
     run(args) {
-      only(args, [...Object.keys(SETTINGS), 'picture'], 'generate_dungeon');
+      only(args, [...Object.keys(SETTINGS), 'encounters', 'picture'], 'generate_dungeon');
+      const enc = args.encounters !== undefined ? readEncounters(args.encounters) : null;
       const picture = wantsPicture(args);
       const raw = { ...APP_DEFAULTS };
       for (const k of Object.keys(SETTINGS)) if (args[k] !== undefined) raw[k] = args[k];
@@ -187,6 +222,7 @@ function createTools({ store = new Store() } = {}) {
       } catch (err) {
         throw new ToolError(`The dungeon could not be made: ${err.message}`);
       }
+      if (enc) dm().rollEncounters(enc.E, dungeon, { settings: enc.settings });
       return answer(store.add(dungeon), { picture });
     },
   });
@@ -434,6 +470,59 @@ function createTools({ store = new Store() } = {}) {
       },
     });
   }
+
+  tools.push({
+    name: 'roll_encounters',
+    description:
+      "Put encounters from Duckweed's Encounter Roller in a dungeon's rooms, change their settings, reroll some rooms, or take them away. They never change the map. " +
+      'With encounters, every room is rolled again with those settings (the same dungeon and settings always give the same encounters). With reroll, just those rooms get fresh dice. ' +
+      'With off, every encounter goes. Answers with the description, where each room lists its encounter: creatures with CR, XP and D&D Beyond links, who spots who, and a seed code that replays it in the roller.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: ID,
+        encounters: ENCOUNTERS,
+        reroll: { type: 'array', items: { type: 'string' }, maxItems: 200, description: 'Rooms to roll again, by the numbers on the map ("5", or "2-5" on a dungeon of several levels).' },
+        off: { type: 'boolean', description: 'Take every encounter away.' },
+        picture: PICTURE,
+      },
+      additionalProperties: false,
+    },
+    annotations: { title: 'Roll encounters for the rooms', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    run(args) {
+      only(args, ['id', 'encounters', 'reroll', 'off', 'picture'], 'roll_encounters');
+      const picture = wantsPicture(args);
+      const item = store.get(args.id);
+      const d = item.dungeon;
+      if (args.off !== undefined && typeof args.off !== 'boolean') throw new ToolError('"off" must be true or false.');
+      if (args.off === true) {
+        if (args.encounters !== undefined || args.reroll !== undefined) throw new ToolError('"off" takes the encounters away: give it alone.');
+        dm().rollEncounters(null, d, { settings: { on: false } });
+        return answer(item, { picture, intro: 'Every encounter is taken away.' });
+      }
+      if (args.encounters === undefined && args.reroll === undefined) throw new ToolError('Give "encounters" (settings), "reroll" (rooms) or "off".');
+      const notes = [];
+      if (args.encounters !== undefined) {
+        const { E, settings } = readEncounters(args.encounters);
+        const n = dm().rollEncounters(E, d, { settings });
+        notes.push(`Rolled every room: ${n} of ${dm().allRooms(d).length} have something.`);
+      }
+      if (args.reroll !== undefined) {
+        if (!Array.isArray(args.reroll) || !args.reroll.every((t) => typeof t === 'string' || Number.isInteger(t))) throw new ToolError('"reroll" must be a list of room numbers like ["5", "2-5"].');
+        if (!d.encounters) throw new ToolError('This dungeon has no encounters yet: give "encounters" first.');
+        const { E, problem } = loadRoller();
+        if (problem) throw new ToolError(problem);
+        const rooms = dm().allRooms(d);
+        for (const t of args.reroll) {
+          const room = rooms.find((r) => String(dm().roomTag(r)) === String(t).trim());
+          if (!room) throw new ToolError(`There is no room ${t}. Rooms are named as on the map${dm().levelCount(d) > 1 ? ', with the level first, like "2-5"' : ''}.`);
+          dm().rerollRoom(E, d, room);
+          notes.push(`Room ${dm().roomTag(room)}: ${dm().encounterLine(room.encounter)}.`);
+        }
+      }
+      return answer(item, { picture, intro: notes.join('\n') });
+    },
+  });
 
   tools.push({
     name: 'save_dungeon',

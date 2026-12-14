@@ -845,6 +845,7 @@
         x: r.labelCell[0] + 0.5,
         y: r.labelCell[1] + 0.5,
         size: DM.labelSize(r), // height of the number, in cells
+        room: r, // (for the mark of an encounter, which can change without the map changing)
       }));
 
       return { wallPath, roomFloor, hallFloor, allFloor, doors, secrets, edits, stairs, labels };
@@ -1378,6 +1379,23 @@
         const lift = ink.actualBoundingBoxAscent !== undefined ? (ink.actualBoundingBoxAscent - ink.actualBoundingBoxDescent) / 2 : size * 0.32;
         ctx.strokeText(l.text, sx, sy + lift);
         ctx.fillText(l.text, sx, sy + lift);
+        // a room with an encounter (see src/encounters.js) has a small diamond, the house mark, up to the right of its number
+        if (l.room && l.room.encounter) {
+          const r = Math.max(3, size * 0.2);
+          const cx = sx + ink.width / 2 + r * 1.6;
+          const cy = sy + lift - size * 0.62;
+          ctx.beginPath();
+          ctx.moveTo(cx, cy - r);
+          ctx.lineTo(cx + r, cy);
+          ctx.lineTo(cx, cy + r);
+          ctx.lineTo(cx - r, cy);
+          ctx.closePath();
+          ctx.lineWidth = Math.max(1.5, size * 0.08);
+          ctx.stroke();
+          ctx.fillStyle = this.theme.arrow;
+          ctx.fill();
+          ctx.fillStyle = this.theme.label;
+        }
         ctx.textBaseline = 'middle';
       });
     }
@@ -1561,6 +1579,7 @@
       if (d.entrances.some((e) => e.kind !== 'stairs')) items.push({ kind: 'entrance', text: 'Entrance' });
       if (d.entrances.some((e) => e.kind === 'stairs')) items.push({ kind: 'stairs', text: 'Stairs entrance' });
       if ((d.stairs || []).length > 0) items.push({ kind: 'stairs', text: 'Stairs to another level (\u2193 down, \u2191 up)' });
+      if (d.rooms.some((r) => r.encounter)) items.push({ kind: 'encounter', text: 'Encounter' });
 
       const swW = 26 * ui;
       const swH = 16 * ui;
@@ -1733,6 +1752,17 @@
         }
         ctx.stroke();
         ctx.strokeRect(x0, y, dw, h);
+      } else if (kind === 'encounter') {
+        // the diamond beside a room's number
+        const r = h * 0.38;
+        ctx.beginPath();
+        ctx.moveTo(x + w / 2, y + h / 2 - r);
+        ctx.lineTo(x + w / 2 + r, y + h / 2);
+        ctx.lineTo(x + w / 2, y + h / 2 + r);
+        ctx.lineTo(x + w / 2 - r, y + h / 2);
+        ctx.closePath();
+        ctx.fillStyle = T.arrow;
+        ctx.fill();
       }
       ctx.restore();
     }

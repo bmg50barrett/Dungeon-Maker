@@ -13,7 +13,7 @@ const path = require('path');
 const { createCanvas, Path2D, GlobalFonts } = require('@napi-rs/canvas');
 
 const SRC = path.join(__dirname, '..', '..', 'src');
-const MODULES = ['rng', 'shapes', 'layout', 'building', 'generator', 'edit', 'history', 'labels', 'palette', 'share', 'tiles-catalog', 'bom', 'render'];
+const MODULES = ['rng', 'shapes', 'layout', 'building', 'generator', 'edit', 'history', 'labels', 'palette', 'encounters', 'share', 'tiles-catalog', 'bom', 'render'];
 
 let DM = null;
 
@@ -100,4 +100,28 @@ function renderPng(dungeon, look = {}) {
   return sheet.toBuffer('image/png');
 }
 
-module.exports = { load, renderPng };
+/**
+ * Duckweed's Encounter Roller (its headless build, dist/encounters.js), for encounters in the rooms. It is not part of this
+ * app: its monster catalog is private. It is looked for at ENCOUNTER_ROLLER (the path of encounters.js), then in a
+ * duckweeds-encounter-roller folder beside this app's folder. Returns { E } or { problem } saying why there is none.
+ */
+let roller = null;
+function loadRoller() {
+  if (roller) return roller;
+  const fs = require('fs');
+  const beside = path.join(__dirname, '..', '..', '..', 'duckweeds-encounter-roller', 'dist', 'encounters.js');
+  const file = process.env.ENCOUNTER_ROLLER || beside;
+  if (!fs.existsSync(file)) {
+    return { problem: `Duckweed's Encounter Roller was not found at ${file}. Set ENCOUNTER_ROLLER (in the "env" of this server in Claude's config) to the path of its dist/encounters.js.` };
+  }
+  try {
+    const E = require(path.resolve(file));
+    if (!load().usableRoller(E)) return { problem: `${file} is not Duckweed's Encounter Roller (it has no Encounters.roll).` };
+    roller = { E, file };
+    return roller;
+  } catch (err) {
+    return { problem: `Duckweed's Encounter Roller at ${file} would not load: ${err.message}` };
+  }
+}
+
+module.exports = { load, renderPng, loadRoller };

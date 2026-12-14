@@ -447,6 +447,7 @@
           <div class="toolbar-row">
             <button type="button" id="editMode" class="edit-toggle" aria-pressed="false" title="Edit the doors, hallways, rooms and stairs (E)" aria-keyshortcuts="E"><u>E</u>dit</button>
             <button type="button" id="roomNamesButton" class="names-toggle" aria-pressed="false" aria-controls="roomPanel" title="Give the rooms names, for the key under the picture">Room names</button>
+            <button type="button" id="encounterButton" class="names-toggle" aria-pressed="false" aria-controls="encounterPanel" title="Encounters in the rooms, from Duckweed's Encounter Roller">Encounters</button>
             <button type="button" id="undoEdit" title="Nothing to undo" aria-label="Undo" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="2 4 2 10 8 10"/><path d="M3.5 15a9 9 0 1 0 2.1-9.4L2 10"/></svg></button>
             <button type="button" id="redoEdit" title="Nothing to redo" aria-label="Redo" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="22 4 22 10 16 10"/><path d="M20.5 15a9 9 0 1 1-2.1-9.4L22 10"/></svg></button>
             <button type="button" id="zoomIn" title="Zoom in" aria-label="Zoom in">+</button>
@@ -480,6 +481,52 @@
             <p class="hint">Names are listed as &ldquo;1 &ndash; Foyer&rdquo; in a key under the picture and printout, not on the map. Like edits, they are not in a share link.</p>
           </section>
 
+          <!-- encounters: the settings, then each room's encounter, from Duckweed's Encounter Roller (loaded from the user's own copy). Filled in by app.js -->
+          <section class="room-panel encounter-panel" id="encounterPanel" role="dialog" aria-label="Encounters" hidden>
+            <header class="room-panel-head">
+              <h2>Encounters</h2>
+              <span class="room-panel-count" id="encounterCount"></span>
+              <button type="button" id="closeEncounters" class="room-panel-close" aria-label="Close the encounters" title="Close (Esc)">&times;</button>
+            </header>
+            <p class="encounter-roller" id="rollerStatus"></p>
+            <div class="encounter-settings" id="encounterSettings">
+              <div class="field toggle-field">
+                <label class="switch" for="encOn">
+                  <span class="switch-title">Encounters in rooms</span>
+                  <input type="checkbox" id="encOn" role="switch">
+                  <span class="track" aria-hidden="true"><span class="thumb"></span></span>
+                  <span class="switch-state" id="encOnState" aria-hidden="true">Off</span>
+                </label>
+              </div>
+              <div class="field">
+                <label for="encParty">Party levels</label>
+                <input id="encParty" type="text" value="3, 3, 3, 3" title="One level per character, like 3, 3, 4 (up to 12 characters)" autocomplete="off">
+              </div>
+              <div class="field select-field">
+                <label for="encDifficulty">Difficulty</label>
+                <select id="encDifficulty"></select>
+              </div>
+              <div class="field select-field">
+                <label for="encChance">Chance per room</label>
+                <select id="encChance"></select>
+              </div>
+              <div class="field select-field">
+                <label for="encZone">Faction zone</label>
+                <select id="encZone"></select>
+              </div>
+              <div class="field select-field" id="encGangField">
+                <label for="encGang">Bandit gang</label>
+                <select id="encGang"></select>
+              </div>
+            </div>
+            <div class="encounter-actions">
+              <button type="button" class="link-btn" id="rerollAllEncounters" title="Roll every room again, with fresh dice">Reroll all</button>
+              <button type="button" class="link-btn" id="saveEncounters" title="Save the encounters as a Markdown note, room by room">Save as note (.md)</button>
+            </div>
+            <div class="encounter-list" id="encounterList"></div>
+            <input type="file" id="rollerFile" accept=".js,text/javascript" hidden>
+          </section>
+
         </div>
         </div></div>
         <!-- on the map itself, not in a column, so it stays in view when the columns are collapsed -->
@@ -498,6 +545,7 @@
             <li id="legendEntrance" hidden><span class="sw sw-entrance"></span> Entrance (E1, E2&hellip;)</li>
             <li id="legendStairsEntrance" hidden><span class="sw sw-stairs"></span> Stairs entrance (inside)</li>
             <li id="legendLevelStairs" hidden><span class="sw sw-stairs"></span> Stairs to another level (&darr; down, &uarr; up)</li>
+            <li id="legendEncounter" hidden><span class="sw sw-encounter"></span> Encounter (see Encounters)</li>
           </ul>
         </section>
       </div>
@@ -549,6 +597,7 @@
   <script src="src/history.js"></script>
   <script src="src/labels.js"></script>
   <script src="src/palette.js"></script>
+  <script src="src/encounters.js"></script>
   <script src="src/share.js"></script>
   <script src="src/tiles-catalog.js"></script>
   <script src="src/bom.js"></script>

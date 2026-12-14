@@ -20,6 +20,7 @@ require('../src/edit.js');
 require('../src/history.js');
 require('../src/labels.js');
 require('../src/palette.js');
+require('../src/encounters.js');
 require('../src/share.js');
 require('../src/tiles-catalog.js');
 require('../src/bom.js');
@@ -4788,6 +4789,101 @@ console.log('== statistics');
   const plainList = DM.tileList(plain, cat);
   if (plainList.problems.filter((p) => /^Room /.test(p)).length < 10) fail('tile list', `L and T rooms should be listed as having no tile: ${plainList.problems.slice(0, 3)}`);
   console.log(`  ${dungeons} dungeons: ${roomsMatched} of ${roomsTotal} rooms have a tile, ${plansChecked} print plans checked`);
+}
+
+
+// ---- encounters in the rooms (src/encounters.js) ----
+// With a stand-in for Duckweed's Encounter Roller (the real one is private and not in this repo), and with the real one too if
+// a copy is found (ENCOUNTER_ROLLER, or a duckweeds-encounter-roller folder beside this repo).
+{
+  console.log('\nEncounters');
+  const fs = require('fs');
+  const path = require('path');
+  const stub = {
+    catalog: [],
+    ZONES: { neutral: { name: 'Neutral' } },
+    GANGS: { kingless: { name: 'Kingless' } },
+    hashSeed: (v) => { let h = 7; for (const c of String(v)) h = (Math.imul(h, 31) + c.charCodeAt(0)) >>> 0; return h; },
+    roll(o) {
+      const n = this.hashSeed(o.seed);
+      const hit = o.area === 'certain' || n % 3 === 0;
+      const r = { code: `C1.${o.levels.join('-')}.x..f.${n.toString(36)}.`, check: { roll: 1 + (n % 6), hit }, summary: 'No encounter' };
+      if (!hit) return r;
+      r.type = { name: 'Wolves' };
+      r.encounter = { ok: true, difficulty: o.difficulty, total: 100 + (n % 7) * 50, label: '', theme: { name: 'Wolf pack', text: 'A pack.' }, window: { floor: 1, ceil: 999 },
+        groups: [{ count: 1 + (n % 4), xp: 50, monster: { name: 'Wolf', cr: '1/4', xp: 50, source: 'MM 2024', url: '' } }] };
+      r.spot = { name: 'Both spot each other', effect: 'No surprise.' };
+      r.summary = 'wolves';
+      return r;
+    },
+  };
+  const lines = (d) => DM.allRooms(d).map((r) => DM.encounterLine(r.encounter)).join('|');
+  const on = { on: true, party: [4, 4, 5], difficulty: 'high', chance: 'treacherous', zone: 'dwarves', gang: 'kingless' };
+
+  // links: only named when on, the starting values left out, and read back the same
+  if (DM.encodeShare({ params: { seed: 5 }, encounters: { settings: DM.encounterDefaults() } }) !== `v=${DM.LINK_VERSION}&seed=5`) fail('encounters', 'encounters that are off should not be in a link');
+  const text = DM.encodeShare({ params: { seed: 5 }, encounters: { settings: on, rerolls: { '1-3': 2, '1-0': 1 } } });
+  if (!text.endsWith('&enc=1&encp=4-4-5&encd=h&enca=t&encz=dwarves&encr=1-0.1,1-3.2')) fail('encounters', `link text: ${text}`);
+  const back = DM.decodeShare(text).encounters;
+  if (!back || JSON.stringify(back.settings) !== JSON.stringify(DM.cleanEncounterSettings(on)) || JSON.stringify(back.rerolls) !== '{"1-0":1,"1-3":2}') fail('encounters', `link read back wrong: ${JSON.stringify(back)}`);
+  const junk = DM.decodeShare('v=2&seed=5&enc=1&encp=0-99&encd=x&enca=q&encz=Bad Zone&encr=1-1.x,zz').encounters;
+  if (!junk || JSON.stringify(junk.settings) !== JSON.stringify({ ...DM.encounterDefaults(), on: true }) || Object.keys(junk.rerolls).length) fail('encounters', `bad values in a link should fall back: ${JSON.stringify(junk)}`);
+  if (DM.decodeShare('v=2&seed=5').encounters !== null) fail('encounters', 'a link without enc=1 has no encounters');
+  if (JSON.stringify(DM.parseParty('3, 3 4')) !== '[3,3,4]' || DM.parseParty('3, 21') !== null || DM.parseParty('') !== null) fail('encounters', 'party levels are read wrong');
+
+  // rolling: the same every time, never touches the map, kept on the rooms; one reroll changes one room; a link replays it
+  for (const levels of [1, 3]) {
+    const make = () => DM.generateDungeon({ roomCount: 14, avgRoomSize: 30, sizeVariance: 30, entrances: 1, connectionType: 'hall', levels, seed: `enc-${levels}` });
+    const d = make();
+    const map = JSON.stringify(d);
+    const state = DM.editState(d);
+    const n = DM.rollEncounters(stub, d, { settings: { ...on, chance: 'dangerous' } });
+    const ctx = `encounters ${levels} level(s)`;
+    if (n < 1 || n >= DM.allRooms(d).length) fail(ctx, `${n} of ${DM.allRooms(d).length} rooms got one at 1 in 3 (the stand-in hits about a third)`);
+    if (DM.editState(d) !== state) fail(ctx, 'encounters must not count as edits');
+    const strip = JSON.parse(JSON.stringify(d));
+    delete strip.encounters;
+    for (const r of DM.allRooms(strip)) delete r.encounter;
+    if (JSON.stringify(strip) !== map) fail(ctx, 'encounters changed the dungeon itself');
+    const again = make();
+    DM.rollEncounters(stub, again, { settings: { ...on, chance: 'dangerous' } });
+    if (lines(again) !== lines(d)) fail(ctx, 'the same dungeon and settings should give the same encounters');
+    const before = lines(d).split('|');
+    const room = DM.allRooms(d)[DM.allRooms(d).length - 1];
+    DM.rerollRoom(stub, d, room);
+    DM.rerollRoom(stub, d, room);
+    const after = lines(d).split('|');
+    if (before.slice(0, -1).join('|') !== after.slice(0, -1).join('|')) fail(ctx, 'a reroll changed another room');
+    const link = DM.decodeShare(DM.encodeShare({ params: d.params, encounters: d.encounters }));
+    const replay = DM.generateDungeon({ ...DM.formDefaults(), ...link.form });
+    DM.rollEncounters(stub, replay, link.encounters);
+    if (lines(replay) !== lines(d)) fail(ctx, 'the link did not bring back the same encounters');
+    DM.rollEncounters(stub, d, { settings: { ...on, chance: 'certain' } });
+    if (DM.encounterList(d).rooms.length !== DM.allRooms(d).length) fail(ctx, 'every room should have one with chance certain');
+    const md = DM.encounterMarkdown(d);
+    if (!md.startsWith('---\ntype: dungeon-encounters') || (md.match(/^## /gm) || []).length !== DM.allRooms(d).length) fail(ctx, 'the Markdown note is malformed');
+    DM.rollEncounters(stub, d, { settings: { ...on, on: false } });
+    if (d.encounters || DM.allRooms(d).some((r) => r.encounter)) fail(ctx, 'switching off should take every encounter away');
+  }
+  let threw = false;
+  try { DM.rollEncounters(null, DM.generateDungeon({ roomCount: 3, avgRoomSize: 20, sizeVariance: 0, entrances: 1, connectionType: 'door', seed: 1 }), { settings: on }); } catch (err) { threw = /not loaded/.test(err.message); }
+  if (!threw) fail('encounters', 'rolling with no roller should say the roller is not loaded');
+
+  // the real roller, when there is a copy of it
+  const real = [process.env.ENCOUNTER_ROLLER, path.join(__dirname, '..', '..', 'duckweeds-encounter-roller', 'dist', 'encounters.js')].find((f) => f && fs.existsSync(f));
+  if (real) {
+    const E = require(path.resolve(real));
+    const d = DM.generateDungeon({ roomCount: 20, avgRoomSize: 30, sizeVariance: 30, entrances: 1, connectionType: 'hall', levels: 2, seed: 'real-roller' });
+    DM.rollEncounters(E, d, { settings: { ...on, chance: 'certain', zone: 'neutral' } });
+    const list = DM.encounterList(d);
+    if (list.rooms.length !== DM.allRooms(d).length) fail('real roller', 'every room should have an encounter with chance certain');
+    for (const r of list.rooms) {
+      const e = r.encounter;
+      if (E.roll(e.code).summary !== e.summary) fail('real roller', `room ${DM.roomTag(r)}: its seed code does not replay in the roller`);
+      if (e.creatures && e.ok && e.creatures.reduce((n, c) => n + c.count * c.xp, 0) !== e.xp) fail('real roller', `room ${DM.roomTag(r)}: the XP does not add up`);
+    }
+    console.log(`  real roller (${real}): ${list.rooms.length} rooms, ${list.fights} fights, ${list.loot} loot, ${list.xp} XP`);
+  } else console.log('  no copy of the encounter roller found beside this repo: checked with a stand-in only');
 }
 
 console.log(failures === 0 ? '\nALL CHECKS PASSED' : `\n${failures} FAILURE(S)`);
