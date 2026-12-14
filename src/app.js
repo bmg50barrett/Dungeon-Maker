@@ -32,7 +32,7 @@
   }
 
   function restoreBlades() {
-    let closed = ['export', 'display']; // a first visit starts with Export and Display folded away; once the columns have been used, what was chosen wins
+    let closed = ['encounters', 'export', 'display']; // a first visit starts with Encounters, Export and Display folded away; once the columns have been used, what was chosen wins
     try {
       const saved = JSON.parse(localStorage.getItem(BLADES_KEY));
       if (Array.isArray(saved)) closed = saved;
@@ -710,7 +710,7 @@
     // each place in turn; one that is not there (or cannot be reached, offline) goes on to the next, and after the last the
     // roller is picked by hand
     const tryFrom = (sources) => {
-      if (!sources.length) return;
+      if (!sources.length) return showEncounters(); // (none: the Encounters column says how to load it)
       const el = document.createElement('script');
       el.src = sources[0];
       el.onload = () => (DM.usableRoller(window.Encounters) ? rollerReady(window.Encounters) : tryFrom(sources.slice(1)));
@@ -767,12 +767,16 @@
     box.textContent = '';
     for (const t of [...new Set([...types, ...encSettings.types])]) {
       const label = document.createElement('label');
+      label.className = 'chip';
       const input = document.createElement('input');
       input.type = 'checkbox';
       input.value = t;
       input.checked = encSettings.types.includes(t);
       input.addEventListener('change', readEncounterSettings);
-      label.append(input, t.charAt(0).toUpperCase() + t.slice(1));
+      const body = document.createElement('span');
+      body.className = 'chip-body';
+      body.textContent = t.charAt(0).toUpperCase() + t.slice(1);
+      label.append(input, body);
       box.append(label);
     }
     $('encTypesCount').textContent = encSettings.types.length ? `(${encSettings.types.length} of ${types.length})` : '(all)';
@@ -822,6 +826,12 @@
   }
   $('encOn').addEventListener('change', readEncounterSettings);
   $('encParty').addEventListener('change', readEncounterSettings);
+  // (the column is in the form: Enter in the party box takes the levels, and does not build a new dungeon)
+  $('encParty').addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    readEncounterSettings();
+  });
   for (const id of ['encDifficulty', 'encChance', 'encZone', 'encGang', 'encTable', 'encEnv']) $(id).addEventListener('change', readEncounterSettings);
 
   const linkText = (text, href) => {
@@ -870,7 +880,7 @@
     if (!on) {
       const p = document.createElement('p');
       p.className = 'room-name-empty';
-      p.textContent = 'Switch on Encounters in rooms to roll an encounter check for every room.';
+      p.textContent = 'Switch on Encounters in rooms, in the Encounters column, to roll an encounter check for every room.';
       list.append(p);
       return;
     }
@@ -944,9 +954,8 @@
     $('encounterButton').setAttribute('aria-pressed', String(open));
     if (open) {
       if (namePanelOpen()) setRoomNamesOpen(false);
-      showEncounterSettings();
       showEncounters();
-      $('encOn').focus();
+      $('closeEncounters').focus();
     }
   }
   $('encounterButton').addEventListener('click', () => setEncountersOpen(!encPanelOpen()));

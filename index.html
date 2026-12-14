@@ -310,7 +310,69 @@
           </div>
         </section>
 
-        <!-- column 4: results (summary), share and export, settings. (The buttons that build a dungeon are above the map.) -->
+        <!-- column 4: encounters in the rooms, from Duckweed's Encounter Roller (see src/encounters.js). What each room got is
+             in the Encounters panel over the map -->
+        <section class="blade" id="blade-encounters" data-blade="encounters">
+          <h2 class="blade-head">
+            <button type="button" class="blade-toggle" aria-expanded="true" aria-controls="blade-encounters-body" title="Collapse Encounters">
+              <svg class="blade-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 9-9 9-9-9z"/></svg>
+              <span class="blade-title">Encounters</span>
+              <svg class="blade-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3L5 8l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+          </h2>
+          <div class="blade-body" id="blade-encounters-body">
+            <p class="encounter-roller" id="rollerStatus"></p>
+            <input type="file" id="rollerFile" accept=".js,text/javascript" hidden>
+            <div class="field toggle-field">
+              <label class="switch" for="encOn">
+                <span class="switch-title">Encounters in rooms</span>
+                <input type="checkbox" id="encOn" role="switch" aria-describedby="encOnHint">
+                <span class="track" aria-hidden="true"><span class="thumb"></span></span>
+                <span class="switch-state" id="encOnState" aria-hidden="true">Off</span>
+              </label>
+              <p class="tip" role="tooltip" id="encOnHint">Each room gets the roller's encounter check. See them under Encounters on the map.</p>
+            </div>
+            <div class="encounter-settings" id="encounterSettings">
+              <div class="field">
+                <label for="encParty">Party levels</label>
+                <input id="encParty" type="text" value="3, 3, 3, 3" aria-describedby="encPartyHint" autocomplete="off">
+                <p class="tip" role="tooltip" id="encPartyHint">One level per character, like 3, 3, 4 (up to 12)</p>
+              </div>
+              <div class="field select-field">
+                <label for="encDifficulty">Difficulty</label>
+                <select id="encDifficulty"></select>
+              </div>
+              <div class="field select-field">
+                <label for="encChance">Chance per room</label>
+                <select id="encChance"></select>
+              </div>
+              <div class="field select-field">
+                <label for="encTable">Theme</label>
+                <select id="encTable" aria-describedby="encTableHint"></select>
+                <p class="tip" role="tooltip" id="encTableHint">The roller's 2d6 table</p>
+              </div>
+              <div class="field select-field">
+                <label for="encEnv">Environment</label>
+                <select id="encEnv" aria-describedby="encEnvHint"></select>
+                <p class="tip" role="tooltip" id="encEnvHint">Where the creatures live</p>
+              </div>
+              <div class="field select-field">
+                <label for="encZone">Faction zone</label>
+                <select id="encZone"></select>
+              </div>
+              <div class="field select-field" id="encGangField">
+                <label for="encGang">Bandit gang</label>
+                <select id="encGang"></select>
+              </div>
+              <fieldset class="field chip-group" id="encTypesGroup">
+                <legend>Creature types <span class="optional" id="encTypesCount">(all)</span></legend>
+                <div class="chips" id="encTypes"></div>
+              </fieldset>
+            </div>
+          </div>
+        </section>
+
+        <!-- column 5: results (summary), share and export, settings. (The buttons that build a dungeon are above the map.) -->
         <section class="blade" id="blade-export" data-blade="export">
           <h2 class="blade-head">
             <button type="button" class="blade-toggle" aria-expanded="true" aria-controls="blade-export-body" title="Collapse Export">
@@ -481,62 +543,18 @@
             <p class="hint">Names are listed as &ldquo;1 &ndash; Foyer&rdquo; in a key under the picture and printout, not on the map. Like edits, they are not in a share link.</p>
           </section>
 
-          <!-- encounters: the settings, then each room's encounter, from Duckweed's Encounter Roller (loaded from the user's own copy). Filled in by app.js -->
+          <!-- encounters: each room's encounter, from Duckweed's Encounter Roller (the settings are in the Encounters column). Filled in by app.js -->
           <section class="room-panel encounter-panel" id="encounterPanel" role="dialog" aria-label="Encounters" hidden>
             <header class="room-panel-head">
               <h2>Encounters</h2>
               <span class="room-panel-count" id="encounterCount"></span>
               <button type="button" id="closeEncounters" class="room-panel-close" aria-label="Close the encounters" title="Close (Esc)">&times;</button>
             </header>
-            <p class="encounter-roller" id="rollerStatus"></p>
-            <div class="encounter-settings" id="encounterSettings">
-              <div class="field toggle-field">
-                <label class="switch" for="encOn">
-                  <span class="switch-title">Encounters in rooms</span>
-                  <input type="checkbox" id="encOn" role="switch">
-                  <span class="track" aria-hidden="true"><span class="thumb"></span></span>
-                  <span class="switch-state" id="encOnState" aria-hidden="true">Off</span>
-                </label>
-              </div>
-              <div class="field">
-                <label for="encParty">Party levels</label>
-                <input id="encParty" type="text" value="3, 3, 3, 3" title="One level per character, like 3, 3, 4 (up to 12 characters)" autocomplete="off">
-              </div>
-              <div class="field select-field">
-                <label for="encDifficulty">Difficulty</label>
-                <select id="encDifficulty"></select>
-              </div>
-              <div class="field select-field">
-                <label for="encChance">Chance per room</label>
-                <select id="encChance"></select>
-              </div>
-              <div class="field select-field">
-                <label for="encZone">Faction zone</label>
-                <select id="encZone"></select>
-              </div>
-              <div class="field select-field" id="encGangField">
-                <label for="encGang">Bandit gang</label>
-                <select id="encGang"></select>
-              </div>
-              <div class="field select-field">
-                <label for="encTable">Theme</label>
-                <select id="encTable" title="The roller's 2d6 table: its Coville overland table, or one made for dungeons"></select>
-              </div>
-              <div class="field select-field">
-                <label for="encEnv">Environment</label>
-                <select id="encEnv" title="Where the creatures live: the roller's filtered themes keep to it"></select>
-              </div>
-              <fieldset class="field encounter-types">
-                <legend>Creature types <span class="optional" id="encTypesCount">(all)</span></legend>
-                <div class="encounter-type-list" id="encTypes"></div>
-              </fieldset>
-            </div>
             <div class="encounter-actions">
               <button type="button" class="link-btn" id="rerollAllEncounters" title="Roll every room again, with fresh dice">Reroll all</button>
               <button type="button" class="link-btn" id="saveEncounters" title="Save the encounters as a Markdown note, room by room">Save as note (.md)</button>
             </div>
             <div class="encounter-list" id="encounterList"></div>
-            <input type="file" id="rollerFile" accept=".js,text/javascript" hidden>
           </section>
 
         </div>

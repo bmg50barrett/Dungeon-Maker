@@ -524,8 +524,10 @@ are reached by stairs only.
 
 ## Encounters
 
-The **Encounters** button on the map opens a panel that puts an encounter in the rooms, from
-[Duckweed's Encounter Roller](https://github.com/bmg50barrett/duckweeds-encounter-roller). Each room gets the roller's
+Encounters put a fight in the rooms, from
+[Duckweed's Encounter Roller](https://github.com/bmg50barrett/duckweeds-encounter-roller). The settings are in the
+**Encounters** column (after Hallways, before Export; folded away on a first visit), and the **Encounters** button on the map
+opens a panel with what was rolled: each room's encounter, with Reroll, Reroll all and Save as note. Each room gets the roller's
 encounter check. On a hit it gets what the roller makes: a themed group of creatures built to the party's XP budget, a find
 of loot, and who spots who. A room with an encounter has a small wine diamond beside its number on the map (and in the
 legend and the picture's key).
@@ -533,9 +535,9 @@ legend and the picture's key).
 - **The roller is not part of this app.** It lives in its own repo, and the page loads its headless build
   (`dist/encounters.js`) by itself: from a `duckweeds-encounter-roller` folder beside this one when the page is opened from a
   file there, else from the roller's GitHub Pages site (https://bmg50barrett.github.io/duckweeds-encounter-roller/). To use
-  another copy (offline, or a version you are working on), press **Load encounters.js** in the panel and pick it: this
+  another copy (offline, or a version you are working on), press **Load encounters.js** in the Encounters column and pick it: this
   browser keeps it and uses it first from then on. Without the roller, everything else works as before. The settings are kept, and a dungeon that already has encounters still shows them.
-- **Settings**: Encounters in rooms (on or off; off to start with), Party levels (one per character, like `3, 3, 4`),
+- **Settings** (the Encounters column): Encounters in rooms (on or off; off to start with), Party levels (one per character, like `3, 3, 4`),
   Difficulty (Low, Moderate, High, by the 2024 XP budgets), Chance per room (1 in 6, 1 in 3, 1 in 2, or every room: the
   roller's Wilderness, Dangerous, Treacherous and Certain checks), the roller's Faction zone (and Bandit gang), **Theme** (the
   roller's 2d6 table: its Coville overland table, or one made for dungeons: Crypt or tomb, Underdark caverns, Bandit

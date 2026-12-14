@@ -149,13 +149,13 @@ body {
   border-right: 1px solid var(--tint);
 }
 
-/* The columns are a grid. The open ones sit side by side, each as tall as the window, in their usual order (columns 2 to 6).
+/* The columns are a grid. The open ones sit side by side, each as tall as the window, in their usual order (columns 2 to 7).
    The folded ones are not left where they were: they all stack, in the same order, in one narrow bar at the left (column 1),
    so folding a column gives its room back to the map instead of leaving a strip behind. The last row takes what is left. */
 .blades {
   display: grid;
-  grid-template-columns: auto repeat(5, auto);
-  grid-template-rows: repeat(5, max-content) minmax(0, 1fr);
+  grid-template-columns: auto repeat(6, auto);
+  grid-template-rows: repeat(6, max-content) minmax(0, 1fr);
   flex: 1;
   min-height: 0;
   overflow: auto;
@@ -174,6 +174,7 @@ body {
 .blade:nth-child(3):not(.collapsed) { grid-column: 4; }
 .blade:nth-child(4):not(.collapsed) { grid-column: 5; }
 .blade:nth-child(5):not(.collapsed) { grid-column: 6; }
+.blade:nth-child(6):not(.collapsed) { grid-column: 7; }
 .blade[data-blade="display"], .blade[data-blade="layout"] { width: 268px; } /* little in them, so they take less of the map's room */
 /* opening and closing a column slides it (the map grows or shrinks beside it) and fades its title in the new place */
 .blade { overflow: hidden; transition: width 0.22s ease; }
@@ -840,18 +841,9 @@ input[aria-invalid='true'] { border-color: var(--heading); box-shadow: inset 0 0
 .room-name-row input { min-width: 0; min-height: 36px; font-size: 15px; }
 .room-name-empty { grid-column: 1 / -1; color: var(--muted); }
 /* the Encounters panel: the settings in a row of small fields, then one entry for each room */
-.encounter-roller { flex: none; margin: 0 0 8px; font-size: 14.5px; color: var(--muted); }
+.encounter-roller { margin: 4px 0 12px; font-size: 14.5px; color: var(--muted); }
 .encounter-roller .warn { color: var(--wine); }
-.encounter-settings { flex: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 4px 14px; align-items: end; }
-.encounter-settings .toggle-field { grid-column: 1 / -1; }
-.encounter-settings .hint { margin: 2px 0 0; font-size: 13px; }
-.encounter-settings input[type='text'] { width: 100%; min-width: 0; }
 .encounter-settings[aria-disabled='true'] { opacity: 0.55; }
-.encounter-types { grid-column: 1 / -1; margin: 4px 0 0; padding: 0; border: 0; }
-.encounter-types legend { font-weight: 600; padding: 0; margin-bottom: 4px; }
-.encounter-type-list { display: flex; flex-wrap: wrap; gap: 2px 14px; }
-.encounter-type-list label { display: inline-flex; align-items: center; gap: 5px; font-size: 14.5px; cursor: pointer; }
-.encounter-type-list input { accent-color: var(--wine); width: 16px; height: 16px; margin: 0; }
 .encounter-actions { flex: none; display: flex; gap: 16px; padding: 6px 0; margin-bottom: 6px; border-bottom: 1px solid var(--gold); }
 .encounter-list { flex: 1; min-height: 0; overflow-y: auto; padding: 2px 6px 6px 0; }
 .encounter-row { display: grid; grid-template-columns: 2.6em 1fr auto; gap: 4px 10px; align-items: start; padding: 6px 0; border-bottom: 1px solid var(--tint); }

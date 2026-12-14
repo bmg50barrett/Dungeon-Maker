@@ -2118,11 +2118,11 @@ console.log('== page layout');
   for (const f of ['roomCount', 'avgRoomSize', 'minRoomWidth', 'minRoomLength', 'sizeVariance', 'entrances', 'connectionRandomness']) used.add(`err-${f}`).add(f);
   for (const id of used) if (!ids.includes(id)) fail('layout', `app.js looks up #${id}, which is not on the page`);
 
-  // the inputs are split into five collapsible columns: layout (with room spacing), rooms, hallways (with entrances), seed / generation / results, then display
+  // the inputs are split into six collapsible columns: layout (with room spacing), rooms, hallways (with entrances), encounters, seed / generation / results, then display
   const blades = [...html.matchAll(/<section class="blade" id="blade-([a-z]+)" data-blade="([a-z]+)"/g)];
-  if (JSON.stringify(blades.map((m) => m[2])) !== JSON.stringify(['layout', 'rooms', 'hallways', 'export', 'display'])) fail('layout', `columns are [${blades.map((m) => m[2])}]`);
-  // on a first visit Export and Display start collapsed (the three columns that shape the dungeon are open)
-  if (!/let closed = \['export', 'display'\];/.test(appJs)) fail('layout', 'a first visit should start with Export and Display collapsed');
+  if (JSON.stringify(blades.map((m) => m[2])) !== JSON.stringify(['layout', 'rooms', 'hallways', 'encounters', 'export', 'display'])) fail('layout', `columns are [${blades.map((m) => m[2])}]`);
+  // on a first visit Encounters, Export and Display start collapsed (the three columns that shape the dungeon are open)
+  if (!/let closed = \['encounters', 'export', 'display'\];/.test(appJs)) fail('layout', 'a first visit should start with Encounters, Export and Display collapsed');
   for (const [, id, name] of blades) {
     if (id !== name) fail('layout', `column ${name} has id blade-${id}`);
     if (!html.includes(`aria-controls="blade-${name}-body"`) || !html.includes(`id="blade-${name}-body"`)) fail('layout', `the toggle of column ${name} does not control its body`);
@@ -2262,7 +2262,7 @@ console.log('== page layout');
   if (!/@media print[\s\S]*\.map-title/.test(stageCss)) fail('layout', 'the title is not hidden when printing (the printed page is the picture alone)');
   // one form wraps all four columns, so Enter in any field generates
   const formAt = html.indexOf('<form id="params"');
-  if (formAt < 0 || blades.some((m) => m.index < formAt) || html.indexOf('</form>') < blades[blades.length - 1].index) fail('layout', 'the five columns are not all inside the one form');
+  if (formAt < 0 || blades.some((m) => m.index < formAt) || html.indexOf('</form>') < blades[blades.length - 1].index) fail('layout', 'the six columns are not all inside the one form');
   console.log('  done');
 }
 
