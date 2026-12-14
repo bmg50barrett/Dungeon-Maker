@@ -650,8 +650,8 @@
   });
 
   // ---- encounters in the rooms -----------------------------------------------------------------------------------------
-  // Each room can have an encounter from Duckweed's Encounter Roller (see src/encounters.js). The roller's monster catalog is
-  // private, so the roller is not part of this page: it is loaded from the user's own copy of its headless build
+  // Each room can have an encounter from Duckweed's Encounter Roller (see src/encounters.js). The roller is not part of this
+  // page (it has its own repo and catalog): it is loaded from a copy of its headless build
   // (dist/encounters.js): one picked with Load encounters.js (kept in this browser), else a copy of the roller's repo beside
   // this one (a folder called duckweeds-encounter-roller), else the copy the roller publishes on GitHub Pages.
   // Encounters do not change the map and are not edits: a share link holds their settings and rerolls.

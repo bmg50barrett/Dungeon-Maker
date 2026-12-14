@@ -2,8 +2,8 @@
  * Encounters in the rooms: each room can have an encounter from Duckweed's Encounter Roller
  * (github.com/bmg50barrett/duckweeds-encounter-roller).
  *
- * The roller is not part of this app. Its monster catalog comes from books that are not free to share, so it stays in the
- * roller's private repo. The page and the MCP server load the roller's headless build (dist/encounters.js, which defines
+ * The roller is not part of this app: it has its own repo, and its monster catalog is its own. The page and the MCP server
+ * load the roller's headless build (dist/encounters.js, which defines
  * `Encounters`) from the user's own copy, and these functions are handed it as `E`. Without it, everything else works as
  * before: the settings are kept, and a dungeon that already has encounters (in its data, or kept on this device) still shows them.
  *

@@ -102,7 +102,7 @@ function renderPng(dungeon, look = {}) {
 
 /**
  * Duckweed's Encounter Roller (its headless build, dist/encounters.js), for encounters in the rooms. It is not part of this
- * app: its monster catalog is private. It is looked for at ENCOUNTER_ROLLER (the path of encounters.js), then in a
+ * app (it has its own repo and catalog). It is looked for at ENCOUNTER_ROLLER (the path of encounters.js), then in a
  * duckweeds-encounter-roller folder beside this app's folder. Returns { E } or { problem } saying why there is none.
  */
 let roller = null;
