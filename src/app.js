@@ -652,12 +652,13 @@
   // ---- encounters in the rooms -----------------------------------------------------------------------------------------
   // Each room can have an encounter from Duckweed's Encounter Roller (see src/encounters.js). The roller's monster catalog is
   // private, so the roller is not part of this page: it is loaded from the user's own copy of its headless build
-  // (dist/encounters.js), picked once with Load encounters.js and then kept in this browser. A page opened from a file next to a
-  // copy of the roller's repo (a folder called duckweeds-encounter-roller beside this one) finds it there by itself.
+  // (dist/encounters.js): one picked with Load encounters.js (kept in this browser), else a copy of the roller's repo beside
+  // this one (a folder called duckweeds-encounter-roller), else the copy the roller publishes on GitHub Pages.
   // Encounters do not change the map and are not edits: a share link holds their settings and rerolls.
 
   const ROLLER_KEY = 'dungeonMaker.encounterRoller';
   const ROLLER_BESIDE = '../duckweeds-encounter-roller/dist/encounters.js';
+  const ROLLER_PAGES = 'https://bmg50barrett.github.io/duckweeds-encounter-roller/dist/encounters.js';
   let roller = null; // the roller's Encounters, once loaded
   let rollerProblem = ''; // why the last try to load it failed
   let encSettings = DM.encounterDefaults(); // what the Encounters panel is set to
@@ -706,11 +707,20 @@
     const E = text ? runRoller(text) : null;
     if (E) return rollerReady(E);
     if (text) rollerProblem = 'The encounter roller kept in this browser would not load. Load encounters.js again.';
-    const el = document.createElement('script');
-    el.src = ROLLER_BESIDE;
-    el.onload = () => (DM.usableRoller(window.Encounters) ? rollerReady(window.Encounters) : null);
-    el.onerror = () => el.remove(); // (not there: it is picked by hand instead)
-    document.head.append(el);
+    // each place in turn; one that is not there (or cannot be reached, offline) goes on to the next, and after the last the
+    // roller is picked by hand
+    const tryFrom = (sources) => {
+      if (!sources.length) return;
+      const el = document.createElement('script');
+      el.src = sources[0];
+      el.onload = () => (DM.usableRoller(window.Encounters) ? rollerReady(window.Encounters) : tryFrom(sources.slice(1)));
+      el.onerror = () => {
+        el.remove();
+        tryFrom(sources.slice(1));
+      };
+      document.head.append(el);
+    };
+    tryFrom([ROLLER_BESIDE, ROLLER_PAGES]);
   }
 
   $('rollerFile').addEventListener('change', async () => {
@@ -746,7 +756,26 @@
     const gangs = roller ? Object.entries(roller.GANGS).map(([k, g]) => [k, g.name]) : [['kingless', 'The Kingless Company']];
     fill('encZone', zones, encSettings.zone);
     fill('encGang', gangs, encSettings.gang);
+    const tables = roller && roller.TABLES ? Object.entries(roller.TABLES).map(([k, t]) => [k, t.name]) : [['coville', 'Coville overland']];
+    fill('encTable', tables, encSettings.table);
+    if (roller && roller.TABLES && roller.TABLES[encSettings.table]) $('encTable').title = roller.TABLES[encSettings.table].text;
+    // the creature types: the roller's list (none ticked means every type)
+    const types = roller && roller.CREATURE_TYPES ? roller.CREATURE_TYPES : ENC_TYPES;
+    const box = $('encTypes');
+    box.textContent = '';
+    for (const t of [...new Set([...types, ...encSettings.types])]) {
+      const label = document.createElement('label');
+      const input = document.createElement('input');
+      input.type = 'checkbox';
+      input.value = t;
+      input.checked = encSettings.types.includes(t);
+      input.addEventListener('change', readEncounterSettings);
+      label.append(input, t.charAt(0).toUpperCase() + t.slice(1));
+      box.append(label);
+    }
+    $('encTypesCount').textContent = encSettings.types.length ? `(${encSettings.types.length} of ${types.length})` : '(all)';
   }
+  const ENC_TYPES = ['aberration', 'beast', 'celestial', 'construct', 'dragon', 'elemental', 'fey', 'fiend', 'giant', 'humanoid', 'monstrosity', 'ooze', 'plant', 'undead'];
 
   /** Put encSettings in the panel's inputs. */
   function showEncounterSettings() {
@@ -782,7 +811,8 @@
     $('encParty').setAttribute('aria-invalid', String(!party));
     if (!party) return;
     $('encParty').removeAttribute('aria-invalid');
-    encSettings = DM.cleanEncounterSettings({ on: $('encOn').checked, party, difficulty: $('encDifficulty').value, chance: $('encChance').value, zone: $('encZone').value, gang: $('encGang').value });
+    const types = [...$('encTypes').querySelectorAll('input:checked')].map((i) => i.value);
+    encSettings = DM.cleanEncounterSettings({ on: $('encOn').checked, party, difficulty: $('encDifficulty').value, chance: $('encChance').value, zone: $('encZone').value, gang: $('encGang').value, table: $('encTable').value, types });
     showEncounterSettings();
     saveSettings();
     applyEncounters(DM.current);
@@ -790,7 +820,7 @@
   }
   $('encOn').addEventListener('change', readEncounterSettings);
   $('encParty').addEventListener('change', readEncounterSettings);
-  for (const id of ['encDifficulty', 'encChance', 'encZone', 'encGang']) $(id).addEventListener('change', readEncounterSettings);
+  for (const id of ['encDifficulty', 'encChance', 'encZone', 'encGang', 'encTable']) $(id).addEventListener('change', readEncounterSettings);
 
   const linkText = (text, href) => {
     const a = document.createElement('a');
@@ -815,7 +845,7 @@
       status.append(`Duckweed's Encounter Roller is loaded (${roller.catalog.length.toLocaleString('en-US')} creatures). `, loadBtn);
     } else {
       loadBtn.textContent = 'Load encounters.js';
-      status.append("Duckweed's Encounter Roller is not loaded. Pick dist/encounters.js from your copy of it, once: this browser keeps it. ", loadBtn);
+      status.append("Duckweed's Encounter Roller is not loaded (it comes from its GitHub Pages site, which could not be reached). Pick dist/encounters.js from your copy of it, once: this browser keeps it. ", loadBtn);
     }
     if (rollerProblem) {
       const warn = document.createElement('span');

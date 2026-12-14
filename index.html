@@ -518,6 +518,14 @@
                 <label for="encGang">Bandit gang</label>
                 <select id="encGang"></select>
               </div>
+              <div class="field select-field">
+                <label for="encTable">Theme</label>
+                <select id="encTable" title="The roller's 2d6 table: its Coville overland table, or one made for dungeons"></select>
+              </div>
+              <fieldset class="field encounter-types">
+                <legend>Creature types <span class="optional" id="encTypesCount">(all)</span></legend>
+                <div class="encounter-type-list" id="encTypes"></div>
+              </fieldset>
             </div>
             <div class="encounter-actions">
               <button type="button" class="link-btn" id="rerollAllEncounters" title="Roll every room again, with fresh dice">Reroll all</button>

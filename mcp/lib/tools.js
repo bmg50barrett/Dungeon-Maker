@@ -85,6 +85,8 @@ const ENCOUNTERS = {
     chance: { type: 'string', enum: ['wilderness', 'dangerous', 'treacherous', 'certain'], description: 'How likely a room is to have something: wilderness 1 in 6, dangerous 1 in 3 (default), treacherous 1 in 2, certain every room.' },
     zone: { type: 'string', description: 'The roller\'s faction zone, such as neutral (default), hobgoblin, bandits, coville, dwarves or covenant.' },
     gang: { type: 'string', description: 'For the bandits zone: kingless (default), redpike, knaves or brackenlow.' },
+    table: { type: 'string', description: "The roller's 2d6 table, which sets the theme: coville (its overland table, the default), crypt, underdark, hideout (bandit hideout, the zone's gang), temple (fiendish temple), lair (monster lair) or vault (arcane vault)." },
+    types: { type: 'array', items: { type: 'string' }, maxItems: 20, description: 'Keep the creatures to these types, such as ["undead", "ooze"] (default: every type). A table line that can give none of them is rolled again.' },
   },
   additionalProperties: false,
 };
@@ -96,14 +98,19 @@ function readEncounters(v) {
   const dm = load();
   const s = dm.cleanEncounterSettings({ ...v, on: true });
   for (const k of Object.keys(v)) {
-    const got = k === 'party' ? JSON.stringify(s.party) : s[k];
-    const want = k === 'party' ? JSON.stringify(v.party) : v[k];
+    const list = k === 'party' || k === 'types';
+    const got = list ? JSON.stringify(k === 'types' ? s.types : s.party) : s[k];
+    const want = list ? JSON.stringify(k === 'types' && Array.isArray(v.types) ? [...new Set(v.types)].sort() : v[k]) : v[k];
     if (got !== want) throw new ToolError(`"encounters.${k}" is not valid: ${JSON.stringify(v[k])}. ${ENCOUNTERS.properties[k].description}`);
   }
   const { E, problem } = loadRoller();
   if (problem) throw new ToolError(problem);
   if (!E.ZONES[s.zone]) throw new ToolError(`"${s.zone}" is not one of the roller's zones: ${Object.keys(E.ZONES).join(', ')}.`);
   if (!E.GANGS[s.gang]) throw new ToolError(`"${s.gang}" is not one of the roller's gangs: ${Object.keys(E.GANGS).join(', ')}.`);
+  const tables = E.TABLES ? Object.keys(E.TABLES) : ['coville'];
+  if (!tables.includes(s.table)) throw new ToolError(`"${s.table}" is not one of the roller's tables: ${tables.join(', ')}.`);
+  const bad = s.types.filter((t) => !(E.CREATURE_TYPES || []).includes(t));
+  if (bad.length) throw new ToolError(`Not a creature type the roller knows: ${bad.join(', ')}.${E.CREATURE_TYPES ? ` They are: ${E.CREATURE_TYPES.join(', ')}.` : ' (This copy of the roller is too old for type filters: update it.)'}`);
   return { settings: s, E };
 }
 

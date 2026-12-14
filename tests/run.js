@@ -4828,6 +4828,10 @@ console.log('== statistics');
   if (!back || JSON.stringify(back.settings) !== JSON.stringify(DM.cleanEncounterSettings(on)) || JSON.stringify(back.rerolls) !== '{"1-0":1,"1-3":2}') fail('encounters', `link read back wrong: ${JSON.stringify(back)}`);
   const junk = DM.decodeShare('v=2&seed=5&enc=1&encp=0-99&encd=x&enca=q&encz=Bad Zone&encr=1-1.x,zz').encounters;
   if (!junk || JSON.stringify(junk.settings) !== JSON.stringify({ ...DM.encounterDefaults(), on: true }) || Object.keys(junk.rerolls).length) fail('encounters', `bad values in a link should fall back: ${JSON.stringify(junk)}`);
+  const themed = DM.encodeShare({ params: { seed: 5 }, encounters: { settings: { on: true, table: 'crypt', types: ['undead', 'ooze'] } } });
+  if (!themed.endsWith('&enc=1&enct=crypt&ency=ooze,undead')) fail('encounters', `table and types in a link: ${themed}`);
+  const themedBack = DM.decodeShare(themed).encounters.settings;
+  if (themedBack.table !== 'crypt' || themedBack.types.join() !== 'ooze,undead') fail('encounters', `table and types read back wrong: ${JSON.stringify(themedBack)}`);
   if (DM.decodeShare('v=2&seed=5').encounters !== null) fail('encounters', 'a link without enc=1 has no encounters');
   if (JSON.stringify(DM.parseParty('3, 3 4')) !== '[3,3,4]' || DM.parseParty('3, 21') !== null || DM.parseParty('') !== null) fail('encounters', 'party levels are read wrong');
 
@@ -4883,6 +4887,21 @@ console.log('== statistics');
       if (e.creatures && e.ok && e.creatures.reduce((n, c) => n + c.count * c.xp, 0) !== e.xp) fail('real roller', `room ${DM.roomTag(r)}: the XP does not add up`);
     }
     console.log(`  real roller (${real}): ${list.rooms.length} rooms, ${list.fights} fights, ${list.loot} loot, ${list.xp} XP`);
+    // a dungeon table and a creature-type filter: every creature keeps to the types, and a room that fit nothing was rolled again
+    if (E.TABLES && E.TABLES.crypt) {
+      DM.rollEncounters(E, d, { settings: { ...on, chance: 'certain', zone: 'neutral', table: 'crypt', types: ['undead'] } });
+      const cats = new Map(E.catalog.map((m) => [m.name, m.type]));
+      let fits = 0;
+      for (const r of DM.allRooms(d)) {
+        const e = r.encounter;
+        if (!e || !e.creatures) continue;
+        if (e.ok) fits++;
+        for (const c of e.creatures) if (cats.has(c.name) && cats.get(c.name) !== 'undead') fail('real roller', `room ${DM.roomTag(r)} has ${c.name}, not undead`);
+        if (E.roll(e.code).summary !== e.summary) fail('real roller', `room ${DM.roomTag(r)}: its crypt seed code does not replay`);
+      }
+      if (fits < DM.allRooms(d).length * 0.8) fail('real roller', `only ${fits} of ${DM.allRooms(d).length} crypt rooms fit the budget`);
+      console.log(`  crypt table, undead only: ${fits} of ${DM.allRooms(d).length} rooms fit`);
+    }
   } else console.log('  no copy of the encounter roller found beside this repo: checked with a stand-in only');
 }
 

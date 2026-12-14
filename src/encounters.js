@@ -30,9 +30,14 @@
     { id: 'high', key: 'h', name: 'High' },
   ];
 
-  /** The settings a page starts with: off, a party of four at level 3, Moderate, a 1 in 3 chance per room, no faction. */
-  const ENCOUNTER_DEFAULTS = Object.freeze({ on: false, party: [3, 3, 3, 3], difficulty: 'moderate', chance: 'dangerous', zone: 'neutral', gang: 'kingless' });
-  const encounterDefaults = () => ({ ...ENCOUNTER_DEFAULTS, party: ENCOUNTER_DEFAULTS.party.slice() });
+  /**
+   * The settings a page starts with: off, a party of four at level 3, Moderate, a 1 in 3 chance per room, no faction, the
+   * roller's own (Coville overland) 2d6 table and every creature type. `table` is one of the roller's tables (crypt,
+   * underdark, ...); `types` keeps encounters to those creature types (none: every type).
+   */
+  const ENCOUNTER_DEFAULTS = Object.freeze({ on: false, party: [3, 3, 3, 3], difficulty: 'moderate', chance: 'dangerous', zone: 'neutral', gang: 'kingless', table: 'coville', types: [] });
+  const encounterDefaults = () => ({ ...ENCOUNTER_DEFAULTS, party: ENCOUNTER_DEFAULTS.party.slice(), types: [] });
+  const TYPE_RE = /^[a-z]{2,20}$/;
 
   const NAME_RE = /^[a-z][a-z0-9_-]{0,23}$/; // a zone or gang key (the lists themselves are the roller's)
 
@@ -45,6 +50,8 @@
     if (CHANCES.some((c) => c.id === s.chance)) out.chance = s.chance;
     if (typeof s.zone === 'string' && NAME_RE.test(s.zone)) out.zone = s.zone;
     if (typeof s.gang === 'string' && NAME_RE.test(s.gang)) out.gang = s.gang;
+    if (typeof s.table === 'string' && NAME_RE.test(s.table)) out.table = s.table;
+    if (Array.isArray(s.types) && s.types.length <= 20 && s.types.every((t) => typeof t === 'string' && TYPE_RE.test(t))) out.types = [...new Set(s.types)].sort();
     return out;
   }
 
@@ -58,7 +65,8 @@
 
   // ---- in a link ----------------------------------------------------------------------------------------------------
   // enc=1 switches encounters on; the rest only when not the starting value: encp (party, like 3-3-4), encd (l, m, h),
-  // enca (w, d, t, c), encz (zone), encg (gang), encr (rerolls: level-id.count, by commas). Pages from before encounters
+  // enca (w, d, t, c), encz (zone), encg (gang), enct (the roller's 2d6 table), ency (creature types, by commas), encr
+  // (rerolls: level-id.count, by commas). Pages from before encounters
   // ignore these keys, and nothing about the dungeon itself changes, so no link version is needed.
 
   /** The link pairs for the encounters, or [] when they are off. */
@@ -72,6 +80,8 @@
     if (s.chance !== d.chance) parts.push(['enca', CHANCES.find((x) => x.id === s.chance).key]);
     if (s.zone !== d.zone) parts.push(['encz', s.zone]);
     if (s.gang !== d.gang) parts.push(['encg', s.gang]);
+    if (s.table !== d.table) parts.push(['enct', s.table]);
+    if (s.types.length) parts.push(['ency', s.types.join(',')]);
     const rerolls = Object.entries(enc.rerolls || {}).filter(([k, n]) => /^\d+-\d+$/.test(k) && Number.isInteger(n) && n > 0);
     if (rerolls.length) parts.push(['encr', rerolls.sort(([a], [b]) => byRoomKey(a, b)).map(([k, n]) => `${k}.${n}`).join(',')]);
     return parts;
@@ -88,6 +98,8 @@
     if (q.get('enca') !== null) s.chance = pick(CHANCES, q.get('enca'));
     if (q.get('encz') !== null) s.zone = q.get('encz');
     if (q.get('encg') !== null) s.gang = q.get('encg');
+    if (q.get('enct') !== null) s.table = q.get('enct');
+    if (q.get('ency') !== null) s.types = q.get('ency').split(',').filter(Boolean);
     const rerolls = {};
     for (const item of String(q.get('encr') || '').split(',')) {
       const m = /^(\d{1,2}-\d{1,4})\.(\d{1,3})$/.exec(item);
@@ -112,10 +124,18 @@
   /** Is E a roller this app can use? */
   const usableRoller = (E) => !!E && typeof E.roll === 'function' && typeof E.hashSeed === 'function';
 
-  /** One room's roll, cut down to what the app keeps: null when the encounter check comes up empty. */
+  /**
+   * One room's roll, cut down to what the app keeps: null when the encounter check comes up empty. When nothing on the rolled
+   * line of the table fits the party's budget (or only a crowd of more than 20 small creatures does), the 2d6 is rolled again (the roller's "Reroll the 2d6", up to 5 times), and
+   * that is in the seed code too, so the code still replays exactly this.
+   */
   function rollRoom(E, dungeon, room, settings, rerolls = 0) {
     const s = cleanSettings(settings);
-    const r = E.roll({ levels: s.party, difficulty: s.difficulty, area: s.chance, zone: s.zone, gang: s.gang, seed: rollSeedText(dungeon, room, rerolls) });
+    const ask = { levels: s.party, difficulty: s.difficulty, area: s.chance, zone: s.zone, gang: s.gang, seed: rollSeedText(dungeon, room, rerolls) };
+    if (s.table !== 'coville') ask.table = s.table;
+    if (s.types.length) ask.types = s.types;
+    let r = E.roll(ask);
+    for (let ops = 't'; r.encounter && (!r.encounter.ok || r.encounter.crowded) && ops.length <= 5; ops += 't') r = E.roll({ ...ask, ops });
     if (!r.check || !r.check.hit) return null;
     const out = { code: r.code, summary: r.summary, type: r.type ? r.type.name : '', reroll: rerolls };
     const e = r.encounter;
@@ -199,7 +219,8 @@
     const s = enc ? enc.settings : encounterDefaults();
     const chance = CHANCES.find((c) => c.id === s.chance) || CHANCES[1];
     const L = ['---', 'type: dungeon-encounters', `seed: ${JSON.stringify(String(dungeon.seed))}`, `party: [${s.party.join(', ')}]`,
-      `difficulty: ${(DIFFICULTIES.find((d) => d.id === s.difficulty) || DIFFICULTIES[1]).name}`, `chance: ${chance.name}`, `zone: ${s.zone}`, '---', ''];
+      `difficulty: ${(DIFFICULTIES.find((d) => d.id === s.difficulty) || DIFFICULTIES[1]).name}`, `chance: ${chance.name}`, `zone: ${s.zone}`,
+      `table: ${s.table}`, `creature-types: [${s.types.join(', ')}]`, '---', ''];
     L.push(`# Encounters, dungeon ${dungeon.seed}`, '');
     L.push(`${list.rooms.length} of ${DM.allRooms(dungeon).length} rooms have something (${list.fights} fights, ${list.loot} loot), ${fmt(list.xp)} XP in all. Chance per room: ${chance.odds}.`, '');
     for (const room of list.rooms) {
