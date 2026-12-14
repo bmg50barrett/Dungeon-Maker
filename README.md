@@ -551,6 +551,8 @@ legend and the picture's key).
   rerolls, and opening it rolls the same encounters, with the same roller. The data (JSON) and an edited dungeon kept on this
   device hold each room's encounter as it was rolled (`room.encounter`, and the settings in `encounters`), so they do not
   depend on the roller staying the same. Every encounter has the roller's seed code (`code`), which replays it in the roller.
+  Rooms are rolled as the roller's single encounters (no hex, no area check of the roller's own: the room's chance is decided
+  by the same d6), so a code opens in the roller's Single encounter mode.
 - A room drawn by hand has no encounter until it is rerolled. A level built again gets fresh ones.
 
 The link keys are `enc=1` (on), then only what is not the starting value: `encp` (party, like `5-5-5-4`), `encd`

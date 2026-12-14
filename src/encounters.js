@@ -19,10 +19,10 @@
 
   // How likely a room is to have an encounter: the roller's 1d6 encounter check, by its area danger.
   const CHANCES = [
-    { id: 'wilderness', key: 'w', name: 'Wilderness', odds: '1 in 6' },
-    { id: 'dangerous', key: 'd', name: 'Dangerous', odds: '1 in 3' },
-    { id: 'treacherous', key: 't', name: 'Treacherous', odds: '1 in 2' },
-    { id: 'certain', key: 'c', name: 'Every room', odds: 'every room' },
+    { id: 'wilderness', key: 'w', name: 'Wilderness', odds: '1 in 6', needs: 6 },
+    { id: 'dangerous', key: 'd', name: 'Dangerous', odds: '1 in 3', needs: 5 },
+    { id: 'treacherous', key: 't', name: 'Treacherous', odds: '1 in 2', needs: 4 },
+    { id: 'certain', key: 'c', name: 'Every room', odds: 'every room', needs: 1 },
   ];
   const DIFFICULTIES = [
     { id: 'low', key: 'l', name: 'Low' },
@@ -136,13 +136,16 @@
    */
   function rollRoom(E, dungeon, room, settings, rerolls = 0) {
     const s = cleanSettings(settings);
-    const ask = { levels: s.party, difficulty: s.difficulty, area: s.chance, zone: s.zone, gang: s.gang, seed: rollSeedText(dungeon, room, rerolls) };
+    // Rolled as the roller's single encounter (a Certain area, no hex), so its seed code opens in Single encounter mode; the
+    // room's chance is then the same d6 the roll starts with, against the chance's number (so a room gets the same
+    // encounter it would get from a Wilderness, Dangerous or Treacherous roll).
+    const ask = { levels: s.party, difficulty: s.difficulty, area: 'certain', zone: s.zone, gang: s.gang, seed: rollSeedText(dungeon, room, rerolls) };
     if (s.table !== 'coville') ask.table = s.table;
     if (s.types.length) ask.types = s.types;
     if (s.env) ask.env = s.env;
     let r = E.roll(ask);
     for (let ops = 't'; r.encounter && (!r.encounter.ok || r.encounter.crowded) && ops.length <= 5; ops += 't') r = E.roll({ ...ask, ops });
-    if (!r.check || !r.check.hit) return null;
+    if (!r.check || r.check.roll < (CHANCES.find((c) => c.id === s.chance) || CHANCES[1]).needs) return null;
     const out = { code: r.code, summary: r.summary, type: r.type ? r.type.name : '', reroll: rerolls };
     const e = r.encounter;
     if (e) {

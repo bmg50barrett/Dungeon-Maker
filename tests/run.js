@@ -4886,6 +4886,7 @@ console.log('== statistics');
     for (const r of list.rooms) {
       const e = r.encounter;
       if (E.roll(e.code).summary !== e.summary) fail('real roller', `room ${DM.roomTag(r)}: its seed code does not replay in the roller`);
+      if (E.decodeSeed(e.code).s.a !== '1' || E.decodeSeed(e.code).s.x !== '') fail('real roller', `room ${DM.roomTag(r)}: its code should be a single encounter (Certain, no hex)`);
       if (e.creatures && e.ok && e.creatures.reduce((n, c) => n + c.count * c.xp, 0) !== e.xp) fail('real roller', `room ${DM.roomTag(r)}: the XP does not add up`);
     }
     console.log(`  real roller (${real}): ${list.rooms.length} rooms, ${list.fights} fights, ${list.loot} loot, ${list.xp} XP`);
