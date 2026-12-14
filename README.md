@@ -543,10 +543,15 @@ legend and the picture's key).
   roller's 2d6 table: its Coville overland table, or one made for dungeons: Crypt or tomb, Underdark caverns, Bandit
   hideout, Fiendish temple, Monster lair, Arcane vault, or Wilds, which draws on every creature), **Environment** (where the
   creatures live: the roller's filtered themes keep to it) and **Creature types** (tick some to keep the creatures to those
-  types; none ticked is every type). A change rolls every room again at once. The map does not change.
+  types; none ticked is every type). Changing a setting does not roll anything: pick the settings, then press
+  **Reroll** on a room or **Reroll all** in the Encounters panel to roll with them (switching encounters on rolls a dungeon
+  that has none yet). Until then the column and the panel say the settings are not rolled yet. The map never changes.
+- When the settings can't make an encounter (for example the Crypt theme with only Fiend creatures for a level 3 party),
+  the column warns as soon as they are picked, from 24 trial rolls, before any room is rolled.
 - A room whose roll fits nothing in the budget, or only a crowd of more than 20 small creatures, has its 2d6 rolled again
   (up to five times), as the roller's Reroll the 2d6 does. Its seed code still replays it exactly.
-- **Reroll** beside a room gives it fresh dice. **Reroll all** does every room. **Save as note (.md)** writes the encounters
+- **Reroll** beside a room gives it fresh dice, with the column's settings (so rooms can differ: a boss room at High,
+  say). **Reroll all** does every room, and its settings become the dungeon's. **Save as note (.md)** writes the encounters
   as one Markdown note, room by room, with D&D Beyond links and each room's roller seed code.
 - **Saved with the seed.** Encounters never change the map, and every room's roll has a seed of its own, made from the
   dungeon's seed, the room, and how many times it has been rerolled. So a share link holds the encounter settings and the
@@ -559,7 +564,9 @@ legend and the picture's key).
 
 The link keys are `enc=1` (on), then only what is not the starting value: `encp` (party, like `5-5-5-4`), `encd`
 (`l`, `m`, `h`), `enca` (`w`, `d`, `t`, `c`), `encz` (zone), `encg` (gang), `enct` (table), `ency` (creature types, by
-commas), `encv` (environment) and `encr` (rerolls, `level-id.count` by commas,
+commas), `encv` (environment), `encs` (rooms rolled with other settings than the dungeon's: `level-id~code` by commas, the code
+like `p5-5.dh.tcrypt.yundead`: p party, d difficulty, a chance, z zone, g gang, t table, y types by `_`, v environment) and
+`encr` (rerolls, `level-id.count` by commas,
 where `id` is the room's id in the data, not its number). Pages from before encounters ignore them.
 
 ## Share and export

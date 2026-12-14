@@ -4871,6 +4871,35 @@ console.log('== statistics');
     DM.rollEncounters(stub, d, { settings: { ...on, on: false } });
     if (d.encounters || DM.allRooms(d).some((r) => r.encounter)) fail(ctx, 'switching off should take every encounter away');
   }
+  // settings are used only when rooms are rolled: a room rerolled with other settings keeps them, and a link brings that back
+  {
+    const make = () => DM.generateDungeon({ roomCount: 10, avgRoomSize: 30, sizeVariance: 30, entrances: 1, connectionType: 'hall', levels: 2, seed: 'enc-rooms' });
+    const d = make();
+    const base = { ...on, chance: 'certain' };
+    DM.rollEncounters(stub, d, { settings: base });
+    const room = DM.allRooms(d)[2];
+    const k = DM.encounterRoomKey(room);
+    const other = { ...base, party: [7, 7], table: 'crypt', types: ['undead', 'ooze'], env: 'swamp', zone: 'my_zone' };
+    DM.rerollRoom(stub, d, room, other);
+    if (!d.encounters.rooms || !DM.sameEncounterSettings(d.encounters.rooms[k], other)) fail('encounters', `a room rerolled with other settings should keep them: ${JSON.stringify(d.encounters)}`);
+    if (!room.encounter.code.startsWith('C1.7-7.')) fail('encounters', 'the room was not rolled with its own settings');
+    const text2 = DM.encodeShare({ params: d.params, encounters: d.encounters });
+    if (!text2.includes(`&encs=${k}~p7-7.dh.ac.zmy_zone.tcrypt.yooze_undead.vswamp`)) fail('encounters', `a room's own settings in a link: ${text2}`);
+    const link = DM.decodeShare(text2);
+    const replay = make();
+    DM.rollEncounters(stub, replay, link.encounters);
+    if (lines(replay) !== lines(d) || DM.allRooms(replay)[2].encounter.code !== room.encounter.code) fail('encounters', 'a link with a room of its own settings did not bring back the same encounters');
+    DM.rerollRoom(stub, d, room, base);
+    if (d.encounters.rooms) fail('encounters', "a room rerolled with the dungeon's settings should drop its own");
+    DM.rerollRoom(stub, d, room, other);
+    const counts = JSON.stringify(d.encounters.rerolls);
+    DM.rerollAllEncounters(stub, d, { ...base, party: [2, 2] });
+    if (d.encounters.rooms || d.encounters.settings.party.join() !== '2,2' || DM.allRooms(d).some((r) => !r.encounter.code.startsWith('C1.2-2.'))) fail('encounters', 'Reroll all should roll every room with the new settings');
+    if (DM.allRooms(d).some((r) => (d.encounters.rerolls[DM.encounterRoomKey(r)] || 0) !== (JSON.parse(counts)[DM.encounterRoomKey(r)] || 0) + 1)) fail('encounters', 'Reroll all should give every room fresh dice');
+    if (JSON.stringify(DM.parseEncounterSettingsCode('')) !== JSON.stringify({ ...DM.encounterDefaults(), on: true })) fail('encounters', 'an empty settings code is the starting settings');
+    const trial = DM.trialEncounterRolls(stub, base);
+    if (trial.tries !== 24 || trial.fits !== 24) fail('encounters', `trial rolls: ${JSON.stringify(trial)}`);
+  }
   let threw = false;
   try { DM.rollEncounters(null, DM.generateDungeon({ roomCount: 3, avgRoomSize: 20, sizeVariance: 0, entrances: 1, connectionType: 'door', seed: 1 }), { settings: on }); } catch (err) { threw = /not loaded/.test(err.message); }
   if (!threw) fail('encounters', 'rolling with no roller should say the roller is not loaded');

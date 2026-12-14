@@ -661,8 +661,8 @@
   const ROLLER_PAGES = 'https://bmg50barrett.github.io/duckweeds-encounter-roller/dist/encounters.js';
   let roller = null; // the roller's Encounters, once loaded
   let rollerProblem = ''; // why the last try to load it failed
-  let encSettings = DM.encounterDefaults(); // what the Encounters panel is set to
-  let pendingRerolls = null; // the rerolls a link names, for the dungeon it is about to build
+  let encSettings = DM.encounterDefaults(); // what the Encounters column is set to (used when rooms are rolled)
+  let pendingEncounters = null; // the encounters a link names ({ settings, rerolls, rooms }), for the dungeon it is about to build
 
   const encPanelOpen = () => !$('encounterPanel').hidden;
 
@@ -689,7 +689,7 @@
     roller = E;
     rollerProblem = '';
     const d = DM.current;
-    if (d && encSettings.on && !DM.encounterList(d).rooms.length) applyEncounters(d, d.encounters ? d.encounters.rerolls : {});
+    if (d && encSettings.on && !DM.encounterList(d).rooms.length) applyEncounters(d, d.encounters || {});
     fillEncounterChoices();
     showEncounters();
     renderer.requestDraw();
@@ -794,12 +794,45 @@
     $('encounterSettings').setAttribute('aria-disabled', String(!encSettings.on));
   }
 
-  /** Roll the encounters for a dungeon with the panel's settings (or take them away, when off). */
-  function applyEncounters(d, rerolls = {}) {
+  /**
+   * Roll the encounters of a dungeon (or take them away, when the column has them off): with the settings, rerolls and
+   * rooms given (a link's, or the dungeon's own), else the column's settings.
+   */
+  function applyEncounters(d, { settings = encSettings, rerolls = {}, rooms = {} } = {}) {
     if (!d) return;
+    const s = { ...DM.cleanEncounterSettings(settings), on: true };
     if (!encSettings.on) DM.rollEncounters(null, d, { settings: encSettings });
-    else if (roller) DM.rollEncounters(roller, d, { settings: encSettings, rerolls });
-    else d.encounters = { settings: DM.cleanEncounterSettings(encSettings), rerolls: { ...rerolls } }; // (rolled once the roller is loaded)
+    else if (roller) DM.rollEncounters(roller, d, { settings: s, rerolls, rooms });
+    else d.encounters = { settings: s, rerolls: { ...rerolls }, ...(Object.keys(rooms).length ? { rooms: { ...rooms } } : {}) }; // (rolled once the roller is loaded)
+  }
+
+  /**
+   * The note under the settings: that they are not used yet (rooms are rolled only by Reroll and Reroll all), and a warning
+   * when trial rolls with them find nothing that fits.
+   */
+  let trialFor = null;
+  let trialResult = null;
+  function showEncounterNote() {
+    const note = $('encNote');
+    note.textContent = '';
+    if (!encSettings.on) return;
+    const d = DM.current;
+    if (roller) {
+      const code = DM.encounterSettingsCode(encSettings);
+      if (code !== trialFor) {
+        trialFor = code;
+        trialResult = DM.trialEncounterRolls(roller, encSettings);
+      }
+      const { tries, fits } = trialResult;
+      const warn = document.createElement('span');
+      warn.className = 'warn';
+      if (fits === 0) warn.textContent = 'Nothing fits these settings: no creature of these types, in this theme and environment, makes an encounter for this party. Tick more creature types, or try another theme or environment. ';
+      else if (fits < tries / 4) warn.textContent = `Few rooms will get creatures with these settings (${fits} of ${tries} trial rolls found something). `;
+      if (warn.textContent) note.append(warn);
+    }
+    if (d && d.encounters && !DM.sameEncounterSettings(encSettings, d.encounters.settings)) {
+      note.append('These settings are not rolled yet. Reroll a room, or Reroll all, under Encounters on the map.');
+    }
   }
 
   /** After the encounters change: the panel, the marks on the map, the kept dungeon. The address no longer names this. */
@@ -811,7 +844,8 @@
     dropLinkFromAddress();
   }
 
-  // a change to a setting rolls every room again, at once (the map stays as it is)
+  // a change to a setting does not roll the rooms: Reroll and Reroll all do, with the settings as they are then. Switching
+  // encounters on rolls a dungeon that has none yet, and switching them off takes them away.
   function readEncounterSettings() {
     const party = DM.parseParty($('encParty').value);
     $('encParty').setAttribute('aria-invalid', String(!party));
@@ -819,10 +853,14 @@
     $('encParty').removeAttribute('aria-invalid');
     const types = [...$('encTypes').querySelectorAll('input:checked')].map((i) => i.value);
     encSettings = DM.cleanEncounterSettings({ on: $('encOn').checked, party, difficulty: $('encDifficulty').value, chance: $('encChance').value, zone: $('encZone').value, gang: $('encGang').value, table: $('encTable').value, types, env: $('encEnv').value });
+    const d = DM.current;
+    const switched = !!(d && (encSettings.on ? !d.encounters : d.encounters));
     showEncounterSettings();
     saveSettings();
-    applyEncounters(DM.current);
-    encountersChanged();
+    if (switched) {
+      applyEncounters(d);
+      encountersChanged();
+    } else showEncounters();
   }
   $('encOn').addEventListener('change', readEncounterSettings);
   $('encParty').addEventListener('change', readEncounterSettings);
@@ -846,6 +884,7 @@
   /** The panel: whether the roller is loaded, and one row for each room with its encounter and a Reroll button. */
   function showEncounters() {
     const d = DM.current;
+    showEncounterNote();
     const status = $('rollerStatus');
     status.textContent = '';
     const loadBtn = document.createElement('button');
@@ -891,6 +930,12 @@
       list.append(p);
       return;
     }
+    if (!DM.sameEncounterSettings(encSettings, d.encounters.settings)) {
+      const p = document.createElement('p');
+      p.className = 'room-name-empty warn';
+      p.textContent = 'The Encounters column has settings that are not rolled yet. Reroll a room, or Reroll all, to roll with them.';
+      list.append(p);
+    }
     for (const room of [...DM.allRooms(d)].sort((a, b) => (a.level || 1) - (b.level || 1) || a.label - b.label)) {
       const e = room.encounter;
       const row = document.createElement('div');
@@ -925,7 +970,7 @@
       btn.disabled = !roller;
       btn.title = `Roll room ${DM.roomTag(room)} again`;
       btn.addEventListener('click', () => {
-        DM.rerollRoom(roller, d, room);
+        DM.rerollRoom(roller, d, room, encSettings);
         encountersChanged();
       });
       row.append(tag, what, btn);
@@ -936,9 +981,7 @@
   $('rerollAllEncounters').addEventListener('click', () => {
     const d = DM.current;
     if (!d || !d.encounters || !roller) return;
-    const rerolls = { ...d.encounters.rerolls };
-    for (const room of DM.allRooms(d)) rerolls[DM.encounterRoomKey(room)] = (rerolls[DM.encounterRoomKey(room)] || 0) + 1;
-    applyEncounters(d, rerolls);
+    DM.rerollAllEncounters(roller, d, encSettings);
     encountersChanged();
   });
 
@@ -1209,7 +1252,7 @@
         return;
       }
       // the new rooms get fresh encounters (rolled as rerolls, so they differ from what the old rooms had)
-      if (d.encounters && roller) for (const room of DM.allRooms(d).filter((r) => (r.level || 1) === n)) DM.rerollRoom(roller, d, room);
+      if (d.encounters && roller) for (const room of DM.allRooms(d).filter((r) => (r.level || 1) === n)) DM.rerollRoom(roller, d, room, encSettings);
       recordEdit(`Generate Level ${n}`, token, res);
       floorsAsBuilt[n - 1] = floorStates(d)[n - 1];
       // the map may have changed size and moved every level: the view moves the other way, so the picture stays where it was
@@ -1328,8 +1371,8 @@
         const dungeon = DM.generateDungeon(check.params);
         const ms = performance.now() - t0;
         DM.current = dungeon;
-        applyEncounters(dungeon, pendingRerolls || {}); // (the encounters a link names, or a fresh set)
-        pendingRerolls = null;
+        applyEncounters(dungeon, pendingEncounters || {}); // (the encounters a link names, or a fresh set)
+        pendingEncounters = null;
         editsAsBuilt = DM.editState(dungeon);
         floorsAsBuilt = floorStates(dungeon);
         editHistory.clear();
@@ -1889,7 +1932,7 @@
     applyDisplay(link.display);
     // a link without encounters has them off, like any setting it leaves out
     encSettings = link.encounters ? link.encounters.settings : DM.encounterDefaults();
-    pendingRerolls = link.encounters ? link.encounters.rerolls : null;
+    pendingEncounters = link.encounters || null;
     showEncounterSettings();
     // a link from a later version of the page than this one (an old copy of the page, cached or saved) may not build the same
     const note = link.newer ? 'This link was made with a newer version of Dungeon Maker than this page. Reload the page to get the latest version, or the dungeon may not come out the same.' : '';

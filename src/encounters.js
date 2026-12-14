@@ -9,8 +9,10 @@
  *
  * Encounters never change the map. Each room's roll has a seed of its own, made from the dungeon's seed, the room's level and
  * id, and how many times that room has been rerolled, so the same dungeon with the same encounter settings gets the same
- * encounters. A share link holds the settings and the rerolls (see encodeEncounters). Each room's result is kept on the room
- * (`room.encounter`), so the JSON file and a kept dungeon have them as rolled, whatever happens to the roller later.
+ * encounters. A share link holds the settings and the rerolls (see encodeEncounters). Settings are used only when rooms are
+ * rolled (Reroll, Reroll all, or a new dungeon), so rooms can be rolled with different settings: the dungeon keeps the
+ * settings of its last Reroll all, and a room rerolled with others keeps those (`dungeon.encounters.rooms`).
+ * Each room's result is kept on the room (`room.encounter`), so the JSON file and a kept dungeon have them as rolled, whatever happens to the roller later.
  *
  * Pure functions, no page, so they can be tested without a browser (with a stand-in roller).
  */
@@ -69,7 +71,8 @@
   // enc=1 switches encounters on; the rest only when not the starting value: encp (party, like 3-3-4), encd (l, m, h),
   // enca (w, d, t, c), encz (zone), encg (gang), enct (the roller's 2d6 table), ency (creature types, by commas), encv
   // (environment), encr
-  // (rerolls: level-id.count, by commas). Pages from before encounters
+  // (rerolls: level-id.count, by commas) and encs (rooms rolled with other settings: level-id~code, by commas, the code as
+  // settingsCode makes it). Pages from before encounters
   // ignore these keys, and nothing about the dungeon itself changes, so no link version is needed.
 
   /** The link pairs for the encounters, or [] when they are off. */
@@ -88,6 +91,8 @@
     if (s.env) parts.push(['encv', s.env]);
     const rerolls = Object.entries(enc.rerolls || {}).filter(([k, n]) => /^\d+-\d+$/.test(k) && Number.isInteger(n) && n > 0);
     if (rerolls.length) parts.push(['encr', rerolls.sort(([a], [b]) => byRoomKey(a, b)).map(([k, n]) => `${k}.${n}`).join(',')]);
+    const rooms = Object.entries(enc.rooms || {}).filter(([k]) => /^\d+-\d+$/.test(k));
+    if (rooms.length) parts.push(['encs', rooms.sort(([a], [b]) => byRoomKey(a, b)).map(([k, o]) => `${k}~${settingsCode(o)}`).join(',')]);
     return parts;
   }
 
@@ -110,8 +115,56 @@
       const m = /^(\d{1,2}-\d{1,4})\.(\d{1,3})$/.exec(item);
       if (m && Number(m[2]) > 0) rerolls[m[1]] = Number(m[2]);
     }
-    return { settings: cleanSettings(s), rerolls };
+    const out = { settings: cleanSettings(s), rerolls };
+    const rooms = {};
+    for (const item of String(q.get('encs') || '').split(',')) {
+      const m = /^(\d{1,2}-\d{1,4})~([a-z0-9_.-]{0,200})$/.exec(item);
+      if (m) rooms[m[1]] = parseSettingsCode(m[2]);
+    }
+    if (Object.keys(rooms).length) out.rooms = rooms;
+    return out;
   }
+
+  /**
+   * Settings as one short code for a room in a link, only what is not the starting value, by dots: p (party, like p5-5-4),
+   * d and a (difficulty and chance keys), z (zone), g (gang), t (table), y (creature types, by _), v (environment).
+   */
+  function settingsCode(settings) {
+    const s = cleanSettings(settings);
+    const d = ENCOUNTER_DEFAULTS;
+    const parts = [];
+    if (s.party.join('-') !== d.party.join('-')) parts.push(`p${s.party.join('-')}`);
+    if (s.difficulty !== d.difficulty) parts.push(`d${DIFFICULTIES.find((x) => x.id === s.difficulty).key}`);
+    if (s.chance !== d.chance) parts.push(`a${CHANCES.find((x) => x.id === s.chance).key}`);
+    if (s.zone !== d.zone) parts.push(`z${s.zone}`);
+    if (s.gang !== d.gang) parts.push(`g${s.gang}`);
+    if (s.table !== d.table) parts.push(`t${s.table}`);
+    if (s.types.length) parts.push(`y${s.types.join('_')}`);
+    if (s.env) parts.push(`v${s.env}`);
+    return parts.join('.');
+  }
+  /** The settings a code from settingsCode names (switched on). What is not valid takes its starting value. */
+  function parseSettingsCode(code) {
+    const s = { on: true };
+    const pick = (list, key) => (list.find((x) => x.key === key) || {}).id;
+    for (const part of String(code || '').split('.').filter(Boolean)) {
+      const v = part.slice(1);
+      switch (part[0]) {
+        case 'p': s.party = parseParty(v); break;
+        case 'd': s.difficulty = pick(DIFFICULTIES, v); break;
+        case 'a': s.chance = pick(CHANCES, v); break;
+        case 'z': s.zone = v; break;
+        case 'g': s.gang = v; break;
+        case 't': s.table = v; break;
+        case 'y': s.types = v.split('_').filter(Boolean); break;
+        case 'v': s.env = v; break;
+        default: break;
+      }
+    }
+    return cleanSettings(s);
+  }
+  /** Do two sets of settings roll the same (switched on or not)? */
+  const sameSettings = (a, b) => settingsCode(a) === settingsCode(b);
 
   // ---- rolling --------------------------------------------------------------------------------------------------------
 
@@ -167,38 +220,72 @@
 
   /**
    * Roll (or roll again) the encounters of a dungeon, every level, and keep them on it: `dungeon.encounters`
-   * ({ settings, rerolls }) and each room's `encounter` (none where the check came up empty). With the settings off,
-   * every encounter is taken away. With `only` (a room key), just that room is rolled. Returns how many rooms have one.
+   * ({ settings, rerolls, rooms }) and each room's `encounter` (none where the check came up empty). `rooms` holds the
+   * settings of rooms rolled with other settings than the dungeon's (by room key). With the settings off, every encounter
+   * is taken away. With `only` (a room key), just that room is rolled. Returns how many rooms have one.
    */
-  function rollEncounters(E, dungeon, { settings, rerolls = {}, only = null } = {}) {
+  function rollEncounters(E, dungeon, { settings, rerolls = {}, rooms = {}, only = null } = {}) {
     const s = cleanSettings(settings);
-    const rooms = DM.allRooms(dungeon);
+    const all = DM.allRooms(dungeon);
     if (!s.on) {
-      for (const room of rooms) delete room.encounter;
+      for (const room of all) delete room.encounter;
       delete dungeon.encounters;
       return 0;
     }
     if (!usableRoller(E)) throw new Error('The encounter roller is not loaded.');
     const keep = {};
     for (const [k, n] of Object.entries(rerolls)) if (Number.isInteger(n) && n > 0) keep[k] = n;
+    const own = {};
+    for (const [k, o] of Object.entries(rooms || {})) if (/^\d+-\d+$/.test(k) && o && !sameSettings(o, s)) own[k] = { ...cleanSettings(o), on: true };
     dungeon.encounters = { settings: s, rerolls: keep };
-    for (const room of rooms) {
+    if (Object.keys(own).length) dungeon.encounters.rooms = own;
+    for (const room of all) {
       if (only && roomKey(room) !== only) continue;
-      const enc = rollRoom(E, dungeon, room, s, keep[roomKey(room)] || 0);
+      const enc = rollRoom(E, dungeon, room, own[roomKey(room)] || s, keep[roomKey(room)] || 0);
       if (enc) room.encounter = enc;
       else delete room.encounter;
     }
-    return rooms.filter((r) => r.encounter).length;
+    return all.filter((r) => r.encounter).length;
   }
 
-  /** Roll one room again (the next reroll of it), keeping the count in dungeon.encounters.rerolls for the link. */
-  function rerollRoom(E, dungeon, room) {
+  /**
+   * Roll one room again (the next reroll of it), keeping the count in dungeon.encounters.rerolls for the link. With
+   * `settings`, the room is rolled with those (kept in dungeon.encounters.rooms when they are not the dungeon's).
+   */
+  function rerollRoom(E, dungeon, room, settings = null) {
     const enc = dungeon.encounters;
     if (!enc) throw new Error('This dungeon has no encounters switched on.');
     const k = roomKey(room);
     enc.rerolls[k] = (enc.rerolls[k] || 0) + 1;
-    rollEncounters(E, dungeon, { settings: enc.settings, rerolls: enc.rerolls, only: k });
+    const rooms = { ...(enc.rooms || {}) };
+    if (settings) {
+      if (sameSettings(settings, enc.settings)) delete rooms[k];
+      else rooms[k] = settings;
+    }
+    rollEncounters(E, dungeon, { settings: enc.settings, rerolls: enc.rerolls, rooms, only: k });
     return room.encounter || null;
+  }
+
+  /** Roll every room again with fresh dice and these settings, which become the dungeon's (for every room). */
+  function rerollAll(E, dungeon, settings) {
+    const rerolls = { ...((dungeon.encounters && dungeon.encounters.rerolls) || {}) };
+    for (const room of DM.allRooms(dungeon)) rerolls[roomKey(room)] = (rerolls[roomKey(room)] || 0) + 1;
+    return rollEncounters(E, dungeon, { settings: { ...cleanSettings(settings), on: true }, rerolls });
+  }
+
+  /**
+   * How often these settings find something that fits, from `tries` trial rolls (always a fight, not the room's chance):
+   * { tries, fits }. Fits 0 means the theme, creature types, environment and party leave nothing to roll.
+   */
+  function trialRolls(E, settings, tries = 24) {
+    const s = cleanSettings(settings);
+    const room = { level: 1, id: 0 };
+    let fits = 0;
+    for (let i = 0; i < tries; i++) {
+      const enc = rollRoom(E, { seed: `trial|${i}` }, room, { ...s, chance: 'certain' });
+      if (enc && (enc.loot || enc.ok)) fits++;
+    }
+    return { tries, fits };
   }
 
   /** The rooms with an encounter, in level then number order, and the XP of them all. */
@@ -266,6 +353,11 @@
   DM.usableRoller = usableRoller;
   DM.rollEncounters = rollEncounters;
   DM.rerollRoom = rerollRoom;
+  DM.rerollAllEncounters = rerollAll;
+  DM.trialEncounterRolls = trialRolls;
+  DM.encounterSettingsCode = settingsCode;
+  DM.parseEncounterSettingsCode = parseSettingsCode;
+  DM.sameEncounterSettings = sameSettings;
   DM.encounterList = encounterList;
   DM.encounterLine = encounterLine;
   DM.encounterMarkdown = encounterMarkdown;
