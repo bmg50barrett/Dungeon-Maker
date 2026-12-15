@@ -276,7 +276,7 @@
       const known = params.connectionType !== undefined && params.connectionRandomness !== undefined;
       if (known && hallwaysPossible(params) && !chosen.some((k) => HALL_KINDS.includes(k))) {
         errors.hallTypes =
-          'Switch on Short, Spine or Curly: a hallway has to start somewhere. Branching only adds to hallways.';
+          'Switch on Short, Long Straight or Curly: a hallway has to start somewhere. Branching only adds to hallways.';
       } else {
         params.hallTypes = chosen;
       }
