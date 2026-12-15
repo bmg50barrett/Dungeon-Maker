@@ -166,10 +166,11 @@
 .suite-theme button[aria-pressed='true'] { color: var(--on-fill); background: var(--fill); border-color: var(--fill); }
 .suite-bar :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 @media (max-width: 760px) {
-  .suite-bar { gap: 14px; padding: 0 12px; }
-  .suite-name { display: none; }
-  .suite-nav { gap: 14px; }
+  /* on a phone the bar wraps: the house name and the theme on one line, the tools under them */
+  .suite-bar { flex-wrap: wrap; height: auto; min-height: var(--suite-bar); gap: 6px 14px; padding: 8px 12px; }
+  .suite-name { flex: 1; font-size: 17px; }
+  .suite-nav { order: 3; flex-basis: 100%; gap: 16px; }
   .suite-nav a { font-size: 16px; }
-  .suite-theme button { padding: 0 10px; font-size: 15px; }
+  .suite-theme button { padding: 0 8px; font-size: 14px; }
 }
 @media print { .suite-bar { display: none; } }
