@@ -629,7 +629,26 @@
       const first = $('roomNameList').querySelector('input');
       if (first) first.focus();
     }
+    updatePanelInset();
   }
+
+  /**
+   * The Encounters and Room names lists lie over the left of the map: while one is open the map slides right, to the
+   * middle of what can still be seen, and slides back when it closes. (Not when the list is as wide as the map, as on a
+   * phone, where sliding would not help.)
+   */
+  function updatePanelInset() {
+    const panel = ['encounterPanel', 'roomPanel'].map($).find((el) => el && !el.hidden);
+    let inset = 0;
+    if (panel) {
+      const map = renderer.canvas.getBoundingClientRect();
+      const box = panel.getBoundingClientRect();
+      inset = box.right - map.left;
+      if (inset <= 0 || inset > map.width * 0.75) inset = 0;
+    }
+    renderer.setLeftInset(inset);
+  }
+  window.addEventListener('resize', () => requestAnimationFrame(updatePanelInset));
 
   $('roomNamesButton').addEventListener('click', () => setRoomNamesOpen(!namePanelOpen()));
   $('closeRoomNames').addEventListener('click', () => {
@@ -1120,6 +1139,7 @@
       showEncounters();
       $('closeEncounters').focus();
     }
+    updatePanelInset();
   }
   $('encounterButton').addEventListener('click', () => setEncountersOpen(!encPanelOpen()));
   $('closeEncounters').addEventListener('click', () => {

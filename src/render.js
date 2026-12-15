@@ -46,6 +46,7 @@
       this.options = { showGrid: true, showLabels: true, labelPosition: 'inside' };
       this.theme = DM.themeFrom(DM.defaultColors()); // what each thing is drawn in
       this._fitted = false; // is the view still the one fit() chose (not panned or zoomed since)?
+      this.leftInset = 0; // px at the left of the canvas covered by a panel (the Encounters or Room names list)
       this.dpr = 1;
       this._drag = null;
       this._raf = 0;
@@ -81,8 +82,24 @@
       this.dungeon = dungeon;
       this.model = dungeon ? this._buildModel(dungeon) : null;
       this._clearHover();
-      if (keepView && dungeon) this.requestDraw();
-      else this.fit();
+      if (keepView && dungeon) {
+        // another floor of the same dungeon: at the same scale, so stairs keep their size; while the view is still the
+        // fitted one, the floor is centred, else the view stays put (a square stays in the same place on screen)
+        if (this._fitted) this._centre();
+        else this.requestDraw();
+      } else this.fit();
+    }
+
+    /**
+     * A panel now covers `px` at the left of the canvas (0: none): the map slides right by half of what that changed, so
+     * it stays centred in the part that can be seen, and slides back when the panel closes.
+     */
+    setLeftInset(px) {
+      const inset = Math.max(0, Math.round(px || 0));
+      if (inset === this.leftInset) return;
+      this.view.tx += (inset - this.leftInset) / 2;
+      this.leftInset = inset;
+      this.requestDraw();
     }
 
     /** Turn edit mode on or off. What a click or a drag does while it is on depends on the tool (setEditTool). */
@@ -190,29 +207,62 @@
         );
       }
       this.view.scale = Math.max(MIN_SCALE, scale);
-      this.view.tx = cw / 2 - ((bounds.x0 + bounds.x1) / 2) * this.view.scale;
-      this.view.ty = ch / 2 - ((bounds.y0 + bounds.y1) / 2) * this.view.scale;
+      this._centre();
+    }
+
+    /**
+     * Centre what is drawn of the dungeon on show at the scale it has: its rooms and hallways, not the whole box (a floor
+     * of a dungeon of several levels can lie in one corner of the box the floors share), in the part of the canvas no
+     * panel covers.
+     */
+    _centre() {
+      const cw = this.canvas.clientWidth;
+      const ch = this.canvas.clientHeight;
+      const s = this.view.scale;
+      const b = this._contentBounds(s);
+      this.view.tx = this.leftInset / 2 + cw / 2 - ((b.x0 + b.x1) / 2) * s;
+      this.view.ty = ch / 2 - ((b.y0 + b.y1) / 2) * s;
       this._fitted = true;
       this.requestDraw();
+    }
+
+    /** As _bounds, but round the squares of the rooms and hallways rather than the whole box (when there are any). */
+    _contentBounds(scale) {
+      const d = this.dungeon;
+      const box = this._bounds(scale);
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (const list of [d.rooms || [], d.halls || []]) {
+        for (const r of list) {
+          for (const [x, y] of r.cells || []) {
+            if (x < x0) x0 = x;
+            if (y < y0) y0 = y;
+            if (x + 1 > x1) x1 = x + 1;
+            if (y + 1 > y1) y1 = y + 1;
+          }
+        }
+      }
+      if (x0 > x1) return box;
+      // what sticks out past the squares (entrance arrows, numbers outside the rooms, the square numbers) still counts
+      return this._bounds(scale, { from: { x0, y0, x1, y1 } });
     }
 
     /**
      * The area, in cells, that has to be in view at this scale (px per cell): the dungeon plus
      * what sticks out past it (entrance arrows and labels, room numbers placed outside).
      */
-    _bounds(scale) {
+    _bounds(scale, { from = null } = {}) {
       const d = this.dungeon;
       const u = entranceUnit(scale);
       // room numbers placed outside the rooms may lie beyond the edge of the map
       const labelBoxes = this.options.labelPosition === 'outside' && this.options.showLabels ? this._outsideLabels().filter(Boolean) : [];
-      const bounds = { x0: 0, y0: 0, x1: d.width, y1: d.height };
+      const bounds = from ? { ...from } : { x0: 0, y0: 0, x1: d.width, y1: d.height };
       for (const o of labelBoxes) {
         bounds.x0 = Math.min(bounds.x0, o.x - o.w / 2);
         bounds.y0 = Math.min(bounds.y0, o.y - o.h / 2);
         bounds.x1 = Math.max(bounds.x1, o.x + o.w / 2);
         bounds.y1 = Math.max(bounds.y1, o.y + o.h / 2);
       }
-      if (this.options.showCoordinates) {
+      if (this.options.showCoordinates && !from) {
         // a strip along the top and left edges for the square numbers
         const ui = Math.max(1, scale / 24);
         bounds.x0 = Math.min(bounds.x0, -(34 * ui) / scale);
