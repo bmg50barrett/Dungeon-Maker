@@ -84,6 +84,9 @@
   /** How many of a hallway's openings into rooms get a door: none, a few, most, or every one. */
   const HALL_DOORS = ['none', 'less', 'more', 'all'];
   const DEFAULT_HALL_DOORS = 'less';
+  /** How many of the doors into hallways 2 or more squares wide are double doors (two side by side): none, a few, most, or every one that fits. */
+  const DOUBLE_DOORS = ['none', 'less', 'more', 'all'];
+  const DEFAULT_DOUBLE_DOORS = 'less';
 
   /**
    * How far apart rooms are. A gap is the number of empty squares between two rooms (a room that
@@ -136,6 +139,11 @@
      * archway), for each setting of the Doors choice. 'less' is the everyday mix.
      */
     hallDoorChance: { none: 0, less: 0.35, more: 0.7, all: 1 },
+    /**
+     * Chance that a door into a hallway 2 or more squares wide is a double door, for each setting of the Double doors
+     * choice (a door where a second leaf does not fit stays single).
+     */
+    doubleDoorChance: { none: 0, less: 0.35, more: 0.7, all: 1 },
     /**
      * How often each kind of new hallway is chosen, among the kinds that are switched on
      * (the weights are relative, so switching a kind off shares its weight out):
@@ -287,6 +295,13 @@
       params.hallDoors = doors;
     } else {
       errors.hallDoors = `Hallway doors must be one of: ${HALL_DOORS.join(', ')}.`;
+    }
+    // How many doors into wide hallways are double doors: none / less / more / all (default: less). Ignored for hallways 1 square wide.
+    const doubles = raw.doubleDoors === undefined || raw.doubleDoors === null ? DEFAULT_DOUBLE_DOORS : raw.doubleDoors;
+    if (DOUBLE_DOORS.includes(doubles)) {
+      params.doubleDoors = doubles;
+    } else {
+      errors.doubleDoors = `Double doors must be one of: ${DOUBLE_DOORS.join(', ')}.`;
     }
     // How far apart rooms are: compact / normal / spaced (default: compact).
     const spacing = raw.spacing === undefined || raw.spacing === null ? DEFAULT_SPACING : raw.spacing;
@@ -2300,6 +2315,7 @@
         d: o.d,
         ...(o.style ? { style: o.style } : {}),
         ...(o.room !== undefined ? { room: o.room } : {}),
+        ...(o.double ? { double: o.double } : {}),
       });
       const connections = this.connections.map((c) => ({
         id: c.id,
@@ -2398,6 +2414,11 @@
    *                                     rooms have a door rather than an open archway: none, about
    *                                     1 in 3, about 2 in 3, or all (default 'less'). Doorway
    *                                     connections always have a door.
+   * @param {'none'|'less'|'more'|'all'} [raw.doubleDoors]  how many of the doors into hallways 2 or
+   *                                     more squares wide are double doors (two side by side, both
+   *                                     between the hallway and the room): none, about 1 in 3, about
+   *                                     2 in 3, or every one that fits (default 'less'). Ignored for
+   *                                     hallways 1 square wide.
    * @param {'compact'|'normal'|'spaced'} [raw.spacing]  how far apart rooms are (default 'compact'):
    *                                     compact - rooms may share a wall, and rooms a hallway joins are
    *                                               at most 4 squares apart
@@ -2437,11 +2458,11 @@
   function generateFloor(params, seed, entrances = true) {
     // a building is laid out from its outline inwards (src/building.js), into the same kind of model
     if (params.building) {
-      return DM.buildingFloor(params, seed, entrances, {
+      return addDoubleDoors(params, seed, DM.buildingFloor(params, seed, entrances, {
         baseRoomArea,
         hallDoorChance: CONFIG.hallDoorChance,
         modelOf: (parts, s) => Builder.prototype.buildModel.call(Object.assign(Object.create(Builder.prototype), parts), s),
-      });
+      }));
     }
     const rng = new DM.Rng(seed);
     // Rooms are built around the average size, or around the smallest room if that is bigger.
@@ -2519,7 +2540,66 @@
     for (let i = 0; i < extra; i++) if (!b.addExtraConnection()) break;
 
     if (entrances) b.placeEntrances(params.entrances);
-    return b.buildModel(seed);
+    return addDoubleDoors(params, seed, b.buildModel(seed));
+  }
+
+  /**
+   * The second leaf of a double door: the room square beside the opening's own, along the wall (`double` is +1 or -1, the way
+   * along it: x for a door in a north or south wall, y for one in an east or west wall). Null for a single door.
+   */
+  function doubleLeaf(o) {
+    if (o.double !== 1 && o.double !== -1) return null;
+    return o.d === 0 || o.d === 2 ? { x: o.x + o.double, y: o.y } : { x: o.x, y: o.y + o.double };
+  }
+
+  /**
+   * Can opening `o` of connection `c` be a double door, its second leaf on side `side`? Both leaves must join the same room to the
+   * same hallway: the square beside the door's is a square of the room, the square across the wall from it is a square of the
+   * hallway, and no other opening is on that wall. `regionAt(x, y)` is room id + 1, -(hall id + 1) or 0; `edges` holds every
+   * opening's wall (see edgeKey); `blocked(x, y)` says a square must stay clear (stairs).
+   */
+  function doubleFits(o, c, side, regionAt, edges, blocked) {
+    const leaf = doubleLeaf({ x: o.x, y: o.y, d: o.d, double: side });
+    if (regionAt(leaf.x, leaf.y) !== o.room + 1) return false;
+    if (regionAt(leaf.x + DX[o.d], leaf.y + DY[o.d]) !== -(c.hall + 1)) return false;
+    if (edges.has(edgeKey(leaf.x, leaf.y, o.d))) return false;
+    return !(blocked && blocked(leaf.x, leaf.y));
+  }
+
+  /** The same text for a wall seen from either side: the square and side it is on. */
+  const edgeKey = (x, y, d) => (d === 0 || d === 3 ? `${x},${y},${d}` : `${x + DX[d]},${y + DY[d]},${OPP[d]}`);
+
+  /**
+   * Make some of the doors into hallways 2 or more squares wide double doors (`params.doubleDoors` says how many). Done once the
+   * floor is built, from a stream of numbers of its own, so the floor itself comes out the same whatever the setting (and a dungeon
+   * from before double doors, with none, is unchanged).
+   */
+  function addDoubleDoors(params, seed, model) {
+    const chance = CONFIG.doubleDoorChance[params.doubleDoors] || 0;
+    if (chance === 0 || (params.hallWidth || 1) < 2) return model;
+    const rng = new DM.Rng(`${seed}:double`);
+    const region = new Map();
+    for (const r of model.rooms) for (const [x, y] of r.cells) region.set(`${x},${y}`, r.id + 1);
+    for (const h of model.halls) for (const [x, y] of h.cells) region.set(`${x},${y}`, -(h.id + 1));
+    const regionAt = (x, y) => region.get(`${x},${y}`) || 0;
+    const edges = new Set();
+    for (const c of model.connections) for (const o of c.openings) edges.add(edgeKey(o.x, o.y, o.d));
+    const stairs = new Set(model.entrances.filter((e) => e.kind === 'stairs').map((e) => `${e.x},${e.y}`));
+    const blocked = (x, y) => stairs.has(`${x},${y}`);
+    for (const c of model.connections) {
+      if (c.type !== 'hall' || c.hall === null || c.hall === undefined) continue;
+      for (const o of c.openings) {
+        if (o.style !== 'door' || o.room === undefined) continue;
+        if (!rng.chance(chance)) continue;
+        const sides = rng.chance(0.5) ? [1, -1] : [-1, 1];
+        const side = sides.find((s) => doubleFits(o, c, s, regionAt, edges, blocked));
+        if (side === undefined) continue;
+        o.double = side;
+        const leaf = doubleLeaf(o);
+        edges.add(edgeKey(leaf.x, leaf.y, o.d));
+      }
+    }
+    return model;
   }
 
   // ---- several levels ---------------------------------------------------------
@@ -2590,6 +2670,11 @@
       for (const o of c.openings) {
         block(o.x, o.y);
         block(o.x + DX[o.d], o.y + DY[o.d]);
+        const leaf = doubleLeaf(o);
+        if (leaf) {
+          block(leaf.x, leaf.y);
+          block(leaf.x + DX[o.d], leaf.y + DY[o.d]);
+        }
       }
     }
     for (const e of f.entrances) {
@@ -3112,6 +3197,10 @@
   DM.hallPathLimit = (direct, maxPath = CONFIG.maxHallPath) => hallPathLimit(direct, maxPath); // how long a routed hallway may be
   DM.DEFAULT_CONNECTION_RANDOMNESS = DEFAULT_CONNECTION_RANDOMNESS;
   DM.HALL_DOORS = HALL_DOORS;
+  DM.DOUBLE_DOORS = DOUBLE_DOORS;
+  DM.DEFAULT_DOUBLE_DOORS = DEFAULT_DOUBLE_DOORS;
+  DM.doubleLeaf = doubleLeaf;
+  DM.doubleFits = doubleFits;
   DM.SPACINGS = SPACINGS; // compact, normal, spaced
   DM.SPACING_GAPS = SPACING; // { min, max } empty squares between rooms, for each spacing
   DM.DEFAULT_SPACING = DEFAULT_SPACING;

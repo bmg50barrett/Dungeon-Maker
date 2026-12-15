@@ -322,6 +322,18 @@
               <p class="tip" role="tooltip" id="hallDoorsHint">About 1 in 3 hallway openings have a door</p>
               <p class="error" id="err-hallDoors" role="alert"></p>
             </div>
+
+            <div class="field select-field" id="doubleDoors">
+              <label for="doubleDoorsSelect">Double doors</label>
+              <select id="doubleDoorsSelect" name="doubleDoors" aria-describedby="doubleDoorsHint err-doubleDoors">
+                <option value="none">None</option>
+                <option value="less" selected>Less</option>
+                <option value="more">More</option>
+                <option value="all">All</option>
+              </select>
+              <p class="tip" role="tooltip" id="doubleDoorsHint">About 1 in 3 doors into wide hallways are double doors</p>
+              <p class="error" id="err-doubleDoors" role="alert"></p>
+            </div>
           </div>
         </section>
 

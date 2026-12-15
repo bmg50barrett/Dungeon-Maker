@@ -120,6 +120,7 @@
     params.roomShapes = shapeBoxes().filter((box) => box.checked).map((box) => box.value);
     params.hallTypes = hallBoxes().filter((box) => box.checked).map((box) => box.value);
     params.hallDoors = $('hallDoorsSelect').value;
+    params.doubleDoors = $('doubleDoorsSelect').value;
     params.spacing = $('spacingSelect').value;
     params.layout = $('layoutSelect').value;
     params.seed = $('seed').value;
@@ -154,6 +155,7 @@
     showGroupError('hallTypes', errors.hallTypes || '');
     showGroupError('tileSizes', errors.tileSizes || '');
     showGroupError('hallDoors', errors.hallDoors || '');
+    showGroupError('doubleDoors', errors.doubleDoors || '');
     showGroupError('spacing', errors.spacing || '');
     showGroupError('layout', errors.layout || '');
     openBladesWithErrors();
@@ -184,6 +186,25 @@
   function updateDoorsHint() {
     const choice = $('hallDoorsSelect').value;
     $('hallDoorsHint').textContent = hallwaysPossible() ? DOORS_HINTS[choice] : 'Not used: every connection is a doorway';
+    updateDoubleDoors();
+  }
+
+  const DOUBLE_HINTS = {
+    none: 'Every door into a wide hallway is a single door',
+    less: 'About 1 in 3 doors into wide hallways are double doors',
+    more: 'About 2 in 3 doors into wide hallways are double doors',
+    all: 'Every door into a wide hallway is a double door, where two fit',
+  };
+
+  /** Double doors only go into hallways 2 or more squares wide: at a width of 1 (or in tile mode) the choice is greyed out and not used. */
+  function updateDoubleDoors() {
+    const width = $('tileMode').checked ? 1 : whole('hallWidth', 1, 10);
+    const off = width === 1;
+    const select = $('doubleDoorsSelect');
+    select.disabled = off;
+    $('doubleDoors').classList.toggle('locked', off);
+    $('doubleDoors').title = off ? 'Double doors need hallways 2 or more squares wide' : '';
+    $('doubleDoorsHint').textContent = off ? 'Not used: hallways are 1 square wide' : DOUBLE_HINTS[select.value];
   }
 
   const SPACING_HINTS = {
@@ -374,6 +395,7 @@
       $(id).closest('.field').classList.toggle('locked', on); // tinted, so it is plain which inputs are taken over
     };
     for (const f of TILE_LOCKED) lock(f, tile);
+    updateDoubleDoors();
     for (const f of BUILDING_LOCKED) lock(f, building);
     const shapes = tile || building;
     for (const box of shapeBoxes()) box.disabled = shapes;
@@ -1588,6 +1610,8 @@
   });
 
   $('hallDoorsSelect').addEventListener('change', updateDoorsHint);
+  $('doubleDoorsSelect').addEventListener('change', updateDoubleDoors);
+  $('hallWidth').addEventListener('input', updateDoubleDoors);
   $('spacingSelect').addEventListener('change', updateSpacingHint);
   $('layoutSelect').addEventListener('change', updateLayoutHint);
   for (const box of hallBoxes()) box.addEventListener('change', updateHallTypesHint);
@@ -2043,6 +2067,8 @@
     for (const f of FIELDS) if (form[f] !== undefined) $(f).value = String(form[f]);
     if (form.connectionType !== undefined) setSelect('connectionTypeSelect', form.connectionType);
     if (form.hallDoors !== undefined) setSelect('hallDoorsSelect', form.hallDoors);
+    // (not one of the starting values of the links' versions: a link from before double doors says 'none', a later one names it unless usual)
+    setSelect('doubleDoorsSelect', form.doubleDoors !== undefined ? form.doubleDoors : DM.DEFAULT_DOUBLE_DOORS);
     if (form.spacing !== undefined) setSelect('spacingSelect', form.spacing);
     if (form.layout !== undefined) setSelect('layoutSelect', form.layout);
     if (form.edgeEntrancesOnly !== undefined) $('edgeEntrancesOnly').checked = form.edgeEntrancesOnly;

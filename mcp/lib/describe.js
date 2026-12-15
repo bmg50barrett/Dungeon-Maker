@@ -82,7 +82,7 @@ function describeDungeon(d, { id, edited, part = false } = {}) {
   for (const c of d.connections) {
     for (const o of c.openings) {
       if (c.type === 'hall') {
-        exits.get(o.room).push({ wall: o.d, x: o.x, y: o.y, d: o.d, style: o.style, to: `hallway ${hallName(c.hall)}`, hall: c.hall });
+        exits.get(o.room).push({ wall: o.d, x: o.x, y: o.y, d: o.d, style: o.style, to: `hallway ${hallName(c.hall)}`, hall: c.hall, double: !!o.double });
       } else {
         const other = c.rooms.find((r) => r !== o.room);
         exits.get(o.room).push({ wall: o.d, x: o.x, y: o.y, d: o.d, style: o.style, to: `room ${num(other)}` });
@@ -117,7 +117,8 @@ function describeDungeon(d, { id, edited, part = false } = {}) {
     const mine = exits.get(r.id).sort((a, b) => a.wall - b.wall || a.y - b.y || a.x - b.x);
     for (const x of mine) {
       const also = x.hall === undefined ? '' : ` (which also reaches ${hallRoomsExcept(d, x.hall, r.id, num)})`;
-      lines.push(`  - ${SIDES[x.wall]} wall: ${STYLES[x.style] || x.style} to ${x.to}${also}  [${ref(x.x, x.y, x.d)}]`);
+      const style = STYLES[x.style] || x.style;
+      lines.push(`  - ${SIDES[x.wall]} wall: ${x.double ? `double ${style.replace('open archway (no door)', 'open archway, two squares wide (no doors)')}` : style} to ${x.to}${also}  [${ref(x.x, x.y, x.d)}]`);
     }
     if (mine.length === 0) lines.push('  - no doors (this room cannot be reached)');
     if (r.encounter) lines.push(...encounterLines(r.encounter));

@@ -222,6 +222,7 @@
     });
     d.halls = halls;
     d.connections = [...doors, ...hallConns];
+    tidyDoubleDoors(d);
     const shift = fitMap(d);
     refreshStats(d);
     return shift;
@@ -381,6 +382,43 @@
   }
 
   /**
+   * The opening in the wall of room square (x, y), side dir, if there is one (seen from either side; either door of a double door).
+   */
+  function openingOnWall(d, x, y, dir) {
+    const nx = x + DX[dir];
+    const ny = y + DY[dir];
+    const on = (o, ox, oy) => (ox === x && oy === y && o.d === dir) || (ox === nx && oy === ny && o.d === OPP[dir]);
+    return d.connections.flatMap((c) => c.openings).find((o) => {
+      if (on(o, o.x, o.y)) return true;
+      const leaf = DM.doubleLeaf(o);
+      return !!leaf && on(o, leaf.x, leaf.y);
+    });
+  }
+
+  /**
+   * A double door stays double only while both its doors still join the room to the hallway (an edit can take away the squares
+   * either side of the second one); otherwise it becomes a single door.
+   */
+  function tidyDoubleDoors(d) {
+    const region = new Map();
+    for (const r of d.rooms) for (const [x, y] of r.cells) region.set(key(x, y), r.id + 1);
+    for (const h of d.halls) for (const [x, y] of h.cells) region.set(key(x, y), -(h.id + 1));
+    const regionAt = (x, y) => region.get(key(x, y)) || 0;
+    const edges = new Set();
+    const edgeKey = (x, y, dir) => (dir === 0 || dir === 3 ? `${x},${y},${dir}` : `${x + DX[dir]},${y + DY[dir]},${OPP[dir]}`);
+    for (const c of d.connections) for (const o of c.openings) edges.add(edgeKey(o.x, o.y, o.d));
+    for (const c of d.connections) {
+      for (const o of c.openings) {
+        if (!o.double) continue;
+        const leaf = DM.doubleLeaf(o);
+        const fits = c.type === 'hall' && c.hall !== null && c.hall !== undefined && DM.doubleFits(o, c, o.double, regionAt, new Set(), null) && !edges.has(edgeKey(leaf.x, leaf.y, o.d));
+        if (fits) edges.add(edgeKey(leaf.x, leaf.y, o.d));
+        else delete o.double;
+      }
+    }
+  }
+
+  /**
    * What a door in the wall of room square (x, y), side dir, would be, without changing anything: { ok: true, kind, room } with kind 'hall'
    * (an opening into the hallway beside the wall), 'doorway' (a doorway into the room beside it, as `other`) or 'entrance' (nothing is
    * beside it: a door from outside, on level 1 only, by the rules of addEntrance). Otherwise { ok: false, reason }, with `entrance` or
@@ -398,7 +436,7 @@
     if (other === room) return no('that is not a wall: it is inside the room.');
     const entrance = d.entrances.find((e) => e.kind !== 'stairs' && e.x === x && e.y === y && e.d === dir);
     if (entrance) return { ok: false, reason: 'there is already an entrance there.', entrance };
-    const opening = d.connections.flatMap((c) => c.openings).find((o) => (o.x === x && o.y === y && o.d === dir) || (o.x === nx && o.y === ny && o.d === OPP[dir]));
+    const opening = openingOnWall(d, x, y, dir);
     if (opening) return { ok: false, reason: 'there is a door there already.', opening };
     if ((d.stairs || []).some((s) => (s.x === x && s.y === y) || (other !== undefined && s.x === nx && s.y === ny))) return no('there are stairs next to that wall, so no door can go there.');
     if (other !== undefined) return { ok: true, kind: 'doorway', room, other };
@@ -895,7 +933,7 @@
 
   function floorState(d) {
     const cells = d.halls.flatMap((h) => h.cells.map(([x, y]) => key(x, y))).sort();
-    const doors = d.connections.flatMap((c) => c.openings.map((o) => `${o.x},${o.y},${o.d},${o.style}`)).sort();
+    const doors = d.connections.flatMap((c) => c.openings.map((o) => `${o.x},${o.y},${o.d},${o.style}${o.double ? `,${o.double}` : ''}`)).sort();
     const numbers = d.rooms.map((r) => `${r.label}${r.name ? `:${r.name}` : ''}${r.bbox ? `@${r.bbox.x},${r.bbox.y},${r.bbox.w}x${r.bbox.h}` : ''}`).join(',');
     const entrances = d.entrances.map((e) => `${e.kind},${e.x},${e.y},${e.d}`).join(';');
     return `${cells.join(';')}|${doors.join(';')}|${numbers}|${entrances}`;
@@ -911,6 +949,8 @@
   DM.removeOpening = removeOpening;
   DM.wallNear = wallNear;
   DM.planDoor = planDoor;
+  DM.openingOnWall = openingOnWall;
+  DM.tidyDoubleDoors = tidyDoubleDoors;
   DM.addDoor = addDoor;
   DM.roomAt = roomAt;
   DM.MAX_ROOM_SIDE = MAX_ROOM_SIDE;

@@ -59,6 +59,7 @@ const SETTINGS = {
     description: 'Hallway types that may be built (default ["short","spine","branching"]): short (Short Straight on the page: a straight passage shorter than a spine), spine (Long Straight on the page: a long straight passage with rooms along it), curly (winding), branching (hallways fork, and rooms hang off any hallway). At least one of short, spine or curly is needed if hallways are built.',
   },
   hallDoors: { type: 'string', enum: ['none', 'less', 'more', 'all'], description: 'How many hallway openings into rooms have a door rather than an open archway (default "all").' },
+  doubleDoors: { type: 'string', enum: ['none', 'less', 'more', 'all'], description: 'For hallways 2 or more squares wide: how many of their doors are double doors, two side by side, both between the hallway and the room (default "less", about 1 in 3; "all" is every door where two fit). Ignored when hallWidth is 1.' },
   hallWidth: int(1, 10, 'How many squares across the generated hallways are (default 2, so 10 ft; 1 is 5 ft). Wider hallways make a bigger dungeon. Hallways added later with edit_dungeon are always 1 wide.'),
   levels: int(1, 20, 'How many floors the dungeon has (default 1). Every floor is built from the same settings and has the same size of map, and rooms are then numbered by level, such as 2-5 for room 5 of level 2. Level 1 is the top and has the entrances; the floors below are reached by stairs only. edit_dungeon changes a dungeon of several levels one level at a time (give its "level").'),
   levelStairs: int(1, 10, 'How many stairs join each floor to the one below it (default 1; only matters with more than one level). A stair is one square in a room, at the same place on both floors, and away from doors. Where the floors have no room for that many, there are fewer, and the answer says so.'),
@@ -601,6 +602,10 @@ function findOpening(d, x, y, dir) {
     for (const o of c.openings) {
       if (o.x === x && o.y === y && o.d === dir) return o;
       if (o.x + DX[o.d] === x && o.y + DY[o.d] === y && OPP[o.d] === dir) return o;
+      // either door of a double door
+      const leaf = load().doubleLeaf(o);
+      if (leaf && leaf.x === x && leaf.y === y && o.d === dir) return o;
+      if (leaf && leaf.x + DX[o.d] === x && leaf.y + DY[o.d] === y && OPP[o.d] === dir) return o;
     }
   }
   return null;

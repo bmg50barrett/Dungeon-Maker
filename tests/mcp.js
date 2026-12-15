@@ -111,7 +111,7 @@ console.log('== defaults: the same as the page');
   if (JSON.stringify(DM.formDefaults()) !== JSON.stringify(APP_DEFAULTS)) fail('defaults', `the share links' usual values ${JSON.stringify(DM.formDefaults())} differ from the page's ${JSON.stringify(APP_DEFAULTS)}`);
   const settings = Object.keys(SETTINGS).sort().join();
   // tile mode and building mode (with its footprint and circulation) are off unless given, so dungeons made without them carry none of them
-  if (settings !== [...Object.keys(APP_DEFAULTS), 'seed', 'tileMode', 'tileDoors', 'tileSizes', 'building', 'footprint', 'circulation'].sort().join()) fail('defaults', `the settings Claude can give are [${settings}]`);
+  if (settings !== [...Object.keys(APP_DEFAULTS), 'seed', 'doubleDoors', 'tileMode', 'tileDoors', 'tileSizes', 'building', 'footprint', 'circulation'].sort().join()) fail('defaults', `the settings Claude can give are [${settings}]`);
   if (/id="tileMode"[^>]*checked/.test(html) || 'tileMode' in APP_DEFAULTS) fail('defaults', 'tile mode should start off, as on the page');
   // a call with only a seed makes the dungeon the page makes with its starting values
   const { tools, done } = freshTools();

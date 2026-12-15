@@ -67,6 +67,7 @@ colors of its own.
 | Hallway types | short, spine, curly, branching (default on the page: Short Straight (`short`), Long Straight (`spine`) and Branching) | Which kinds of hallway may be built; see below. At least one of short, spine and curly must be on wherever hallways can occur at all. Every type that is on is used at least once in the dungeon: the builder favours a type that has not turned up yet, and builds the dungeon again (a few times, from other numbers) if one still has not. This holds where hallways can occur at all and the dungeon has hallways enough; a Gauntlet has no spines, and Radial and Main St. have few hallways, so they cannot always manage it |
 | Hallway width | Whole number 1–10 (default 2, so 10 ft) | How many squares across the generated hallways are. A wide hallway is a band that many squares across, with a full square at each bend; rooms still open onto it through a single door square, as before. The spacing rules stay the same, so the dungeon simply comes out bigger, and at wide settings a small or tightly packed dungeon may fit fewer rooms than asked for (the page says so). Hallways you draw yourself in Edit mode, or add with the MCP server's `edit_dungeon`, are always 1 wide. The page started at 1 until November 2026 (link version 1); a link from before then leaves the width out and still builds 5 ft hallways (see *Share and export*) |
 | Hallway doors | A dropdown: None / Less / More / All (default All on the page) | How many of a hallway's openings into rooms have a door rather than an open archway: none, about 1 in 3, about 2 in 3, or all. Doorway connections always have a door. Changing it only adds or removes doors: with the same seed the rooms and hallways stay put |
+| Double doors | A dropdown: None / Less / More / All (default Less). Greyed out, and not used, while Hallway width is 1 (and in tile mode) | For hallways 2 or more squares wide: how many of their doors are double doors, two doors side by side: none, about 1 in 3, about 2 in 3, or every one where two fit. Both doors of a double door always join the hallway to the room (a door where a second one would open onto rock, another room or another doorway stays single). Changing it changes only which doors are double: with the same seed everything else stays put. `dbl` in links (left out when Less). Links made before it came in (link version 3 and earlier) build no double doors, as they did then |
 | Seed (optional) | any text | Same inputs + same seed = identical dungeon. If the box is blank when you press **Generate Dungeon**, the seed that was used is put in the box, so you can keep it, change it or share it; the next Generate then rebuilds that same dungeon, so clear the box (or use **Random Dungeon**, which ignores whatever is in the box, builds a new dungeon and puts its seed in the box) for a new one. The first dungeon, drawn when the page opens, does not fill the box |
 
 Room areas follow a normal distribution centred on the average. A room cannot be
@@ -253,7 +254,8 @@ refresh the copy with `node tools/update-tile-catalog.js` (from GitHub), or give
   room can sit at each end, along either long side, or at the end of a branch that
   forks off the hallway. Some hallways run long and straight so that rooms line up
   along them. Every room's entrance into a hallway is a door or an open archway, as
-  set by **Hallway doors**. A hallway can bend round a room that is in its way, but it
+  set by **Hallway doors**; into a hallway 2 or more squares wide, some doors are **double doors**
+  (two side by side, both between the hallway and the room), as set by **Double doors**. A hallway can bend round a room that is in its way, but it
   is never allowed to be more than 1.5 times as long as the direct gap it crosses (plus
   4 squares), so no hallway wraps round the dungeon to reach a room that is close by; a
   room that cannot be reached more directly is placed somewhere else. Curly hallways wind
@@ -755,7 +757,9 @@ future export / editing features should build on:
   halls:       [{ id, kind, cells: [[x, y], ...], rooms: [roomId, ...], connection }],
                // kind: how the hallway started: 'short' | 'spine' | 'curly', or 'drawn' (Edit mode);
   connections: [{ id, type: 'door'|'hall', rooms: [roomId, ...], hall,
-                  openings: [{ x, y, d, style, room }] }],
+                  openings: [{ x, y, d, style, room, double? }] }],
+               // double: a double door, its second door on the room square beside (x, y) along the wall:
+               // +1 or -1 in x for a north or south wall, in y for an east or west one (DM.doubleLeaf(opening))
   entrances:   [{ id, label, kind: 'door'|'stairs', room, x, y, d }],
   warnings, stats, seed, params }
 ```

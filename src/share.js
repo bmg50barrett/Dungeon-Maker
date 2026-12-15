@@ -53,11 +53,17 @@
     { v: 2, date: '2026-11', changes: { hallWidth: 2 }, note: 'hallways start 2 squares (10 ft) wide' },
     // (no starting value changed: the generator did. Links from before it build short hallways that may bend: see BENDS_UNTIL)
     { v: 3, date: '2026-12', changes: {}, note: 'short hallways are straight, and shorter than Long Straight ones' },
+    // (no starting value changed: a new input came in, Double doors. Links from before it have none: see DOUBLES_FROM)
+    { v: 4, date: '2026-12', changes: {}, note: 'double doors into hallways 2 or more squares wide' },
   ];
   const LINK_VERSION = VERSIONS[VERSIONS.length - 1].v;
   // links of this version and earlier were made when short hallways could bend round what was in the way: opening one builds
   // them that way (shortBends), so it builds what it built
   const BENDS_UNTIL = 2;
+  // links from before this version were made when every door was a single door: opening one builds no double doors (doubleDoors
+  // 'none'), so it builds what it built. From this version on, a link names Double doors only when it is not the usual.
+  const DOUBLES_FROM = 4;
+  const USUAL_DOUBLE_DOORS = 'less';
 
   /** The starting values of version v (the latest if v is unknown or newer than this page knows). */
   function startingValues(v = LINK_VERSION) {
@@ -146,6 +152,7 @@
     if (Array.isArray(params.roomShapes) && differs('roomShapes')) parts.push(pair('shapes', params.roomShapes.join(',')));
     if (Array.isArray(params.hallTypes) && differs('hallTypes')) parts.push(pair('halls', params.hallTypes.join(',')));
     if (params.hallDoors && differs('hallDoors')) parts.push(pair('doors', params.hallDoors));
+    if (params.doubleDoors && params.doubleDoors !== USUAL_DOUBLE_DOORS) parts.push(pair('dbl', params.doubleDoors));
     if (params.spacing && differs('spacing')) parts.push(pair('spacing', params.spacing));
     if (params.layout && differs('layout')) parts.push(pair('layout', params.layout));
     if (params.seed !== undefined && params.seed !== null && String(params.seed) !== '') parts.push(pair('seed', params.seed));
@@ -203,6 +210,7 @@
     }
     if (q.get('conn') !== null) accept('connectionType', q.get('conn'));
     if (q.get('doors') !== null) accept('hallDoors', q.get('doors'));
+    if (q.get('dbl') !== null) accept('doubleDoors', q.get('dbl'));
     if (q.get('spacing') !== null) accept('spacing', q.get('spacing'));
     if (q.get('layout') !== null) accept('layout', q.get('layout'));
     if (q.get('shapes') !== null) accept('roomShapes', q.get('shapes').split(',').filter(Boolean));
@@ -235,6 +243,7 @@
     const hasSettings = Object.keys(form).length > 0 || Object.keys(display).some((k) => k !== 'colors') || Object.keys(display.colors).length > 0 || !!encounters;
     // an input the link left out had the starting value of the link's version; where that is not today's, say so in the form
     if (hasSettings && !kept && version <= BENDS_UNTIL) form.shortBends = true;
+    if (hasSettings && !kept && version < DOUBLES_FROM && form.doubleDoors === undefined) form.doubleDoors = 'none';
     if (hasSettings && !kept) {
       const then = startingValues(version);
       for (const [name, value] of Object.entries(then)) {

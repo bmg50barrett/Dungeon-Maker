@@ -805,9 +805,19 @@
         for (const o of c.openings) {
           // the middle of the edge the opening is on
           const at = { x: o.x, y: o.y, d: o.d, cx: o.x + 0.5 + DX[o.d] * 0.5, cy: o.y + 0.5 + DY[o.d] * 0.5 };
+          // a double door is two doors side by side: its middle is where the two meet
+          const leaf = DM.doubleLeaf(o);
+          if (leaf) {
+            at.double = o.double;
+            at.cx += (leaf.x - o.x) / 2;
+            at.cy += (leaf.y - o.y) / 2;
+          }
           // a secret door looks like a wall; every other state leaves a gap in it (with or without a door in the gap)
           if (o.style === 'secret') secrets.push(at);
-          else markOpen(o);
+          else {
+            markOpen(o);
+            if (leaf) markOpen({ x: leaf.x, y: leaf.y, d: o.d });
+          }
           if (o.style === 'door' || o.style === 'locked') doors.push({ ...at, entrance: false, locked: o.style === 'locked' });
           edits.push({ ...at, opening: o });
         }
@@ -1021,16 +1031,31 @@
       ctx.lineWidth = Math.max(1, s * 0.05) / s;
       for (const door of doors) {
         const horizontal = door.d === 0 || door.d === 2; // wall runs left-right
-        const cx = door.x + 0.5 + (door.d === 1 ? 0.5 : door.d === 3 ? -0.5 : 0);
-        const cy = door.y + 0.5 + (door.d === 2 ? 0.5 : door.d === 0 ? -0.5 : 0);
-        const len = 0.72;
+        let cx = door.x + 0.5 + (door.d === 1 ? 0.5 : door.d === 3 ? -0.5 : 0);
+        let cy = door.y + 0.5 + (door.d === 2 ? 0.5 : door.d === 0 ? -0.5 : 0);
         const thick = Math.max(0.26, 3 / s);
-        const rw = horizontal ? len : thick;
-        const rh = horizontal ? thick : len;
         ctx.fillStyle = door.entrance ? this.theme.entranceFill : this.theme.doorFill;
         ctx.strokeStyle = door.entrance ? this.theme.entranceStroke : this.theme.doorStroke;
-        ctx.fillRect(cx - rw / 2, cy - rh / 2, rw, rh);
-        ctx.strokeRect(cx - rw / 2, cy - rh / 2, rw, rh);
+        if (door.double) {
+          // two leaves that meet in the middle of the two squares' gap
+          if (horizontal) cx += door.double / 2;
+          else cy += door.double / 2;
+          const leafLen = 0.82;
+          for (const side of [-1, 1]) {
+            const lx = horizontal ? cx + (side * leafLen) / 2 : cx;
+            const ly = horizontal ? cy : cy + (side * leafLen) / 2;
+            const rw = horizontal ? leafLen : thick;
+            const rh = horizontal ? thick : leafLen;
+            ctx.fillRect(lx - rw / 2, ly - rh / 2, rw, rh);
+            ctx.strokeRect(lx - rw / 2, ly - rh / 2, rw, rh);
+          }
+        } else {
+          const len = 0.72;
+          const rw = horizontal ? len : thick;
+          const rh = horizontal ? thick : len;
+          ctx.fillRect(cx - rw / 2, cy - rh / 2, rw, rh);
+          ctx.strokeRect(cx - rw / 2, cy - rh / 2, rw, rh);
+        }
         if (door.locked) this._drawLock(ctx, cx, cy, Math.max(0.34, 6 / s), Math.max(1, s * 0.05) / s);
       }
     }
