@@ -836,8 +836,9 @@
   }
 
   /** After the encounters change: the panel, the marks on the map, the kept dungeon. The address no longer names this. */
-  function encountersChanged() {
-    showEncounters();
+  function encountersChanged(room = null) {
+    if (room) showEncounterRoom(room);
+    else showEncounters();
     renderer.requestDraw();
     updateDoorLegend();
     saveDungeon();
@@ -860,7 +861,7 @@
     if (switched) {
       applyEncounters(d);
       encountersChanged();
-    } else showEncounters();
+    } else showEncounterSettingsChanged();
   }
   $('encOn').addEventListener('change', readEncounterSettings);
   $('encParty').addEventListener('change', readEncounterSettings);
@@ -908,14 +909,10 @@
     const list = $('encounterList');
     list.textContent = '';
     const on = !!(d && d.encounters);
-    $('rerollAllEncounters').disabled = !on || !roller;
-    $('saveEncounters').disabled = !on || !d || !DM.encounterList(d).rooms.length;
-    if (!d) {
-      $('encounterCount').textContent = '';
-      return;
-    }
+    showEncounterCount();
+    // the rooms are listed only while the panel is open (opening it lists them): on a big dungeon the list is long
+    if (!d || !encPanelOpen()) return;
     const summary = DM.encounterList(d);
-    $('encounterCount').textContent = on ? `${summary.rooms.length} of ${DM.allRooms(d).length} rooms, ${summary.xp.toLocaleString('en-US')} XP` : '';
     if (!on) {
       const p = document.createElement('p');
       p.className = 'room-name-empty';
@@ -930,52 +927,93 @@
       list.append(p);
       return;
     }
-    if (!DM.sameEncounterSettings(encSettings, d.encounters.settings)) {
-      const p = document.createElement('p');
-      p.className = 'room-name-empty warn';
-      p.textContent = 'The Encounters column has settings that are not rolled yet. Reroll a room, or Reroll all, to roll with them.';
-      list.append(p);
+    if (!DM.sameEncounterSettings(encSettings, d.encounters.settings)) list.append(pendingLine());
+    for (const room of [...DM.allRooms(d)].sort((a, b) => (a.level || 1) - (b.level || 1) || a.label - b.label)) list.append(encounterRow(d, room));
+  }
+
+  /** The line at the top of the list that says the column's settings are not rolled yet. */
+  function pendingLine() {
+    const p = document.createElement('p');
+    p.className = 'room-name-empty warn encounter-pending';
+    p.textContent = 'The Encounters column has settings that are not rolled yet. Reroll a room, or Reroll all, to roll with them.';
+    return p;
+  }
+
+  /** After a setting changes (nothing rolled): the column's note, and the line at the top of the list, not the whole list. */
+  function showEncounterSettingsChanged() {
+    const d = DM.current;
+    const list = $('encounterList');
+    if (!d || !d.encounters || !encPanelOpen() || !list.querySelector('[data-room]')) return showEncounters();
+    showEncounterNote();
+    const pending = !DM.sameEncounterSettings(encSettings, d.encounters.settings);
+    const line = list.querySelector('.encounter-pending');
+    if (pending && !line) list.prepend(pendingLine());
+    else if (!pending && line) line.remove();
+  }
+
+  /** The count of rooms and XP at the top of the panel, and which of its buttons can be used. */
+  function showEncounterCount() {
+    const d = DM.current;
+    const on = !!(d && d.encounters);
+    $('rerollAllEncounters').disabled = !on || !roller;
+    $('saveEncounters').disabled = !on || !DM.encounterList(d).rooms.length;
+    if (!on) {
+      $('encounterCount').textContent = '';
+      return;
     }
-    for (const room of [...DM.allRooms(d)].sort((a, b) => (a.level || 1) - (b.level || 1) || a.label - b.label)) {
-      const e = room.encounter;
-      const row = document.createElement('div');
-      row.className = `encounter-row${e ? '' : ' none'}`;
-      const tag = document.createElement('span');
-      tag.className = 'tag';
-      tag.textContent = DM.roomTag(room);
-      const what = document.createElement('div');
-      what.className = 'what';
-      if (!e) what.textContent = room.name ? `${room.name}: nothing here` : 'Nothing here';
-      else if (e.loot) {
-        const b = document.createElement('b');
-        b.textContent = `Loot: ${e.loot.name}. `;
-        what.append(b, e.loot.text);
-      } else {
-        const b = document.createElement('b');
-        b.textContent = `${e.ok ? e.theme : `${e.type}: nothing fits`}. `;
-        what.append(b);
-        (e.creatures || []).forEach((c, i) => {
-          if (i) what.append(', ');
-          what.append(`${c.count}× `, c.url ? linkText(c.name, c.url) : c.name);
-        });
-        const sub = document.createElement('span');
-        sub.className = 'sub';
-        sub.textContent = `${(e.xp || 0).toLocaleString('en-US')} XP, ${e.difficulty}${e.spot ? ` · ${e.spot.name}` : ''}`;
-        what.append(sub);
-      }
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'link-btn';
-      btn.textContent = 'Reroll';
-      btn.disabled = !roller;
-      btn.title = `Roll room ${DM.roomTag(room)} again`;
-      btn.addEventListener('click', () => {
-        DM.rerollRoom(roller, d, room, encSettings);
-        encountersChanged();
+    const summary = DM.encounterList(d);
+    $('encounterCount').textContent = `${summary.rooms.length} of ${DM.allRooms(d).length} rooms, ${summary.xp.toLocaleString('en-US')} XP`;
+  }
+
+  /** After one room is rolled again: just its row (and the count), not the whole list. */
+  function showEncounterRoom(room) {
+    const old = encPanelOpen() ? $('encounterList').querySelector(`[data-room="${DM.encounterRoomKey(room)}"]`) : null;
+    if (!old) return showEncounters();
+    showEncounterCount();
+    old.replaceWith(encounterRow(DM.current, room));
+  }
+
+  /** One room's row in the panel: its encounter and a Reroll button. */
+  function encounterRow(d, room) {
+    const e = room.encounter;
+    const row = document.createElement('div');
+    row.className = `encounter-row${e ? '' : ' none'}`;
+    const tag = document.createElement('span');
+    tag.className = 'tag';
+    tag.textContent = DM.roomTag(room);
+    const what = document.createElement('div');
+    what.className = 'what';
+    if (!e) what.textContent = room.name ? `${room.name}: nothing here` : 'Nothing here';
+    else if (e.loot) {
+      const b = document.createElement('b');
+      b.textContent = `Loot: ${e.loot.name}. `;
+      what.append(b, e.loot.text);
+    } else {
+      const b = document.createElement('b');
+      b.textContent = `${e.ok ? e.theme : `${e.type}: nothing fits`}. `;
+      what.append(b);
+      (e.creatures || []).forEach((c, i) => {
+        if (i) what.append(', ');
+        what.append(`${c.count}× `, c.url ? linkText(c.name, c.url) : c.name);
       });
-      row.append(tag, what, btn);
-      list.append(row);
+      const sub = document.createElement('span');
+      sub.className = 'sub';
+      sub.textContent = `${(e.xp || 0).toLocaleString('en-US')} XP, ${e.difficulty}${e.spot ? ` · ${e.spot.name}` : ''}`;
+      what.append(sub);
     }
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'link-btn';
+    btn.textContent = 'Reroll';
+    btn.disabled = !roller;
+    btn.title = `Roll room ${DM.roomTag(room)} again`;
+    btn.addEventListener('click', () => {
+      DM.rerollRoom(roller, d, room, encSettings);
+      encountersChanged(room);
+    });
+    row.dataset.room = DM.encounterRoomKey(room);
+    row.append(tag, what, btn);
+    return row;
   }
 
   $('rerollAllEncounters').addEventListener('click', () => {
