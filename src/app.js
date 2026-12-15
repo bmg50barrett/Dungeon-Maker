@@ -816,7 +816,7 @@
       label.append(input, body);
       box.append(label);
     }
-    $('encTypesCount').textContent = encSettings.types.length ? `(${encSettings.types.length} of ${types.length})` : '(all)';
+    $('encTypesCount').textContent = encSettings.types.length ? `(${encSettings.types.length} of ${types.length})` : '(none: any type)';
   }
   const ENC_TYPES = ['aberration', 'beast', 'celestial', 'construct', 'dragon', 'elemental', 'fey', 'fiend', 'giant', 'humanoid', 'monstrosity', 'ooze', 'plant', 'undead'];
 
