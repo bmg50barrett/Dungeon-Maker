@@ -8,6 +8,7 @@
   const FIELDS = ['roomCount', 'avgRoomSize', 'minRoomWidth', 'minRoomLength', 'sizeVariance', 'entrances', 'connectionRandomness', 'hallWidth', 'levels', 'levelStairs'];
   const renderer = new DM.DungeonRenderer($('map'));
   DM.renderer = renderer; // handy for poking around in the browser console
+  let viewLevel = 1; // the level on the map (from 1), or 'all'
 
   // ---- collapsible columns ("blades") ----------------------------------------
 
@@ -992,7 +993,7 @@
       return;
     }
     if (!DM.sameEncounterSettings(encSettings, d.encounters.settings)) list.append(pendingLine());
-    for (const room of [...DM.allRooms(d)].sort((a, b) => (a.level || 1) - (b.level || 1) || a.label - b.label)) list.append(encounterRow(d, room));
+    for (const room of encounterRooms(d).sort((a, b) => (a.level || 1) - (b.level || 1) || a.label - b.label)) list.append(encounterRow(d, room));
   }
 
   /** The line at the top of the list that says the column's settings are not rolled yet. */
@@ -1016,6 +1017,14 @@
   }
 
   /** The count of rooms and XP at the top of the panel, and which of its buttons can be used. */
+  /** The level the list is about: the one on the map, or null for every level (one level only, or the All view). */
+  const encounterLevel = (d) => (d && DM.levelCount(d) > 1 && viewLevel !== 'all' ? viewLevel : null);
+  /** The rooms the list shows: those of the level on the map, or every room. */
+  const encounterRooms = (d) => {
+    const level = encounterLevel(d);
+    return DM.allRooms(d).filter((r) => level === null || (r.level || 1) === level);
+  };
+
   function showEncounterCount() {
     const d = DM.current;
     const on = !!(d && d.encounters);
@@ -1025,8 +1034,11 @@
       $('encounterCount').textContent = '';
       return;
     }
-    const summary = DM.encounterList(d);
-    $('encounterCount').textContent = `${summary.rooms.length} of ${DM.allRooms(d).length} rooms, ${summary.xp.toLocaleString('en-US')} XP`;
+    const rooms = encounterRooms(d);
+    const level = encounterLevel(d);
+    const withOne = rooms.filter((r) => r.encounter);
+    const xp = withOne.reduce((n, r) => n + (r.encounter.xp || 0), 0);
+    $('encounterCount').textContent = `${level === null ? '' : `Level ${level}: `}${withOne.length} of ${rooms.length} rooms, ${xp.toLocaleString('en-US')} XP`;
   }
 
   /** After one room is rolled again: just its row (and the count), not the whole list. */
@@ -1347,7 +1359,6 @@
   // one floor at a time (DM.floorView); All puts a picture of every floor over the map, side by side. Editing the doors and
   // hallways is for one floor at a time and is not offered yet.
 
-  let viewLevel = 1; // the level on the map (from 1), or 'all'
   let shownDungeon = null; // the dungeon of several levels on the map, to tell a new one from another of its floors
   const mapArea = document.querySelector('.map-area');
 
@@ -1470,6 +1481,7 @@
     }
     shownDungeon = multi ? d : null;
     updateDoorLegend();
+    showEncounters(); // (the list is of the level on the map)
   }
 
   /**
