@@ -33,7 +33,7 @@
   }
 
   function restoreBlades() {
-    let closed = ['encounters', 'export', 'display']; // a first visit starts with Encounters, Export and Display folded away; once the columns have been used, what was chosen wins
+    let closed = ['rooms', 'encounters', 'export', 'display']; // a first visit starts with only Layout and Hallways open, so a newcomer sees the main controls and the map; once the columns have been used, what was chosen wins
     try {
       const saved = JSON.parse(localStorage.getItem(BLADES_KEY));
       if (Array.isArray(saved)) closed = saved;

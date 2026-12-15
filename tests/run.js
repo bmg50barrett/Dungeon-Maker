@@ -2122,7 +2122,7 @@ console.log('== page layout');
   const blades = [...html.matchAll(/<section class="blade" id="blade-([a-z]+)" data-blade="([a-z]+)"/g)];
   if (JSON.stringify(blades.map((m) => m[2])) !== JSON.stringify(['layout', 'rooms', 'hallways', 'encounters', 'export', 'display'])) fail('layout', `columns are [${blades.map((m) => m[2])}]`);
   // on a first visit Encounters, Export and Display start collapsed (the three columns that shape the dungeon are open)
-  if (!/let closed = \['encounters', 'export', 'display'\];/.test(appJs)) fail('layout', 'a first visit should start with Encounters, Export and Display collapsed');
+  if (!/let closed = \['rooms', 'encounters', 'export', 'display'\];/.test(appJs)) fail('layout', 'a first visit should start with only Layout and Hallways open');
   for (const [, id, name] of blades) {
     if (id !== name) fail('layout', `column ${name} has id blade-${id}`);
     if (!html.includes(`aria-controls="blade-${name}-body"`) || !html.includes(`id="blade-${name}-body"`)) fail('layout', `the toggle of column ${name} does not control its body`);
