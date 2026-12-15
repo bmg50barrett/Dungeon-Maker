@@ -56,7 +56,7 @@ const SETTINGS = {
   hallTypes: {
     type: 'array',
     items: { type: 'string', enum: ['short', 'spine', 'curly', 'branching'] },
-    description: 'Hallway types that may be built (default ["short","spine","branching"]): short, spine (a long straight passage with rooms along it), curly (winding), branching (hallways fork, and rooms hang off any hallway). At least one of short, spine or curly is needed if hallways are built.',
+    description: 'Hallway types that may be built (default ["short","spine","branching"]): short (Short Straight on the page: a straight passage shorter than a spine), spine (Long Straight on the page: a long straight passage with rooms along it), curly (winding), branching (hallways fork, and rooms hang off any hallway). At least one of short, spine or curly is needed if hallways are built.',
   },
   hallDoors: { type: 'string', enum: ['none', 'less', 'more', 'all'], description: 'How many hallway openings into rooms have a door rather than an open archway (default "all").' },
   hallWidth: int(1, 10, 'How many squares across the generated hallways are (default 2, so 10 ft; 1 is 5 ft). Wider hallways make a bigger dungeon. Hallways added later with edit_dungeon are always 1 wide.'),

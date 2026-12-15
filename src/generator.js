@@ -276,7 +276,7 @@
       const known = params.connectionType !== undefined && params.connectionRandomness !== undefined;
       if (known && hallwaysPossible(params) && !chosen.some((k) => HALL_KINDS.includes(k))) {
         errors.hallTypes =
-          'Switch on Short, Long Straight or Curly: a hallway has to start somewhere. Branching only adds to hallways.';
+          'Switch on Short Straight, Long Straight or Curly: a hallway has to start somewhere. Branching only adds to hallways.';
       } else {
         params.hallTypes = chosen;
       }
@@ -355,6 +355,9 @@
       Object.assign(params, { building: true, footprint, circulation, layout: DM.DEFAULT_LAYOUT, roomShapes: ['rect'], spacing: 'compact', hallTypes: ['spine'], connectionType: 'hall' });
       for (const k of ['layout', 'roomShapes', 'spacing', 'hallTypes', 'connectionType']) delete errors[k];
     }
+    // Short hallways are straight, and shorter than a Long Straight one. Links made before that (version 2 and earlier) built
+    // short hallways that could bend round what was in the way: shortBends brings that back, so they build what they built.
+    if (raw.shortBends === true) params.shortBends = true;
     params.seed = raw.seed === undefined || raw.seed === null || String(raw.seed).trim() === '' ? null : String(raw.seed).trim();
     return { ok: Object.keys(errors).length === 0, errors, params };
   }
@@ -847,7 +850,12 @@
       // (a branch off a hallway takes a spine's length range cut down to the spacing, like any other hallway)
       const natural = kind === 'spine' ? this.hall.spine : this.hall.length;
       let lo = natural[0];
-      const hi = Math.min(natural[1] + extra, this.gap.max);
+      let hi = Math.min(natural[1] + extra, this.gap.max);
+      // a short hallway (straight, unless shortBends) stays shorter than the shortest Long Straight one
+      if (kind === 'short' && !this.params.shortBends) {
+        hi = Math.min(hi, this.hall.spine[0] - 1);
+        lo = Math.min(lo, hi);
+      }
       if (lo > hi) lo = kind === 'spine' ? Math.ceil(this.gap.max * 0.6) : hi;
       lo = Math.max(lo, bottom);
       return [lo, Math.max(hi, lo)];
@@ -1332,12 +1340,13 @@
           my = end[1] + DY[e.d];
         } else {
           const len = rng.int(lo, hi);
-          const lat = kind === 'spine' || (planned && plan.street) || (plan && plan.alley) ? 0 : rng.int(-lateralMax, lateralMax);
+          const straight = kind === 'spine' || (kind === 'short' && !this.params.shortBends);
+          const lat = straight || (planned && plan.street) || (plan && plan.alley) ? 0 : rng.int(-lateralMax, lateralMax);
           const perp = (e.d + 1) % 4;
           mx = e.x + DX[e.d] * (len + 1) + DX[perp] * lat;
           my = e.y + DY[e.d] * (len + 1) + DY[perp] * lat;
-          if (kind === 'spine') {
-            // a spine is a straight line, not a route that bends round whatever is in the way
+          if (straight) {
+            // a spine (or a short hallway) is a straight line, not a route that bends round whatever is in the way
             route = [];
             for (let i = 1; i <= len; i++) route.push([e.x + DX[e.d] * i, e.y + DY[e.d] * i]);
           }
@@ -1882,14 +1891,20 @@
         }
       }
       pairs.sort((p, q) => p.dist - q.dist);
-      for (const { ea, eb } of pairs.slice(0, 30)) {
-        const path = this.findPath(ea.x + DX[ea.d], ea.y + DY[ea.d], ea.d, eb.x + DX[eb.d], eb.y + DY[eb.d], a.id + 1, b.id + 1, OPP[eb.d]);
-        if (!path) continue;
-        const cells = this.hw > 1 ? this.checkWide(path, ea.d, OPP[eb.d], a.id + 1, b.id + 1) : path;
-        if (!cells) continue;
-        this.used.short++;
-        this.commitHall(cells, a, b, ea, { x: eb.x, y: eb.y, d: eb.d }, 'short', path.length);
-        return true;
+      // short hallways are straight (unless shortBends), and shorter than a Long Straight one: a straight one is looked for
+      // first, and only if there is none may the hallway that closes the ring bend (or the ring would stay open)
+      const straightOnly = !this.params.shortBends;
+      const isStraight = (path) => path.length < this.hall.spine[0] && (path.every((c) => c[0] === path[0][0]) || path.every((c) => c[1] === path[0][1]));
+      for (const strict of straightOnly ? [true, false] : [false]) {
+        for (const { ea, eb } of pairs.slice(0, 30)) {
+          const path = this.findPath(ea.x + DX[ea.d], ea.y + DY[ea.d], ea.d, eb.x + DX[eb.d], eb.y + DY[eb.d], a.id + 1, b.id + 1, OPP[eb.d]);
+          if (!path || (strict && !isStraight(path))) continue;
+          const cells = this.hw > 1 ? this.checkWide(path, ea.d, OPP[eb.d], a.id + 1, b.id + 1) : path;
+          if (!cells) continue;
+          this.used.short++;
+          this.commitHall(cells, a, b, ea, { x: eb.x, y: eb.y, d: eb.d }, 'short', path.length);
+          return true;
+        }
       }
       return false;
     }
@@ -2481,7 +2496,9 @@
     };
     const rank = (builder) => (builder.warnings.length > 0 ? 1000 : 0) + missingTypes(builder);
     let b = buildRooms(rng);
-    for (let k = 1; k <= CONFIG.typeRetries && missingTypes(b) > 0; k++) {
+    // (straight short hallways fit fewer places, so a few more tries; links from before them keep the count they had)
+    const retries = params.shortBends ? CONFIG.typeRetries : CONFIG.typeRetries * 2;
+    for (let k = 1; k <= retries && missingTypes(b) > 0; k++) {
       const again = buildRooms(new DM.Rng(`${seed}:retry${k}`));
       if (rank(again) < rank(b)) b = again;
     }

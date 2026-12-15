@@ -1017,13 +1017,15 @@ console.log('== share and export');
   for (const [k, v] of Object.entries(pinnedWant)) if (JSON.stringify(pinned.form[k]) !== JSON.stringify(v)) fail('share', `an old link now gives ${k} = ${JSON.stringify(pinned.form[k])}, not ${JSON.stringify(v)}`);
   // (an old link names no hallway width, which means 1: the page started at 1 then)
   if (pinned.form.hallWidth !== 1) fail('share', `an old link without a hallway width should give 1, not ${pinned.form.hallWidth}`);
-  if (Object.keys(pinned.form).length !== Object.keys(pinnedWant).length + 1) fail('share', 'an old link gives extra inputs');
+  // (and short hallways that may bend, as they did before version 3)
+  if (pinned.form.shortBends !== true) fail('share', 'an old link should build short hallways that may bend, as it did');
+  if (Object.keys(pinned.form).length !== Object.keys(pinnedWant).length + 2) fail('share', 'an old link gives extra inputs');
   if (JSON.stringify(pinned.display) !== JSON.stringify({ colors: { rooms: '#aabbcc' }, labelPosition: 'outside', showGrid: false, showLabels: false })) fail('share', `an old link gives the look ${JSON.stringify(pinned.display)}`);
   // a link from before room spacing leaves it out (the page keeps its usual choice); one that names it brings it back
   if ('spacing' in pinned.form) fail('share', 'a link from before room spacing should not set it');
   for (const name of DM.SPACINGS) {
     const withSpacing = DM.decodeShare(`#v=1&rooms=7&spacing=${name}&seed=castle`);
-    if (withSpacing.form.spacing !== name || Object.keys(withSpacing.form).length !== 4) fail('share', `a link with spacing=${name} gave ${JSON.stringify(withSpacing.form)}`);
+    if (withSpacing.form.spacing !== name || Object.keys(withSpacing.form).length !== 5) fail('share', `a link with spacing=${name} gave ${JSON.stringify(withSpacing.form)}`);
     const spacingLink = DM.encodeShare({ params: { ...DM.generateDungeon({ ...samples[0], spacing: name }).params } });
     if (name === 'compact' ? /spacing=/.test(spacingLink) : !spacingLink.includes(`spacing=${name}&seed=`)) fail('share', `a link for ${name} spacing should say so only if it is not the usual one, just before the seed: ${spacingLink}`);
   }
@@ -1032,7 +1034,7 @@ console.log('== share and export');
   if ('layout' in pinned.form) fail('share', 'a link from before the overall layout should not set it');
   for (const name of DM.LAYOUTS) {
     const withLayout = DM.decodeShare(`#v=1&rooms=7&layout=${name}&seed=castle`);
-    if (withLayout.form.layout !== name || Object.keys(withLayout.form).length !== 4) fail('share', `a link with layout=${name} gave ${JSON.stringify(withLayout.form)}`);
+    if (withLayout.form.layout !== name || Object.keys(withLayout.form).length !== 5) fail('share', `a link with layout=${name} gave ${JSON.stringify(withLayout.form)}`);
     const layoutLink = DM.encodeShare({ params: { ...DM.generateDungeon({ ...samples[0], layout: name }).params } });
     if (name === 'random' ? /layout=/.test(layoutLink) : !layoutLink.includes(`layout=${name}&seed=`)) fail('share', `a link for the ${name} layout should say so only if it is not the usual one, just before the seed: ${layoutLink}`);
   }
@@ -1069,20 +1071,20 @@ console.log('== share and export');
   }
   // a good key survives a bad one next to it, and the dungeon it describes can be built
   const mixed = DM.decodeShare('rooms=7&size=abc&seed=xyz&halls=zigzag&conn=door&label=up&grid=0');
-  if (JSON.stringify(mixed.form) !== JSON.stringify({ roomCount: 7, connectionType: 'door', seed: 'xyz', hallWidth: 1 })) fail('share', `a half-good link gave ${JSON.stringify(mixed.form)}`);
+  if (JSON.stringify(mixed.form) !== JSON.stringify({ roomCount: 7, connectionType: 'door', seed: 'xyz', shortBends: true, hallWidth: 1 })) fail('share', `a half-good link gave ${JSON.stringify(mixed.form)}`);
   if (JSON.stringify(mixed.display) !== JSON.stringify({ colors: {}, showGrid: false })) fail('share', `a half-good link gave the look ${JSON.stringify(mixed.display)}`);
   const built = DM.validateParams({ roomCount: 12, avgRoomSize: 30, sizeVariance: 30, entrances: 2, connectionType: 'hall', seed: '', ...mixed.form });
   if (!built.ok) fail('share', `the good parts of a half-good link do not build: ${JSON.stringify(built.errors)}`);
   // a link cannot reach past the keys it is allowed to set
   const sneaky = DM.decodeShare('rooms=7&__proto__=x&constructor=y&toString=z&seed=ok');
-  if (({}).x !== undefined || Object.keys(sneaky.form).sort().join() !== 'hallWidth,roomCount,seed') fail('share', `an odd link set ${Object.keys(sneaky.form)}`);
+  if (({}).x !== undefined || Object.keys(sneaky.form).sort().join() !== 'hallWidth,roomCount,seed,shortBends') fail('share', `an odd link set ${Object.keys(sneaky.form)}`);
 
   // ---- versions: a link is read with the starting values it was made with -----------------------------------------------
   {
     // the history is fixed: version 1 is what links used before versions were added, and no version may ever be edited
     const V1 = { roomCount: 12, avgRoomSize: 30, minRoomWidth: 3, minRoomLength: 3, sizeVariance: 30, spacing: 'compact', layout: 'random', roomShapes: ['rect', 'chamfer'],
       connectionType: 'hall', connectionRandomness: 14, hallTypes: ['short', 'spine', 'branching'], hallDoors: 'all', hallWidth: 1, levels: 1, levelStairs: 1, entrances: 1, edgeEntrancesOnly: true };
-    const PINNED = { 1: V1, 2: { ...V1, hallWidth: 2 } };
+    const PINNED = { 1: V1, 2: { ...V1, hallWidth: 2 }, 3: { ...V1, hallWidth: 2 } };
     const vs = DM.LINK_VERSIONS;
     if (vs.map((x) => x.v).join() !== vs.map((x, i) => i + 1).join()) fail('versions', `versions should count up from 1: ${vs.map((x) => x.v)}`);
     for (const [v, want] of Object.entries(PINNED)) if (JSON.stringify(DM.startingValues(Number(v))) !== JSON.stringify(want)) fail('versions', `version ${v}'s starting values have changed: ${JSON.stringify(DM.startingValues(Number(v)))}`);
@@ -1144,20 +1146,20 @@ console.log('== share and export');
     }
     if ('hallWidth' in DM.decodeShare(DM.encodeShare({ params: DM.formDefaults() }), { kept: true }).form) fail('settings', 'kept settings at the starting width should not pin it');
 
-    // a future version: load a copy of share.js with a made-up version 3 that changes more starting values, and check that links
+    // a future version: load a copy of share.js with a made-up version 4 that changes more starting values, and check that links
     // made today read the same under it, that its own links read back, and that today's page flags its links as newer
     const vm = require('vm');
     const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'src', 'share.js'), 'utf8');
-    const marker = "    { v: 2, date: '2026-11', changes: { hallWidth: 2 }, note: 'hallways start 2 squares (10 ft) wide' },\n";
-    if (!src.includes(marker)) fail('versions', 'could not find version 2 in share.js to add a made-up version after it');
+    const marker = "    { v: 3, date: '2026-12', changes: {}, note: 'short hallways are straight, and shorter than Long Straight ones' },\n";
+    if (!src.includes(marker)) fail('versions', 'could not find version 4 in share.js to add a made-up version after it');
     else {
-      const v3src = src.replace(marker, marker + "    { v: 3, changes: { roomCount: 16, roomShapes: ['rect'], hallDoors: 'less', edgeEntrancesOnly: false } },\n");
+      const v4src = src.replace(marker, marker + "    { v: 4, changes: { roomCount: 16, roomShapes: ['rect'], hallDoors: 'less', edgeEntrancesOnly: false } },\n");
       const box = { DM: Object.assign({}, DM), URLSearchParams, console };
       box.globalThis = box;
-      vm.runInNewContext(v3src, box);
+      vm.runInNewContext(v4src, box);
       const F = box.DM;
-      if (F.LINK_VERSION !== 3 || F.formDefaults().roomCount !== 16 || F.formDefaults().hallWidth !== 2) fail('versions', 'the made-up version 3 did not load');
-      if (F.decodeShare('#v=2&rooms=9&seed=s').form.seed !== 's') fail('versions', 'the made-up version 3 cannot read links (the test sandbox is missing something)');
+      if (F.LINK_VERSION !== 4 || F.formDefaults().roomCount !== 16 || F.formDefaults().hallWidth !== 2) fail('versions', 'the made-up version 4 did not load');
+      if (F.decodeShare('#v=2&rooms=9&seed=s').form.seed !== 's') fail('versions', 'the made-up version 4 cannot read links (the test sandbox is missing something)');
       const futureBuild = (text) => DM.generateDungeon({ ...F.formDefaults(), ...F.decodeShare(text).form });
       const checks = [
         { seed: 'today-1' },
@@ -1170,18 +1172,18 @@ console.log('== share and export');
       for (const raw of checks) {
         const today = DM.generateDungeon({ ...DM.formDefaults(), ...raw });
         const text = DM.encodeShare({ params: today.params });
-        if (JSON.stringify(futureBuild(text)) !== JSON.stringify(today)) fail('versions', `a link made today built something else under version 3: ${text}`);
+        if (JSON.stringify(futureBuild(text)) !== JSON.stringify(today)) fail('versions', `a link made today built something else under version 4: ${text}`);
       }
       // and a link from before versions, through two changes of starting value
       const oldText = '#rooms=8&seed=very-old';
       const oldToday = build(oldText);
-      if (JSON.stringify(futureBuild(oldText)) !== JSON.stringify(oldToday)) fail('versions', 'a link from before versions built something else under version 3');
-      // version 3's own links: read back by version 3, and flagged as newer by today's page
-      const v3dun = DM.generateDungeon({ ...F.formDefaults(), seed: 'v3' });
-      const v3text = F.encodeShare({ params: v3dun.params });
-      if (!v3text.startsWith('v=3&')) fail('versions', `a version 3 link should say so: ${v3text}`);
-      if (JSON.stringify(futureBuild(v3text)) !== JSON.stringify(v3dun)) fail('versions', 'a version 3 link did not build its own dungeon');
-      if (!DM.decodeShare(v3text).newer) fail('versions', 'today\'s page should flag a version 3 link as newer');
+      if (JSON.stringify(futureBuild(oldText)) !== JSON.stringify(oldToday)) fail('versions', 'a link from before versions built something else under version 4');
+      // version 4's own links: read back by version 4, and flagged as newer by today's page
+      const v4dun = DM.generateDungeon({ ...F.formDefaults(), seed: 'v4' });
+      const v4text = F.encodeShare({ params: v4dun.params });
+      if (!v4text.startsWith('v=4&')) fail('versions', `a version 4 link should say so: ${v4text}`);
+      if (JSON.stringify(futureBuild(v4text)) !== JSON.stringify(v4dun)) fail('versions', 'a version 4 link did not build its own dungeon');
+      if (!DM.decodeShare(v4text).newer) fail('versions', 'today\'s page should flag a version 4 link as newer');
     }
   }
 
@@ -1661,7 +1663,8 @@ console.log('== overall layout');
     if (ringShare < 0.9 || randomRound > 0.1) fail('layout', `${spacing}: ring dungeons are round ${ringShare} of the time, random ones ${randomRound}`);
     if (ringLoops < 0.6) fail('layout', `${spacing}: only ${ringLoops} of rings close into a loop`);
     if (crossShare < 0.8 || crossShare - randomCross < 0.2) fail('layout', `${spacing}: cathedral rooms are on the cross ${crossShare} of the time, random ones ${randomCross}`);
-    if (crossTall < 1.25) fail('layout', `${spacing}: cathedrals are only ${crossTall} times as long as they are broad`);
+    // (1.2: with Spread spacing, short hallways kept under a Long Straight one's length make a slightly squatter cathedral)
+    if (crossTall < 1.2) fail('layout', `${spacing}: cathedrals are only ${crossTall} times as long as they are broad`);
   }
   console.log(`  ${rows.join('\n  ')}`);
 

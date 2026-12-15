@@ -683,6 +683,7 @@
   let rollerProblem = ''; // why the last try to load it failed
   let encSettings = DM.encounterDefaults(); // what the Encounters column is set to (used when rooms are rolled)
   let pendingEncounters = null; // the encounters a link names ({ settings, rerolls, rooms }), for the dungeon it is about to build
+  let linkShortBends = false; // the link being opened is from before short hallways were straight (see generate)
 
   const encPanelOpen = () => !$('encounterPanel').hidden;
 
@@ -1496,6 +1497,9 @@
   function generate({ randomSeed = false, fromLink = false, fillSeed = false, note = '' } = {}) {
     const raw = readParams();
     if (randomSeed) raw.seed = '';
+    // a link from before short hallways were straight builds them as it did (not a setting of the page: just for that dungeon)
+    if (fromLink && linkShortBends) raw.shortBends = true;
+    linkShortBends = false;
     const check = DM.validateParams(raw);
     showErrors(check.errors);
     if (!check.ok) {
@@ -2084,6 +2088,7 @@
     // a link without encounters has them off, like any setting it leaves out
     encSettings = link.encounters ? link.encounters.settings : DM.encounterDefaults();
     pendingEncounters = link.encounters || null;
+    linkShortBends = link.form.shortBends === true;
     showEncounterSettings();
     // a link from a later version of the page than this one (an old copy of the page, cached or saved) may not build the same
     const note = link.newer ? 'This link was made with a newer version of Dungeon Maker than this page. Reload the page to get the latest version, or the dungeon may not come out the same.' : '';

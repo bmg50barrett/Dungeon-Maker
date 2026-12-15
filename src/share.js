@@ -51,8 +51,13 @@
       },
     },
     { v: 2, date: '2026-11', changes: { hallWidth: 2 }, note: 'hallways start 2 squares (10 ft) wide' },
+    // (no starting value changed: the generator did. Links from before it build short hallways that may bend: see BENDS_UNTIL)
+    { v: 3, date: '2026-12', changes: {}, note: 'short hallways are straight, and shorter than Long Straight ones' },
   ];
   const LINK_VERSION = VERSIONS[VERSIONS.length - 1].v;
+  // links of this version and earlier were made when short hallways could bend round what was in the way: opening one builds
+  // them that way (shortBends), so it builds what it built
+  const BENDS_UNTIL = 2;
 
   /** The starting values of version v (the latest if v is unknown or newer than this page knows). */
   function startingValues(v = LINK_VERSION) {
@@ -122,6 +127,8 @@
       if (differs(name)) parts.push(pair(key, params[name]));
     }
     if (params.connectionType && differs('connectionType')) parts.push(pair('conn', params.connectionType));
+    // short hallways that may bend (as before version 3): only from an older link, never chosen on the page
+    if (params.shortBends === true) parts.push(pair('bend', 1));
     if (typeof params.edgeEntrancesOnly === 'boolean' && differs('edgeEntrancesOnly')) parts.push(pair('edge', params.edgeEntrancesOnly ? 1 : 0));
     // tile mode is off unless named, and only named when on (a dungeon made without it has no tileMode at all)
     if (params.tileMode === true) {
@@ -201,6 +208,7 @@
     if (q.get('shapes') !== null) accept('roomShapes', q.get('shapes').split(',').filter(Boolean));
     if (q.get('halls') !== null) accept('hallTypes', q.get('halls').split(',').filter(Boolean));
     if (q.get('edge') === '1' || q.get('edge') === '0') form.edgeEntrancesOnly = q.get('edge') === '1';
+    if (q.get('bend') === '1') form.shortBends = true;
     if (q.get('tile') === '1') {
       form.tileMode = true;
       form.tileSizes = q.get('tsz') ? q.get('tsz').split(',') : ['4x4', '5x5'];
@@ -226,6 +234,7 @@
     const encounters = DM.decodeEncounters ? DM.decodeEncounters(q) : null;
     const hasSettings = Object.keys(form).length > 0 || Object.keys(display).some((k) => k !== 'colors') || Object.keys(display.colors).length > 0 || !!encounters;
     // an input the link left out had the starting value of the link's version; where that is not today's, say so in the form
+    if (hasSettings && !kept && version <= BENDS_UNTIL) form.shortBends = true;
     if (hasSettings && !kept) {
       const then = startingValues(version);
       for (const [name, value] of Object.entries(then)) {
