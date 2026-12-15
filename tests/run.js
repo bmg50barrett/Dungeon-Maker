@@ -2226,7 +2226,7 @@ console.log('== page layout');
   if (!/fillSeed && !randomSeed && check\.params\.seed === null/.test(appJs)) fail('layout', 'only a blank seed should be filled in, never one that was typed');
   if (!/if \(randomSeed \|\| \(fillBlankSeed && \$\('seed'\)\.value\.trim\(\) === ''\)\) \$\('seed'\)\.value = dungeon\.seed/.test(appJs)) fail('layout', 'the seed box should get the seed the dungeon was built from (always for the random button, only if blank otherwise)');
   // the name of the app is across the top of the map, not in the columns, and the map sits under it
-  const NAME = 'Duckweed’s Dungeon Drafter'; // with the curly apostrophe the brand uses in print
+  const NAME = 'Dungeon Drafter'; // the tools carry no "Duckweed's": only the top bar does
   const titleAt = html.indexOf('<h1');
   if (html.indexOf('<h1', titleAt + 1) !== -1) fail('layout', 'the page has more than one <h1>');
   if (titleAt < stageAt || stageAt < 0) fail('layout', 'the title should be inside the map area (<main class="stage">), not in a column');
@@ -2364,7 +2364,8 @@ console.log('== brand style (Duckweed’s Aeldara)');
   const fs = require('fs');
   const path = require('path');
   const read = (...p) => fs.readFileSync(path.join(__dirname, '..', ...p), 'utf8');
-  const css = read('styles.css');
+  // the house style is in aeldara.css (shared by the three tools), the page's own rules in styles.css
+  const css = read('aeldara.css') + '\n' + read('styles.css');
   const html = read('index.html');
   const appJs = read('src', 'app.js');
   const noComments = css.replace(/\/\*[\s\S]*?\*\//g, '');
@@ -2375,7 +2376,8 @@ console.log('== brand style (Duckweed’s Aeldara)');
   if (!parchmentBlock || !darkBlock) fail('brand', 'styles.css needs a Parchment block on :root and a [data-theme="dark"] block');
   const prop = (block, name) => ((block[0].match(new RegExp(`--${name}:\\s*([^;]+);`)) || [])[1] || '').trim().toLowerCase();
   const PARCHMENT = { paper: '#f4ecd9', ink: '#2a211b', wine: '#6b1f1a', gold: '#b0843a', tint: '#e9dcbf', tint2: '#efe4cb', muted: '#5b4a3a', 'write-in': '#a89276', heading: '#6b1f1a', fill: '#6b1f1a', 'on-fill': '#f4ecd9' };
-  const DARK = { paper: '#1f1814', stock: '#1a1410', ink: '#efe4cb', wine: '#b5503f', gold: '#b0843a', tint: '#30261f', tint2: '#3d2d22', muted: '#c2b29a', heading: '#d98f80', 'write-in': '#7d6a55', fill: '#d98f80', 'on-fill': '#1f1814' };
+  // Lamplight: leather and gilt (gilt headings, deep wine fills with bone text, gold lines)
+  const DARK = { paper: '#1f1814', stock: '#1c1612', ink: '#ede2c9', wine: '#b8904a', gold: '#b8904a', tint: '#2a211a', tint2: '#34281f', muted: '#b9a78c', heading: '#d7b26c', 'write-in': '#7d6a55', fill: '#7d2a22', 'on-fill': '#f3e6cc' };
   for (const [name, want] of Object.entries(PARCHMENT)) if (parchmentBlock && prop(parchmentBlock, name) !== want) fail('brand', `Parchment --${name} is "${prop(parchmentBlock, name)}", the brand has ${want}`);
   for (const [name, want] of Object.entries(DARK)) if (darkBlock && prop(darkBlock, name) !== want) fail('brand', `Dark --${name} is "${prop(darkBlock, name)}", the brand has ${want}`);
   if (parchmentBlock && prop(parchmentBlock, 'stock') !== PARCHMENT.paper) fail('brand', 'the Parchment page ground should be paper');
@@ -2461,37 +2463,63 @@ console.log('== brand style (Duckweed’s Aeldara)');
   for (const hidden of ['.map-head', '.map-frame']) if (!printCss.includes(hidden)) fail('brand', `the print layout does not hide ${hidden}`);
   if (!/:root\s*\{\s*color-scheme:\s*light/.test(printCss)) fail('brand', 'the printout should be light even when the page is Dark');
 
-  // the theme: a choice in the Display column, set before the page is drawn, kept apart from the other settings
+  // the theme: Parchment or Lamplight, chosen in the top bar shared by the three tools (aeldara.js), set before the page
+  // is drawn, and kept apart from the other settings
   const headHtml = html.slice(0, html.indexOf('</head>'));
-  if (!headHtml.includes('src/theme.js') || headHtml.indexOf('src/theme.js') < headHtml.indexOf('styles.css')) fail('brand', 'theme.js should be in the <head>, after the stylesheet, so the page never flashes the wrong theme');
-  const displayColumn = html.slice(html.indexOf('data-blade="display"'), html.indexOf('<main class="stage">'));
-  const themeRadios = [...displayColumn.matchAll(/<input type="radio" id="theme-(\w+)" name="theme" value="(\w+)"([^>]*)>/g)];
-  if (JSON.stringify(themeRadios.map((m) => m[2])) !== JSON.stringify(['parchment', 'dark'])) fail('brand', `the Display column offers themes [${themeRadios.map((m) => m[2])}], not Parchment and Dark`);
-  if (themeRadios.filter((m) => /\schecked/.test(m[3])).map((m) => m[2]).join() !== 'parchment') fail('brand', 'the page should start in Parchment');
-  if (themeRadios.some((m) => m[1] !== m[2])) fail('brand', 'a theme radio has an id that does not match its value');
-  if (!/DM\.saveTheme\(DM\.applyTheme\(radio\.value\)\)/.test(appJs)) fail('brand', 'app.js does not apply and keep the theme chosen');
+  const at = (s) => headHtml.indexOf(s);
+  if (at('aeldara.css') < 0 || at('aeldara.css') > at('styles.css')) fail('brand', 'aeldara.css should be linked in the <head>, before styles.css');
+  if (at('aeldara.js') < 0 || at('src/theme.js') < at('aeldara.js') || at('aeldara.js') < at('styles.css')) fail('brand', 'aeldara.js, then theme.js, should be in the <head> after the stylesheets, so the page never flashes the wrong theme');
+  const bar = (html.match(/<header class="suite-bar">[\s\S]*?<\/header>/) || [''])[0];
+  if (!bar.includes("Duckweed's D&amp;D Tools")) fail('brand', "the top bar should carry the house name, Duckweed's D&D Tools");
+  const tools = [...bar.matchAll(/<a data-tool="(\w+)"[^>]*>([^<]+)<\/a>/g)].map((m) => `${m[1]}:${m[2]}`);
+  if (tools.join() !== 'drafter:Dungeon Drafter,roller:Encounter Roller,loot:Loot Generator') fail('brand', `the top bar links ${tools}`);
+  if (!/<a data-tool="drafter"[^>]*aria-current="page"/.test(bar)) fail('brand', 'the top bar should mark Dungeon Drafter as the page you are on');
+  const choices = [...bar.matchAll(/<button type="button" data-theme-choice="(\w+)"[^>]*>([^<]+)<\/button>/g)].map((m) => `${m[1]}:${m[2]}`);
+  if (choices.join() !== 'parchment:Parchment,dark:Lamplight') fail('brand', `the top bar offers themes ${choices}`);
+  if (/name="theme"/.test(html)) fail('brand', 'the theme is chosen in the top bar now, not in the Display column');
+  if (/Duckweed.s (Dungeon Drafter|Encounter Roller|Loot Generator)/.test(html + appJs)) fail('brand', 'the tools are named without "Duckweed\'s": only the top bar carries it');
   const resetAt = appJs.indexOf("$('resetSettings').addEventListener");
-  if (/theme/i.test(appJs.slice(resetAt, appJs.indexOf('\n  });', resetAt)))) fail('brand', 'Reset all should leave the theme alone, like the collapsed columns');
+  if (/theme/i.test(appJs.slice(resetAt, appJs.indexOf('\n  );', resetAt)))) fail('brand', 'Reset all should leave the theme alone, like the collapsed columns');
   const settingsFn = (appJs.match(/function settingsText\(\) \{[\s\S]*?\n  \}/) || [''])[0];
   if (!settingsFn || /theme/i.test(settingsFn) || /theme/i.test(read('src', 'share.js'))) fail('brand', 'the theme belongs to the viewer: it must not be in the kept settings or a share link');
   if (read('mcp', 'lib', 'dm.js').includes("'theme'")) fail('brand', 'theme.js is for the page; the MCP server should not load it');
+  // the map follows the theme while its colors are a theme's ready-made set
+  if (!/document\.addEventListener\('aeldara:theme', \(e\) => followTheme\(e\.detail\.theme\)\)/.test(appJs)) fail('brand', 'the map should follow a change of theme');
+  if (JSON.stringify(DM.themeColors('parchment')) !== JSON.stringify(DM.defaultColors())) fail('brand', 'Parchment should draw the map in the usual colors');
+  const night = DM.themeColors('dark');
+  if (night.background !== '#1f1814' || night.rooms !== '#3d2d22' || night.hallways !== '#30261f' || night.lines !== '#efe4cb') fail('brand', `Lamplight's map is ${JSON.stringify(night)}`);
+  for (const [id, hex] of Object.entries(night)) if (!DM.COLOR_CATEGORIES.find((c) => c.id === id).presets.some((p) => p.hex === hex)) fail('brand', `Lamplight's ${id} ${hex} is not one of the ready-made swatches`);
+  if (!DM.isThemeColors(night, 'dark') || DM.isThemeColors({ ...night, doors: '#123456' }, 'dark') || DM.isThemeColors(night, 'parchment')) fail('brand', 'isThemeColors should match a set exactly');
 
-  // theme.js itself (a stand-in for the page's document and storage)
+  // aeldara.js itself (a stand-in for the page's document and storage)
   {
-    const had = { document: globalThis.document, localStorage: globalThis.localStorage };
+    const had = { document: globalThis.document, localStorage: globalThis.localStorage, CustomEvent: globalThis.CustomEvent };
     delete globalThis.document;
     delete globalThis.localStorage;
-    require('../src/theme.js'); // with no page, loading it changes nothing
+    require('../aeldara.js'); // with no page, loading it changes nothing
+    require('../src/theme.js');
     const store = new Map();
     const attrs = {};
-    globalThis.document = { documentElement: { setAttribute: (k, v) => (attrs[k] = v) } };
+    const events = [];
+    globalThis.CustomEvent = class { constructor(type, init) { this.type = type; this.detail = init.detail; } };
+    globalThis.document = {
+      documentElement: { setAttribute: (k, v) => (attrs[k] = v), getAttribute: (k) => (k in attrs ? attrs[k] : null) },
+      querySelectorAll: () => [],
+      dispatchEvent: (e) => events.push(e),
+    };
     globalThis.localStorage = { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)) };
     if (JSON.stringify(DM.THEMES) !== JSON.stringify(['parchment', 'dark']) || DM.DEFAULT_THEME !== 'parchment') fail('brand', `themes are [${DM.THEMES}], default ${DM.DEFAULT_THEME}`);
     if (DM.savedTheme() !== 'parchment') fail('brand', 'with nothing kept, the page should be Parchment');
-    if (DM.applyTheme('dark') !== 'dark' || attrs['data-theme'] !== 'dark') fail('brand', 'applying Dark should set data-theme="dark" on <html>');
+    if (DM.applyTheme('dark') !== 'dark' || attrs['data-theme'] !== 'dark') fail('brand', 'applying Lamplight should set data-theme="dark" on <html>');
+    if (events.length !== 1 || events[0].type !== 'aeldara:theme' || events[0].detail.theme !== 'dark') fail('brand', 'a change of theme should be told to the page');
+    DM.applyTheme('dark');
+    if (events.length !== 1) fail('brand', 'applying the theme already shown is not a change');
     if (DM.applyTheme('sepia') !== 'parchment' || attrs['data-theme'] !== 'parchment') fail('brand', 'an unknown theme should fall back to Parchment');
+    store.set('dungeonMaker.theme', 'dark');
+    if (DM.savedTheme() !== 'dark') fail('brand', 'a theme kept before the tools shared one should still count');
+    store.delete('dungeonMaker.theme');
     DM.saveTheme('dark');
-    if (store.get(DM.THEME_KEY) !== 'dark' || DM.savedTheme() !== 'dark') fail('brand', 'the theme chosen should be kept and come back');
+    if (DM.THEME_KEY !== 'duckweed.theme' || store.get(DM.THEME_KEY) !== 'dark' || DM.savedTheme() !== 'dark') fail('brand', 'the theme chosen should be kept, under the key the three tools share, and come back');
     DM.saveTheme('sepia');
     if (store.get(DM.THEME_KEY) !== 'dark') fail('brand', 'an unknown theme should not be kept');
     for (const junk of ['', 'DARK', '{"a":1}', 'null']) {
@@ -2501,8 +2529,12 @@ console.log('== brand style (Duckweed’s Aeldara)');
     globalThis.localStorage = { getItem: () => { throw new Error('blocked'); }, setItem: () => { throw new Error('blocked'); } };
     if (DM.savedTheme() !== 'parchment') fail('brand', 'blocked storage should mean Parchment');
     DM.saveTheme('dark'); // must not throw
-    if (DM.THEME_KEY === 'dungeonMaker.settings' || DM.THEME_KEY === 'dungeonMaker.collapsedColumns') fail('brand', 'the theme needs a storage key of its own');
-    for (const k of ['document', 'localStorage']) {
+    // the links between the tools: the web, or the sibling folder for a copy opened as a file
+    const A = globalThis.Aeldara;
+    if (A.toolHref('loot', 'https://bmg50barrett.github.io/Dungeon-Maker/') !== 'https://bmg50barrett.github.io/Loot-Generator/') fail('brand', 'on the web, the Loot Generator link should go to its site');
+    if (A.toolHref('roller', 'file:///C:/code/Dungeon-Maker/index.html#x') !== 'file:///C:/code/duckweeds-encounter-roller/dist/index.html') fail('brand', 'opened as a file, the Roller link should go to the sibling folder');
+    if (A.toolHref('drafter', 'file:///home/me/Downloads/index.html') !== 'https://bmg50barrett.github.io/Dungeon-Maker/') fail('brand', 'a file outside the repos should link to the web');
+    for (const k of ['document', 'localStorage', 'CustomEvent']) {
       if (had[k] === undefined) delete globalThis[k];
       else globalThis[k] = had[k];
     }

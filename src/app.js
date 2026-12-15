@@ -669,7 +669,7 @@
   });
 
   // ---- encounters in the rooms -----------------------------------------------------------------------------------------
-  // Each room can have an encounter from Duckweed's Encounter Roller (see src/encounters.js). The roller is not part of this
+  // Each room can have an encounter from the Encounter Roller (see src/encounters.js). The roller is not part of this
   // page (it has its own repo and catalog): it is loaded from a copy of its headless build
   // (dist/encounters.js): one picked with Load encounters.js (kept in this browser), else a copy of the roller's repo beside
   // this one (a folder called duckweeds-encounter-roller), else the copy the roller publishes on GitHub Pages.
@@ -779,7 +779,7 @@
     const text = await file.text();
     const E = runRoller(text);
     if (!E) {
-      rollerProblem = `${file.name} is not the encounter roller. Pick dist/encounters.js from your copy of Duckweed's Encounter Roller.`;
+      rollerProblem = `${file.name} is not the encounter roller. Pick dist/encounters.js from your copy of the Encounter Roller.`;
       return showEncounters();
     }
     try {
@@ -957,10 +957,10 @@
     loadBtn.addEventListener('click', () => $('rollerFile').click());
     if (roller) {
       loadBtn.textContent = 'Load another';
-      status.append(`Duckweed's Encounter Roller is loaded (${roller.catalog.length.toLocaleString('en-US')} creatures). `, loadBtn);
+      status.append(`The Encounter Roller is loaded (${roller.catalog.length.toLocaleString('en-US')} creatures). `, loadBtn);
     } else {
       loadBtn.textContent = 'Load encounters.js';
-      status.append("Duckweed's Encounter Roller is not loaded (it comes from its GitHub Pages site, which could not be reached). Pick dist/encounters.js from your copy of it, once: this browser keeps it. ", loadBtn);
+      status.append("The Encounter Roller is not loaded (it comes from its GitHub Pages site, which could not be reached). Pick dist/encounters.js from your copy of it, once: this browser keeps it. ", loadBtn);
     }
     status.append(lootGen ? ' The Loot Generator is loaded: Loot and Hoard roll treasure for a fight.' : lootTried ? ' The Loot Generator could not be reached (a Loot-Generator folder beside this one, or its GitHub Pages site), so rooms cannot roll loot.' : '');
     if (rollerProblem) {
@@ -1589,20 +1589,6 @@
   }
   for (const radio of document.querySelectorAll('input[name="labelPosition"]')) radio.addEventListener('change', updateLabelPosition);
 
-  // ---- theme ----------------------------------------------------------------------
-  // Parchment or Dark: the page around the map (src/theme.js sets it before the page is drawn). It is kept
-  // apart from the other settings, so a share link and Reset all leave it alone, and the map keeps its
-  // own colors in either theme (they are picked below), so the PNG and the printout match what is on screen.
-  for (const radio of document.querySelectorAll('input[name="theme"]')) {
-    radio.addEventListener('change', () => {
-      if (radio.checked) DM.saveTheme(DM.applyTheme(radio.value));
-    });
-  }
-  {
-    const shown = DM.applyTheme(DM.savedTheme());
-    for (const radio of document.querySelectorAll('input[name="theme"]')) radio.checked = radio.value === shown;
-  }
-
   // ---- colors ------------------------------------------------------------------
   // One row per category (src/palette.js): its ready-made colors as swatches, then a free picker.
   // Like Label position, this is about drawing: the map and the legend change at once.
@@ -1688,8 +1674,20 @@
     showColor(row);
   }
 
+  // The map follows the page's theme (Parchment or Lamplight, chosen in the top bar) while its colors are one theme's
+  // ready-made set (src/palette.js, DM.themeColors). Once any color is picked by hand, it keeps that color in both themes.
+  // This is only about drawing: it does not count as a change, so a link that was opened stays unsaved.
+  function followTheme(theme) {
+    if (DM.isThemeColors(colors, theme)) return;
+    if (!DM.THEMES.some((other) => other !== theme && DM.isThemeColors(colors, other))) return;
+    Object.assign(colors, DM.themeColors(theme));
+    for (const row of colorRows.values()) showColor(row);
+    applyColors();
+  }
+  document.addEventListener('aeldara:theme', (e) => followTheme(e.detail.theme));
+
   $('resetColors').addEventListener('click', () => {
-    Object.assign(colors, DM.defaultColors());
+    Object.assign(colors, DM.themeColors(DM.currentTheme()));
     for (const row of colorRows.values()) showColor(row);
     applyColors();
     saveSettings();
@@ -2062,6 +2060,7 @@
     Object.assign(colors, DM.defaultColors(), display.colors);
     for (const row of colorRows.values()) showColor(row);
     applyColors();
+    followTheme(DM.currentTheme());
   }
 
   /** Build the dungeon a link describes. Returns false if the address holds no link. */
@@ -2167,6 +2166,7 @@
   updateShapesHint();
   updateLabelPosition(); // (a browser can bring back a choice made before a reload)
   applyColors();
+  followTheme(DM.currentTheme());
   showEncounterSettings();
   loadRoller();
   loadLootGenerator();

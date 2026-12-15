@@ -3,15 +3,30 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Duckweed’s Dungeon Drafter</title>
-  <!-- the brand's three typefaces are in fonts/ (see styles.css); the two used on first sight load at once -->
+  <title>Dungeon Drafter</title>
+  <!-- the brand's three typefaces are in fonts/ (see aeldara.css); the two used on first sight load at once -->
   <link rel="preload" href="fonts/CrimsonPro-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/IMFellEnglishSC-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="aeldara.css">
   <link rel="stylesheet" href="styles.css">
-  <!-- sets Parchment or Dark before the page is drawn, so there is no flash of the wrong one -->
+  <!-- the house style's script (shared by the three tools) sets Parchment or Lamplight before the page is drawn -->
+  <script src="aeldara.js"></script>
   <script src="src/theme.js"></script>
 </head>
 <body>
+  <!-- the top bar, the same in all three tools (aeldara.css, aeldara.js) -->
+  <header class="suite-bar">
+    <span class="suite-name">Duckweed's D&amp;D Tools</span>
+    <nav class="suite-nav" aria-label="The tools">
+      <a data-tool="drafter" href="https://bmg50barrett.github.io/Dungeon-Maker/" aria-current="page">Dungeon Drafter</a>
+      <a data-tool="roller" href="https://bmg50barrett.github.io/duckweeds-encounter-roller/dist/">Encounter Roller</a>
+      <a data-tool="loot" href="https://bmg50barrett.github.io/Loot-Generator/">Loot Generator</a>
+    </nav>
+    <div class="suite-theme" role="group" aria-label="Theme">
+      <button type="button" data-theme-choice="parchment" aria-pressed="true">Parchment</button>
+      <button type="button" data-theme-choice="dark" aria-pressed="false">Lamplight</button>
+    </div>
+  </header>
   <div class="app">
     <aside class="panel">
       <!-- One form, laid out as five columns ("blades") that can each be collapsed to a thin strip. -->
@@ -310,7 +325,7 @@
           </div>
         </section>
 
-        <!-- column 4: encounters in the rooms, from Duckweed's Encounter Roller (see src/encounters.js). What each room got is
+        <!-- column 4: encounters in the rooms, from the Encounter Roller (see src/encounters.js). What each room got is
              in the Encounters panel over the map -->
         <section class="blade" id="blade-encounters" data-blade="encounters">
           <h2 class="blade-head">
@@ -434,17 +449,6 @@
             </button>
           </h2>
           <div class="blade-body" id="blade-display-body">
-            <!-- the page around the map: Parchment or Dark. Kept on this device apart from the other settings, and the map keeps its own colors -->
-            <fieldset class="field segmented" id="themeChoice">
-              <legend>Theme</legend>
-              <div class="seg-options">
-                <input type="radio" id="theme-parchment" name="theme" value="parchment" checked>
-                <label for="theme-parchment">Parchment</label>
-                <input type="radio" id="theme-dark" name="theme" value="dark">
-                <label for="theme-dark">Dark</label>
-              </div>
-            </fieldset>
-
             <fieldset class="field segmented">
               <legend>Label position</legend>
               <div class="seg-options">
@@ -490,7 +494,7 @@
       <!-- the name of the app, across the top of the map (above it, so it never covers the dungeon) -->
       <header class="map-head">
         <div class="map-head-name">
-          <h1 class="map-title">Duckweed’s Dungeon Drafter</h1>
+          <h1 class="map-title">Dungeon Drafter</h1>
         </div>
       </header>
       <!-- a dungeon of several levels: one button for each floor, and one for all of them side by side (shown by app.js) -->
@@ -510,7 +514,7 @@
           <div class="toolbar-row">
             <button type="button" id="editMode" class="edit-toggle" aria-pressed="false" title="Edit the doors, hallways, rooms and stairs (E)" aria-keyshortcuts="E"><u>E</u>dit</button>
             <button type="button" id="roomNamesButton" class="names-toggle" aria-pressed="false" aria-controls="roomPanel" title="Give the rooms names, for the key under the picture">Room names</button>
-            <button type="button" id="encounterButton" class="names-toggle" aria-pressed="false" aria-controls="encounterPanel" title="Encounters in the rooms, from Duckweed's Encounter Roller">Encounters</button>
+            <button type="button" id="encounterButton" class="names-toggle" aria-pressed="false" aria-controls="encounterPanel" title="Encounters in the rooms, from the Encounter Roller">Encounters</button>
             <button type="button" id="undoEdit" title="Nothing to undo" aria-label="Undo" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="2 4 2 10 8 10"/><path d="M3.5 15a9 9 0 1 0 2.1-9.4L2 10"/></svg></button>
             <button type="button" id="redoEdit" title="Nothing to redo" aria-label="Redo" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="22 4 22 10 16 10"/><path d="M20.5 15a9 9 0 1 1-2.1-9.4L22 10"/></svg></button>
             <button type="button" id="zoomIn" title="Zoom in" aria-label="Zoom in">+</button>
@@ -544,7 +548,7 @@
             <p class="hint">Names are listed as &ldquo;1 &ndash; Foyer&rdquo; in a key under the picture and printout, not on the map. Like edits, they are not in a share link.</p>
           </section>
 
-          <!-- encounters: each room's encounter, from Duckweed's Encounter Roller (the settings are in the Encounters column). Filled in by app.js -->
+          <!-- encounters: each room's encounter, from the Encounter Roller (the settings are in the Encounters column). Filled in by app.js -->
           <section class="room-panel encounter-panel" id="encounterPanel" role="dialog" aria-label="Encounters" hidden>
             <header class="room-panel-head">
               <h2>Encounters</h2>

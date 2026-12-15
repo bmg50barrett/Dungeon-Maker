@@ -6,8 +6,10 @@
  *
  * The ready-made colours are Duckweed's Aeldara's own: paper, ink, wine and gold, and the tints
  * between them. The defaults are the parchment look (cream rooms on a parchment page, clay hallways,
- * gold doors, wine entrances). The map does not follow the page's light or dark theme (see theme.js):
- * the picture, the PNG and the printout are always drawn in the colours chosen here.
+ * gold doors, wine entrances). Lamplight, the page's dark theme, has a ready-made set of its own (Night, Umber,
+ * Soot, Bone: DM.themeColors). The map follows the page's theme while its colours are one of those two sets, and
+ * keeps the colours picked here once any is changed (see app.js). The picture, the PNG and the printout are always
+ * drawn in the colours the map shows.
  *
  * A category's choice is a single colour. The colours that go with it (the darker outline of
  * a door, the see-through tint of the grid) are worked out from it, so the picker only ever
@@ -148,6 +150,30 @@
     return colors;
   }
 
+  /** The ready-made map colours that go with each page theme; anything else gets the usual (Parchment) set. */
+  const THEME_COLORS = {
+    dark: {
+      background: '#1f1814', // Night
+      rooms: '#3d2d22', // Umber
+      hallways: '#30261f', // Soot
+      lines: '#efe4cb', // Bone
+      grid: '#7d6a55', // Tobacco
+      doors: '#b0843a', // Gold
+      entrances: '#b5503f', // Rust
+    },
+  };
+
+  /** The map colours for this page theme ('parchment' or 'dark'): { background: '#1f1814', ... }. */
+  function themeColors(name) {
+    return { ...defaultColors(), ...(THEME_COLORS[name] || {}) };
+  }
+
+  /** Are these colours exactly that theme's ready-made set? */
+  function isThemeColors(colors, name) {
+    const set = themeColors(name);
+    return CATEGORIES.every((cat) => colors && colors[cat.id] === set[cat.id]);
+  }
+
   /**
    * Work out the theme the renderer draws with from the choice made for each category.
    * A category that is missing, or whose colour is not valid, falls back to its default.
@@ -184,6 +210,8 @@
 
   DM.COLOR_CATEGORIES = CATEGORIES;
   DM.defaultColors = defaultColors;
+  DM.themeColors = themeColors;
+  DM.isThemeColors = isThemeColors;
   DM.themeFrom = themeFrom;
   DM.themeCssVars = themeCssVars;
   DM.isHexColor = isHexColor;

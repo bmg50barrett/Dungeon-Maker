@@ -1,6 +1,6 @@
 'use strict';
 /*
- * Duckweed's Dungeon Drafter, outside the browser.
+ * Dungeon Drafter, outside the browser.
  *
  * Loads the app's own code (the ../../src folder) into Node, so Claude gets exactly the dungeons the
  * page makes: the same generator, the same hallway editing, and the same picture. The picture comes
@@ -101,7 +101,7 @@ function renderPng(dungeon, look = {}) {
 }
 
 /**
- * Duckweed's Encounter Roller (its headless build, dist/encounters.js), for encounters in the rooms. It is not part of this
+ * The Encounter Roller (its headless build, dist/encounters.js), for encounters in the rooms. It is not part of this
  * app (it has its own repo and catalog). It is looked for at ENCOUNTER_ROLLER (the path of encounters.js), then in a
  * duckweeds-encounter-roller folder beside this app's folder. Returns { E } or { problem } saying why there is none.
  */
@@ -112,15 +112,15 @@ function loadRoller() {
   const beside = path.join(__dirname, '..', '..', '..', 'duckweeds-encounter-roller', 'dist', 'encounters.js');
   const file = process.env.ENCOUNTER_ROLLER || beside;
   if (!fs.existsSync(file)) {
-    return { problem: `Duckweed's Encounter Roller was not found at ${file}. Set ENCOUNTER_ROLLER (in the "env" of this server in Claude's config) to the path of its dist/encounters.js.` };
+    return { problem: `The Encounter Roller was not found at ${file}. Set ENCOUNTER_ROLLER (in the "env" of this server in Claude's config) to the path of its dist/encounters.js.` };
   }
   try {
     const E = require(path.resolve(file));
-    if (!load().usableRoller(E)) return { problem: `${file} is not Duckweed's Encounter Roller (it has no Encounters.roll).` };
+    if (!load().usableRoller(E)) return { problem: `${file} is not the Encounter Roller (it has no Encounters.roll).` };
     roller = { E, file };
     return roller;
   } catch (err) {
-    return { problem: `Duckweed's Encounter Roller at ${file} would not load: ${err.message}` };
+    return { problem: `The Encounter Roller at ${file} would not load: ${err.message}` };
   }
 }
 

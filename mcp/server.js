@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 /*
- * Duckweed's Dungeon Drafter as an MCP server (Model Context Protocol), so Claude can make dungeon maps
+ * Dungeon Drafter as an MCP server (Model Context Protocol), so Claude can make dungeon maps
  * and the content that goes with them in one conversation.
  *
  * It speaks the protocol over stdio: one JSON message per line in on stdin, one per line out on stdout.
@@ -18,7 +18,7 @@ const pkg = require('./package.json');
 const SUPPORTED = ['2025-06-18', '2025-03-26', '2024-11-05'];
 
 const INSTRUCTIONS = [
-  "Duckweed's Dungeon Drafter makes dungeon maps on a 5 ft grid: rooms of several shapes, hallways, doors and entrances.",
+  "Dungeon Drafter makes dungeon maps on a 5 ft grid: rooms of several shapes, hallways, doors and entrances.",
   'To draft a dungeon: generate_dungeon (or open_dungeon for a saved one), read the description, then write the content for each room.',
   'Always call rooms by the numbers printed on the map, as the description does, so the content matches the picture.',
   'If the layout needs changing, edit_dungeon draws and deletes hallways and changes doors; save_dungeon keeps the picture and the data.',

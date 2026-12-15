@@ -1109,7 +1109,7 @@ console.log('== encounters');
     console.log('  no copy of the encounter roller: checked only that its absence is explained');
   } else {
     const made = tools.generate_dungeon.run({ seed: 'enc-mcp', roomCount: 10, levels: 2, encounters: { party: [5, 5, 5, 5], chance: 'certain', difficulty: 'high' }, picture: false }).text;
-    if (!/Encounters \(Duckweed's Encounter Roller\): a party of 4 \(levels 5, 5, 5, 5\), high, every room/.test(made)) fail('encounters', `the description has no encounter summary: ${made.slice(0, 300)}`);
+    if (!/Encounters \(the Encounter Roller\): a party of 4 \(levels 5, 5, 5, 5\), high, every room/.test(made)) fail('encounters', `the description has no encounter summary: ${made.slice(0, 300)}`);
     if ((made.match(/ {2}- encounter: /g) || []).length !== 20) fail('encounters', 'every room should list its encounter');
     // the same settings again: the same encounters; a reroll changes just that room
     const again = tools.generate_dungeon.run({ seed: 'enc-mcp', roomCount: 10, levels: 2, encounters: { party: [5, 5, 5, 5], chance: 'certain', difficulty: 'high' }, picture: false }).text;

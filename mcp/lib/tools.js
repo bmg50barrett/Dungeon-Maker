@@ -73,11 +73,11 @@ const SETTINGS = {
   seed: { type: 'string', description: 'Any text or number. The same settings and seed always give the same dungeon. Leave out for a random one.' },
 };
 
-// the encounters in the rooms, from Duckweed's Encounter Roller (see src/encounters.js)
+// the encounters in the rooms, from the Encounter Roller (see src/encounters.js)
 const ENCOUNTERS = {
   type: 'object',
   description:
-    "Encounters in the rooms, from Duckweed's Encounter Roller: each room gets the roller's encounter check, and on a hit a themed group of creatures built to the party's XP budget (or a find of loot). " +
+    "Encounters in the rooms, from the Encounter Roller: each room gets the roller's encounter check, and on a hit a themed group of creatures built to the party's XP budget (or a find of loot). " +
     'They never change the map. Give the object (even {}) to switch them on; every field is optional.',
   properties: {
     party: { type: 'array', items: { type: 'integer', minimum: 1, maximum: 20 }, minItems: 1, maxItems: 12, description: 'Character levels, one per character (default [3, 3, 3, 3]).' },
@@ -210,7 +210,7 @@ function createTools({ store = new Store() } = {}) {
   tools.push({
     name: 'generate_dungeon',
     description:
-      "Make a new dungeon map with Duckweed's Dungeon Drafter: rooms of several shapes on a 5 ft grid, joined by hallways and doors, with entrances from outside. " +
+      "Make a new dungeon map with Dungeon Drafter: rooms of several shapes on a 5 ft grid, joined by hallways and doors, with entrances from outside. " +
       'Every setting is optional (the defaults are the app\'s). The same settings and seed always give the same dungeon. ' +
       'With levels above 1 it makes a dungeon of several floors joined by stairs (a stair is the same square on both floors it joins). ' +
       'Answers with a picture of the map and a room-by-room description using the numbers printed on the map, so the content you write for each room matches it. ' +
@@ -483,7 +483,7 @@ function createTools({ store = new Store() } = {}) {
   tools.push({
     name: 'roll_encounters',
     description:
-      "Put encounters from Duckweed's Encounter Roller in a dungeon's rooms, change their settings, reroll some rooms, or take them away. They never change the map. " +
+      "Put encounters from the Encounter Roller in a dungeon's rooms, change their settings, reroll some rooms, or take them away. They never change the map. " +
       'With encounters, every room is rolled again with those settings (the same dungeon and settings always give the same encounters). With reroll, just those rooms get fresh dice. ' +
       'With off, every encounter goes. Answers with the description, where each room lists its encounter: creatures with CR, XP and D&D Beyond links, who spots who, and a seed code that replays it in the roller.',
     inputSchema: {

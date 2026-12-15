@@ -1,38 +1,46 @@
-# Duckweed's Dungeon Drafter
+# Dungeon Drafter
 
 Generates dungeon maps on a 5 ft grid and draws them on screen. No build step, no
 dependencies: open `index.html` in a browser. The name sits across the top of the map,
 above the dungeon (so it never covers it), in wine, over a 2pt gold rule.
 
-The page is styled in the house style of Duckweed's Aeldara (see **Look** below). Its three typefaces
-come from Google Fonts, so that is the one thing the page asks the network for; with no connection
-it falls back to Georgia and works the same. Your dungeons are never sent anywhere.
+The page is styled in the house style of Duckweed's D&D Tools (see **Look** below), shared with the
+[Encounter Roller](https://github.com/bmg50barrett/duckweeds-encounter-roller) and the
+[Loot Generator](https://github.com/bmg50barrett/Loot-Generator). Its three typefaces are files in `fonts/`, so the
+page looks the same offline. Your dungeons are never sent anywhere.
 
 ## Look
 
-Duckweed's Aeldara is a printed-book look: parchment, ink, and two accents, wine and gold.
+The house style is a printed-book look: parchment, ink, and two accents, wine and gold. It lives in two files that
+the three tools share: `aeldara.css` (the fonts, both themes as custom properties, the type and strokes, the top bar)
+and `aeldara.js` (the theme and the top bar's buttons). This repo holds the originals; the other two tools keep
+identical copies, and their tests fail if a copy drifts. `styles.css` holds this page's own rules and writes no
+colors of its own.
 
-- **Two themes**, chosen under **Theme** in the Display column: **Parchment** (the default) and **Dark**,
-  for a dim room. Every color on the page is a custom property in `styles.css`: Parchment on `:root`
-  (paper `#f4ecd9`, ink `#2a211b`, wine `#6b1f1a`, gold `#b0843a`, tint `#e9dcbf`, tint 2 `#efe4cb`, muted `#5b4a3a`,
-  write-in lines `#a89276`) and Dark under `[data-theme="dark"]` (paper `#1f1814` on a `#1a1410` ground, ink `#efe4cb`,
-  wine `#b5503f`, headings `#d98f80`, tint `#30261f`, tint 2 `#3d2d22`, muted `#c2b29a`, write-in lines `#7d6a55`).
-  The choice is remembered on its own (see Remembered settings). `src/theme.js` sets it before the page is
-  drawn, so there is no flash of the wrong one.
-- **The map does not follow the theme.** It is drawn in the colors picked under Colors, in either theme, so the
-  picture on screen, the PNG and the printout always match. For a dark map, pick the dark swatches
-  (Background **Night**, Rooms **Umber**, Hallways **Soot**, Lines and text **Bone**).
+- **The top bar** across every tool: the house name (Duckweed's D&D Tools), links to the three tools (the one you are
+  in is underlined in gold), and the theme. Opened as a file from a folder that holds the three repos side by side,
+  the links go to the sibling folders; otherwise to the GitHub Pages sites.
+- **Two themes**, chosen in the top bar: **Parchment** (the default) and **Lamplight**, for a dim room: leather and
+  gilt. Parchment: paper `#f4ecd9`, ink `#2a211b`, wine `#6b1f1a`, gold `#b0843a`, tint `#e9dcbf`, tint 2 `#efe4cb`,
+  muted `#5b4a3a`, write-in lines `#a89276`. Lamplight (`[data-theme="dark"]`): paper `#1f1814` on a `#1c1612` ground,
+  ink (bone) `#ede2c9`, headings in gilt `#d7b26c`, gold lines `#b8904a`, fills in deep wine `#7d2a22` with bone text
+  `#f3e6cc`, tint `#2a211a`, tint 2 `#34281f`, muted `#b9a78c`, write-in lines `#7d6a55`. The choice is remembered
+  on this device under one key for all three tools (`duckweed.theme`), and set before the page is drawn, so there is
+  no flash of the wrong one.
+- **The map follows the theme** while its colors are one theme's ready-made set: Parchment's usual colors, or
+  Lamplight's Night background, Umber rooms, Soot hallways, Bone lines, Tobacco grid, Gold doors and Rust entrances
+  (`DM.themeColors`). Pick any color yourself under Colors and the map keeps your colors in both themes; Reset
+  colors goes back to the theme's set. The picture on screen, the PNG and the printout always match.
 - **Type**: IM Fell English SC for the title, column headings and the main buttons; Crimson Pro for everything
   else; IM Fell English italic for hint lines. The fonts are files in `fonts/` (Latin letters only; anything else
-  falls back to Georgia), so the page looks the same offline and nothing is fetched from another site. They are open
-  fonts (SIL Open Font License); each license is beside its font.
+  falls back to Georgia). They are open fonts (SIL Open Font License); each license is beside its font.
 - **Rules of the house**: square corners everywhere, no all caps (small caps instead), no shadows. A column or
   section heading has a 1pt gold rule under it, the title a 2pt one. The map sits in a double gold frame
-  (a 1.5pt line, then a 0.5pt line 5pt inside it). The segment chosen in a choice and Random Dungeon are filled wine
-  (rose-wine with dark text in Dark); Generate Dungeon is a wine outline; a chip that is on shows a gold
-  diamond; color swatches are square with a gold outline on the one chosen; a dropdown is an input's square box with a wine
-  triangle, drawn in CSS. Every input, dropdown and button is at least 44px tall. The brand has no icon set, so the little shape pictures on the chips are hidden: the diamond is
-  the only mark.
+  (a 1.5pt line, then a 0.5pt line 5pt inside it). The segment chosen in a choice and Random Dungeon are filled
+  (wine, or deep wine with bone text in Lamplight); Generate Dungeon is an outline; a chip that is on shows a gold
+  diamond; color swatches are square with a gold outline on the one chosen; a dropdown is an input's square box with
+  a triangle, drawn in CSS. Every input, dropdown and button is 44px tall. The brand has no icon set, so the little
+  shape pictures on the chips are hidden: the diamond is the only mark.
 
 ## Inputs
 
@@ -456,7 +464,7 @@ The page keeps your settings in this browser and puts them back on your next vis
 every input in the Layout, Rooms and Hallways columns (the layout, spacing, counts, sizes, shapes, hallway types, doors,
 entrances, the outer-edge switch), the display choices (label position, grid and room-number
 switches) and every color. They are saved as you change them. Which columns are collapsed is
-remembered too, separately, and so is the theme (Parchment or Dark, under `dungeonMaker.theme`). The
+remembered too, separately, and so is the theme (Parchment or Lamplight, under `duckweed.theme`, shared by the three tools). The
 theme is about the viewer, not the dungeon, so a share link does not hold it and **Reset all** leaves it alone.
 
 - The **seed is not remembered**: it would make every visit open the same dungeon. The
@@ -525,7 +533,7 @@ are reached by stairs only.
 ## Encounters
 
 Encounters put a fight in the rooms, from
-[Duckweed's Encounter Roller](https://github.com/bmg50barrett/duckweeds-encounter-roller). The settings are in the
+[Encounter Roller](https://github.com/bmg50barrett/duckweeds-encounter-roller). The settings are in the
 **Encounters** column (after Hallways, before Export; folded away on a first visit), and the **Encounters** button on the map
 opens a panel with what was rolled: each room's encounter, with Reroll, Reroll all and Save as note. Each room gets the roller's
 encounter check. On a hit it gets what the roller makes: a themed group of creatures built to the party's XP budget, a find
@@ -677,7 +685,7 @@ the map, then writes the content for each room by the numbers printed on it.
 | `describe_dungeon` | The description alone: each room by its number on the map, with its shape, size in feet and place on the map, its doors and what they lead to. |
 | `edit_dungeon` | A list of edits: change a door (door, locked, secret, no door), add or remove one, draw a hallway through some squares, delete a stretch of hallway, add and remove entrances, renumber and name rooms, draw, move and delete rooms, and (several levels) add, move and remove stairs. The rules are Edit mode's. |
 | `regenerate_level` | For a dungeon of several levels: builds one `level` again (from a random `seed`, or the one given) and leaves the others as they are, keeping the stairs that still fit. Answers with the new description and picture. |
-| `roll_encounters` | Encounters in the rooms from [Duckweed's Encounter Roller](https://github.com/bmg50barrett/duckweeds-encounter-roller) (see Encounters above): `encounters` (`party`, `difficulty`, `chance`, `zone`, `gang`, `table`, `env`, `types`) rolls every room, `reroll` (room numbers like `"5"` or `"2-5"`) rolls those again, `off` takes them away. `generate_dungeon` takes `encounters` too. The description then lists each room's creatures, XP, who spots who and roller seed code. The server finds the roller at `ENCOUNTER_ROLLER` (the path of its `dist/encounters.js`, set in the `"env"` of the server entry) or in a `duckweeds-encounter-roller` folder beside this app's folder. |
+| `roll_encounters` | Encounters in the rooms from [Encounter Roller](https://github.com/bmg50barrett/duckweeds-encounter-roller) (see Encounters above): `encounters` (`party`, `difficulty`, `chance`, `zone`, `gang`, `table`, `env`, `types`) rolls every room, `reroll` (room numbers like `"5"` or `"2-5"`) rolls those again, `off` takes them away. `generate_dungeon` takes `encounters` too. The description then lists each room's creatures, XP, who spots who and roller seed code. The server finds the roller at `ENCOUNTER_ROLLER` (the path of its `dist/encounters.js`, set in the `"env"` of the server entry) or in a `duckweeds-encounter-roller` folder beside this app's folder. |
 | `undo_edit` | Takes back the last change made with `edit_dungeon` or `regenerate_level` (it can be called again to go further back). Answers with what was undone, the new description and picture. |
 | `redo_edit` | Makes a change again that `undo_edit` took back. A new edit after an undo ends what could be redone. |
 | `draw_map` | The picture alone, with the legend, grid, room numbers, number position and colors as chosen. For a dungeon of several levels, `level` draws just that one (the default is all, one above the other). |
@@ -705,8 +713,8 @@ Things to know:
 ## Files
 
 ```
-index.html, styles.css   page (styles.css holds the two themes as custom properties)
-src/theme.js             Parchment or Dark: sets `data-theme` on the page, remembers the choice (loaded in the <head>)
+index.html, styles.css   page (its own rules; the house style is in aeldara.css and aeldara.js)
+src/theme.js             Parchment or Lamplight: the names Dungeon Drafter uses for aeldara.js's theme (loaded in the <head>)
 src/rng.js               seedable random numbers
 src/shapes.js            room shapes (rectilinear polyominoes), `DM.SHAPE_KINDS`
 src/layout.js            the overall layouts and the shape each leans towards: `DM.LAYOUTS`, `DM.makeLayout`
@@ -714,7 +722,7 @@ src/building.js          Building mode: footprints, circulation, and the floor c
 src/generator.js         layout: placement, hallway routing (A*), entrances, output model
 src/labels.js            where room numbers go (inside, or outside the walls): `DM.placeOutsideLabels`
 src/palette.js           map colors: the ready-made choices per category, `DM.themeFrom`
-src/encounters.js        encounters in the rooms from Duckweed's Encounter Roller (loaded from the user's copy): `DM.rollEncounters`, `DM.rerollRoom`, link keys, the Markdown note
+src/encounters.js        encounters in the rooms from the Encounter Roller (loaded from the user's copy): `DM.rollEncounters`, `DM.rerollRoom`, link keys, the Markdown note
 src/share.js             share links, file names, JSON and caption for exports: `DM.encodeShare`, `DM.decodeShare`
 src/bom.js               the tile list: which printed Dungeon Tiles a dungeon needs, and what to print: `DM.tileList`, `DM.tilePrintPlan`, `DM.tileListText`
 src/tiles-catalog.js     the Dungeon Tiles catalog kept in the app (`DM.TILE_CATALOG`); refresh with  node tools/update-tile-catalog.js

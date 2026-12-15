@@ -1,5 +1,5 @@
 /*
- * Encounters in the rooms: each room can have an encounter from Duckweed's Encounter Roller
+ * Encounters in the rooms: each room can have an encounter from the Encounter Roller
  * (github.com/bmg50barrett/duckweeds-encounter-roller).
  *
  * The roller is not part of this app: it has its own repo, and its monster catalog is its own. The page and the MCP server
@@ -420,7 +420,7 @@
           for (const x of e.treasure.list) L.push(`\t* ${x.url ? x.text.replace(x.name, `[${x.name}](${x.url})`) : x.text}`);
         }
       }
-      L.push(`* **Seed.** \`${e.code}\` replays this roll in Duckweed's Encounter Roller.`, '');
+      L.push(`* **Seed.** \`${e.code}\` replays this roll in the Encounter Roller.`, '');
     }
     return L.join('\n');
   }

@@ -1,113 +1,8 @@
 /*
- * Duckweed's Aeldara, as a page. Every color is a custom property on :root: Parchment (the default,
- * like a printed page) and Dark (a dim-room screen theme, chosen in the Display column). Wine and gold
- * are the only accents. Corners are square, nothing is set in all caps (small caps instead), and
- * nothing casts a shadow. The map is drawn in its own colors (see src/palette.js), whichever theme the
- * page is in, so the picture, the PNG and the printout always match.
+ * Dungeon Drafter's page. The house style (fonts, both themes as custom properties, the type, the top bar) is in
+ * aeldara.css, shared with the other tools; this file uses its custom properties and writes no colors of its own.
+ * The map is drawn in its own colors (see src/palette.js); they follow the theme until you pick your own.
  */
-
-/* ---- type: the brand's three typefaces, kept in fonts/ (open fonts, SIL OFL: see the licenses beside them) ---- */
-/* Latin letters only (all of English and the accents of Western Europe); anything else falls back to Georgia. Crimson Pro
-   is one variable file per style, so 400 to 700 come from it. */
-@font-face {
-  font-family: 'Crimson Pro';
-  font-style: normal;
-  font-weight: 200 900;
-  font-display: swap;
-  src: url('fonts/CrimsonPro-latin.woff2') format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-  font-family: 'Crimson Pro';
-  font-style: italic;
-  font-weight: 200 900;
-  font-display: swap;
-  src: url('fonts/CrimsonPro-italic-latin.woff2') format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-  font-family: 'IM Fell English';
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url('fonts/IMFellEnglish-latin.woff2') format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-  font-family: 'IM Fell English';
-  font-style: italic;
-  font-weight: 400;
-  font-display: swap;
-  src: url('fonts/IMFellEnglish-italic-latin.woff2') format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-  font-family: 'IM Fell English SC';
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url('fonts/IMFellEnglishSC-latin.woff2') format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-
-/* ---- colors: Parchment (default) and Dark ---------------------------------------- */
-
-:root,
-[data-theme='parchment'] {
-  --locked: color-mix(in srgb, var(--wine) 14%, var(--field)); /* inputs Tile mode or Building mode has taken over */
-  color-scheme: light;
-  --paper: #f4ecd9; /* the sheet: panels, the frame round the map */
-  --stock: #f4ecd9; /* the ground behind the sheet */
-  --ink: #2a211b; /* text */
-  --wine: #6b1f1a; /* the first accent: rules, borders, selections */
-  --gold: #b0843a; /* the second accent: rules, frames, diamonds. Never body text */
-  --tint: #e9dcbf; /* banding, hover */
-  --tint2: #efe4cb; /* a chip that is on */
-  --muted: #5b4a3a; /* hints, small print */
-  --heading: #6b1f1a; /* wine as text: headings, labels, links */
-  --write-in: #a89276; /* the thin line of an input or a chip that is off */
-  --fill: #6b1f1a; /* a selected segment, Re-generate */
-  --on-fill: #f4ecd9; /* text on that fill */
-  --field: rgba(255, 250, 236, 0.55); /* inside an input */
-  --card: rgba(251, 247, 236, 0.94); /* the legend and the buttons on the map */
-  --quote-fill: rgba(107, 31, 26, 0.07); /* a note: the warning in the summary */
-  --backdrop: rgba(42, 33, 27, 0.55); /* behind the dialog */
-}
-
-[data-theme='dark'] {
-  color-scheme: dark;
-  --locked: color-mix(in srgb, var(--wine) 32%, transparent); /* the dark fields are nearly clear, so more wine */
-  --paper: #1f1814;
-  --stock: #1a1410;
-  --ink: #efe4cb;
-  --wine: #b5503f;
-  --gold: #b0843a;
-  --tint: #30261f;
-  --tint2: #3d2d22;
-  --muted: #c2b29a;
-  --heading: #d98f80; /* a light rose-wine: true wine vanishes on dark */
-  --write-in: #7d6a55;
-  --fill: #d98f80;
-  --on-fill: #1f1814; /* dark text on the rose-wine fill */
-  --field: rgba(255, 250, 236, 0.04);
-  --card: rgba(31, 24, 20, 0.94);
-  --quote-fill: rgba(181, 80, 63, 0.12);
-  --backdrop: rgba(10, 7, 5, 0.7);
-}
-
-/* the type: engraved small caps for titles, headings and the main buttons; Fell italic for hint lines; Crimson for the rest */
-:root {
-  --font-display: 'IM Fell English SC', Georgia, serif;
-  --font-fell: 'IM Fell English', Georgia, serif;
-  --font-text: 'Crimson Pro', Georgia, serif;
-  --stroke-chapter: 2pt; /* under the title */
-  --stroke-section: 1pt; /* under a heading */
-  --stroke-frame-outer: 1.5pt; /* the double frame: a heavy line, */
-  --stroke-frame-inner: 0.5pt; /* a fine one, */
-  --space-frame-inset: 5pt; /* and the gap between them */
-  --tap: 44px; /* the least height of anything that is pressed or typed in */
-  --focus: var(--heading);
-}
 
 * {
   box-sizing: border-box;
@@ -134,7 +29,7 @@ body {
   display: grid;
   grid-template-columns: auto 1fr; /* the input columns take what they need, the map the rest */
   grid-template-rows: minmax(0, 1fr); /* exactly the window's height, whatever is in the columns */
-  height: 100vh;
+  height: calc(100vh - var(--suite-bar)); /* the window less the top bar */
 }
 
 /* ---- input columns ("blades") --------------------------------------------- */
@@ -491,7 +386,7 @@ input[aria-invalid='true'] { border-color: var(--heading); box-shadow: inset 0 0
   line-height: 1.2;
   cursor: pointer;
 }
-/* Random Dungeon, the main button: filled wine (rose-wine with dark text in the dark theme) */
+/* Random Dungeon, the main button: filled wine (deep wine with bone text in Lamplight) */
 #generateRandom {
   color: var(--on-fill);
   background: var(--fill);
@@ -843,9 +738,9 @@ input[aria-invalid='true'] { border-color: var(--heading); box-shadow: inset 0 0
 .room-name-empty { grid-column: 1 / -1; color: var(--muted); }
 /* the Encounters panel: the settings in a row of small fields, then one entry for each room */
 .encounter-roller { margin: 4px 0 12px; font-size: 14.5px; color: var(--muted); }
-.encounter-roller .warn { color: var(--wine); }
+.encounter-roller .warn { color: var(--alert); }
 .encounter-note:empty { display: none; }
-.encounter-note .warn, .encounter-panel .warn { color: var(--wine); }
+.encounter-note .warn, .encounter-panel .warn { color: var(--alert); }
 .encounter-settings[aria-disabled='true'] { opacity: 0.55; }
 .encounter-actions { flex: none; display: flex; gap: 16px; padding: 6px 0; margin-bottom: 6px; border-bottom: 1px solid var(--gold); }
 .encounter-list { flex: 1; min-height: 0; overflow-y: auto; padding: 2px 6px 6px 0; }
@@ -988,7 +883,7 @@ input[aria-invalid='true'] { border-color: var(--heading); box-shadow: inset 0 0
 #tileDialog code { font-size: 13px; }
 #tileDialog ul { margin: 0 0 10px; padding-left: 20px; font-size: 15px; line-height: 1.4; }
 #tileDialog details { margin: 6px 0 10px; font-size: 15px; }
-#tileDialog .tile-problems li { color: var(--wine); }
+#tileDialog .tile-problems li { color: var(--alert); }
 #tileDialog .toggle-field { margin: 14px 0 4px; }
 
 /* inputs Tile mode or Building mode sets itself, while it is on: a faint wash of the theme's wine red, a not-allowed cursor */
