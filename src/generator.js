@@ -30,6 +30,8 @@
  */
 (function () {
   const DM = (globalThis.DM = globalThis.DM || {});
+  // a square as one number, for the sets of squares the room numbers look at (quicker than "x,y" text; any x and y on a map)
+  const labelKey = (x, y) => (x + 32768) * 65536 + (y + 32768);
 
   const DX = [0, 1, 0, -1];
   const DY = [-1, 0, 1, 0];
@@ -811,9 +813,15 @@
         const bx = Math.max(0, r.ox - x1, x0 - (r.ox + r.shape.w - 1));
         const by = Math.max(0, r.oy - y1, y0 - (r.oy + r.shape.h - 1));
         if (Math.max(bx, by) > reach) continue;
+        const rx0 = r.ox;
+        const ry0 = r.oy;
+        const rx1 = r.ox + r.shape.w - 1;
+        const ry1 = r.oy + r.shape.h - 1;
         for (let i = 0; i < per; i++) {
           const cx = shape.cells[i][0] + ox;
           const cy = shape.cells[i][1] + oy;
+          // (a cell further than reach from the other room's box is further from all of its cells)
+          if (Math.max(rx0 - cx, cx - rx1, ry0 - cy, cy - ry1) > reach) continue;
           for (const [qx, qy] of r.perim) {
             if (Math.max(Math.abs(qx - cx), Math.abs(qy - cy)) <= reach) return true;
           }
@@ -2051,8 +2059,8 @@
      */
     roomLabelCell(room) {
       if (room.labelAt) return room.labelAt;
-      const set = new Set(room.cells.map((c) => `${c[0]},${c[1]}`));
-      const has = (x, y) => set.has(`${x},${y}`);
+      const set = new Set(room.cells.map((c) => labelKey(c[0], c[1])));
+      const has = (x, y) => set.has(labelKey(x, y));
       const cx = room.sumX / room.cells.length;
       const cy = room.sumY / room.cells.length;
       let best = room.cells[0];
@@ -2553,7 +2561,8 @@
 
   /**
    * The squares of a floor where a stair could go: room squares that are not at a doorway, a hallway's opening or an entrance
-   * (nor next to one, on either side of it). Returns { cells: [[x, y, room id]], keys: Set of the squares }.
+   * (nor next to one, on either side of it). Returns { cells: [[x, y, room id]], keys: Set of the squares, grid }, where grid
+   * marks the same squares in a flat array (x0, y0, w, h, on), for the many quick lookups of sharedSquares.
    */
   function stairSquares(f) {
     const blocked = new Set();
@@ -2580,7 +2589,18 @@
         keys.add(cellKey(x, y));
       }
     }
-    return { cells, keys };
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const [x, y] of cells) {
+      if (x < x0) x0 = x;
+      if (y < y0) y0 = y;
+      if (x > x1) x1 = x;
+      if (y > y1) y1 = y;
+    }
+    const w = cells.length ? x1 - x0 + 1 : 0;
+    const h = cells.length ? y1 - y0 + 1 : 0;
+    const on = new Uint8Array(w * h);
+    for (const [x, y] of cells) on[(y - y0) * w + (x - x0)] = 1;
+    return { cells, keys, grid: { x0, y0, w, h, on } };
   }
 
   /**
@@ -2590,26 +2610,36 @@
    */
   function pickStairs(squares, count, anchors, rng) {
     const chosen = [];
-    const taken = anchors.slice();
-    for (let n = 0; n < count; n++) {
-      const scored = [];
-      for (const s of squares) {
-        let near = Infinity;
-        let touching = false;
-        for (const t of taken) {
-          if (Math.abs(s[0] - t[0]) <= 1 && Math.abs(s[1] - t[1]) <= 1) {
-            touching = true;
-            break;
-          }
-          near = Math.min(near, Math.hypot(s[0] - t[0], s[1] - t[1]));
-        }
-        if (!touching) scored.push({ s, near });
+    // each square's distance to the nearest stair so far, and whether it is next to one (kept up to date as stairs are
+    // chosen, rather than worked out again from every stair each time)
+    const near = new Float64Array(squares.length).fill(Infinity);
+    const touching = new Uint8Array(squares.length);
+    const take = (t) => {
+      for (let i = 0; i < squares.length; i++) {
+        if (touching[i]) continue;
+        const s = squares[i];
+        if (Math.abs(s[0] - t[0]) <= 1 && Math.abs(s[1] - t[1]) <= 1) touching[i] = 1;
+        else near[i] = Math.min(near[i], Math.hypot(s[0] - t[0], s[1] - t[1]));
       }
-      if (scored.length === 0) break;
-      scored.sort((p, q) => q.near - p.near);
-      const pick = rng ? scored[rng.int(0, Math.max(0, Math.ceil(scored.length / 10) - 1))].s : scored[0].s;
+    };
+    for (const t of anchors) take(t);
+    for (let n = 0; n < count; n++) {
+      let pick = null;
+      if (rng) {
+        const scored = [];
+        for (let i = 0; i < squares.length; i++) if (!touching[i]) scored.push({ s: squares[i], near: near[i] });
+        if (scored.length === 0) break;
+        scored.sort((p, q) => q.near - p.near);
+        pick = scored[rng.int(0, Math.max(0, Math.ceil(scored.length / 10) - 1))].s;
+      } else {
+        // the first of the farthest (as a stable sort, farthest first, would put first)
+        let best = -1;
+        for (let i = 0; i < squares.length; i++) if (!touching[i] && (best < 0 || near[i] > near[best])) best = i;
+        if (best < 0) break;
+        pick = squares[best];
+      }
       chosen.push(pick);
-      taken.push(pick);
+      take(pick);
     }
     return chosen;
   }
@@ -2617,13 +2647,64 @@
   /** The squares that are valid stair squares on both floors, where `above` is slid to (ax, ay) in the box and `below` to (ox, oy). */
   function sharedSquares(above, ax, ay, below, ox, oy) {
     const out = [];
+    const { x0, y0, w, h, on } = below.grid;
     for (const [x, y, room] of above.cells) {
       const bx = x + ax - ox;
       const by = y + ay - oy;
       if (bx < 0 || by < 0) continue;
-      if (below.keys.has(cellKey(bx, by))) out.push([x + ax, y + ay, room]);
+      const gx = bx - x0;
+      const gy = by - y0;
+      if (gx >= 0 && gy >= 0 && gx < w && gy < h && on[gy * w + gx] === 1) out.push([x + ax, y + ay, room]);
     }
     return out;
+  }
+
+  /**
+   * How many stairs fit with `below` slid to (ox, oy): pickStairs(sharedSquares(...), want, anchors, null).length, worked
+   * out without making the lists (it is asked for every place a floor is tried, so it is kept light). `buf` is reused.
+   */
+  function stairsThatFit(above, ax, ay, below, ox, oy, want, anchors, buf) {
+    const { x0, y0, w, h, on } = below.grid;
+    const n0 = above.cells.length;
+    if (buf.xs.length < n0) {
+      buf.xs = new Int32Array(n0);
+      buf.ys = new Int32Array(n0);
+      buf.near = new Float64Array(n0);
+      buf.touching = new Uint8Array(n0);
+    }
+    const { xs, ys, near, touching } = buf;
+    let n = 0;
+    for (const [x, y] of above.cells) {
+      const bx = x + ax - ox;
+      const by = y + ay - oy;
+      if (bx < 0 || by < 0) continue;
+      const gx = bx - x0;
+      const gy = by - y0;
+      if (gx >= 0 && gy >= 0 && gx < w && gy < h && on[gy * w + gx] === 1) {
+        xs[n] = x + ax;
+        ys[n] = y + ay;
+        near[n] = Infinity;
+        touching[n] = 0;
+        n++;
+      }
+    }
+    if (n === 0) return 0;
+    const take = (tx, ty) => {
+      for (let i = 0; i < n; i++) {
+        if (touching[i]) continue;
+        if (Math.abs(xs[i] - tx) <= 1 && Math.abs(ys[i] - ty) <= 1) touching[i] = 1;
+        else near[i] = Math.min(near[i], Math.hypot(xs[i] - tx, ys[i] - ty));
+      }
+    };
+    for (const t of anchors) take(t[0], t[1]);
+    let fit = 0;
+    for (; fit < want; fit++) {
+      let best = -1;
+      for (let i = 0; i < n; i++) if (!touching[i] && (best < 0 || near[i] > near[best])) best = i;
+      if (best < 0) break;
+      take(xs[best], ys[best]);
+    }
+    return fit;
   }
 
   /** Several levels: see above. */
@@ -2659,9 +2740,9 @@
         }
         let top = -1;
         let tops = [];
+        const buf = { xs: new Int32Array(0) };
         for (const at of spots) {
-          const shared = sharedSquares(upper.squares, upper.at[0], upper.at[1], squares, at[0], at[1]);
-          const fit = shared.length === 0 ? 0 : pickStairs(shared, want, anchors, null).length;
+          const fit = stairsThatFit(upper.squares, upper.at[0], upper.at[1], squares, at[0], at[1], want, anchors, buf);
           if (fit > top) {
             top = fit;
             tops = [at];
@@ -2760,7 +2841,7 @@
    * (a cell with floor all round, then the most floor beside it, then nearest the middle of the room).
    */
   function labelCandidates(cells) {
-    const set = new Set(cells.map((c) => `${c[0]},${c[1]}`));
+    const set = new Set(cells.map((c) => labelKey(c[0], c[1])));
     const cx = cells.reduce((n, c) => n + c[0] + 0.5, 0) / cells.length;
     const cy = cells.reduce((n, c) => n + c[1] + 0.5, 0) / cells.length;
     const keyed = cells.map((c) => {
@@ -2768,7 +2849,7 @@
       let sides = 0;
       for (let dy = -1; dy <= 1; dy++) {
         for (let dx = -1; dx <= 1; dx++) {
-          if ((dx || dy) && set.has(`${c[0] + dx},${c[1] + dy}`)) {
+          if ((dx || dy) && set.has(labelKey(c[0] + dx, c[1] + dy))) {
             around++;
             if (!dx || !dy) sides++;
           }

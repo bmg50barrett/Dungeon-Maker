@@ -866,8 +866,9 @@
   }
 
   /** After the encounters change: the panel, the marks on the map, the kept dungeon. The address no longer names this. */
-  function encountersChanged() {
-    showEncounters();
+  function encountersChanged(room = null) {
+    if (room) showEncounterRoom(room);
+    else showEncounters();
     renderer.requestDraw();
     updateDoorLegend();
     saveDungeon();
@@ -890,7 +891,7 @@
     if (switched) {
       applyEncounters(d);
       encountersChanged();
-    } else showEncounters();
+    } else showEncounterSettingsChanged();
   }
   $('encOn').addEventListener('change', readEncounterSettings);
   $('encParty').addEventListener('change', readEncounterSettings);
@@ -939,14 +940,10 @@
     const list = $('encounterList');
     list.textContent = '';
     const on = !!(d && d.encounters);
-    $('rerollAllEncounters').disabled = !on || !roller;
-    $('saveEncounters').disabled = !on || !d || !DM.encounterList(d).rooms.length;
-    if (!d) {
-      $('encounterCount').textContent = '';
-      return;
-    }
+    showEncounterCount();
+    // the rooms are listed only while the panel is open (opening it lists them): on a big dungeon the list is long
+    if (!d || !encPanelOpen()) return;
     const summary = DM.encounterList(d);
-    $('encounterCount').textContent = on ? `${summary.rooms.length} of ${DM.allRooms(d).length} rooms, ${summary.xp.toLocaleString('en-US')} XP` : '';
     if (!on) {
       const p = document.createElement('p');
       p.className = 'room-name-empty';
@@ -961,82 +958,130 @@
       list.append(p);
       return;
     }
-    if (!DM.sameEncounterSettings(encSettings, d.encounters.settings)) {
-      const p = document.createElement('p');
-      p.className = 'room-name-empty warn';
-      p.textContent = 'The Encounters column has settings that are not rolled yet. Reroll a room, or Reroll all, to roll with them.';
-      list.append(p);
+    if (!DM.sameEncounterSettings(encSettings, d.encounters.settings)) list.append(pendingLine());
+    for (const room of [...DM.allRooms(d)].sort((a, b) => (a.level || 1) - (b.level || 1) || a.label - b.label)) list.append(encounterRow(d, room));
+  }
+
+  /** The line at the top of the list that says the column's settings are not rolled yet. */
+  function pendingLine() {
+    const p = document.createElement('p');
+    p.className = 'room-name-empty warn encounter-pending';
+    p.textContent = 'The Encounters column has settings that are not rolled yet. Reroll a room, or Reroll all, to roll with them.';
+    return p;
+  }
+
+  /** After a setting changes (nothing rolled): the column's note, and the line at the top of the list, not the whole list. */
+  function showEncounterSettingsChanged() {
+    const d = DM.current;
+    const list = $('encounterList');
+    if (!d || !d.encounters || !encPanelOpen() || !list.querySelector('[data-room]')) return showEncounters();
+    showEncounterNote();
+    const pending = !DM.sameEncounterSettings(encSettings, d.encounters.settings);
+    const line = list.querySelector('.encounter-pending');
+    if (pending && !line) list.prepend(pendingLine());
+    else if (!pending && line) line.remove();
+  }
+
+  /** The count of rooms and XP at the top of the panel, and which of its buttons can be used. */
+  function showEncounterCount() {
+    const d = DM.current;
+    const on = !!(d && d.encounters);
+    $('rerollAllEncounters').disabled = !on || !roller;
+    $('saveEncounters').disabled = !on || !DM.encounterList(d).rooms.length;
+    if (!on) {
+      $('encounterCount').textContent = '';
+      return;
     }
-    for (const room of [...DM.allRooms(d)].sort((a, b) => (a.level || 1) - (b.level || 1) || a.label - b.label)) {
-      const e = room.encounter;
-      const row = document.createElement('div');
-      row.className = `encounter-row${e ? '' : ' none'}`;
-      const tag = document.createElement('span');
-      tag.className = 'tag';
-      tag.textContent = DM.roomTag(room);
-      const what = document.createElement('div');
-      what.className = 'what';
-      if (!e) what.textContent = room.name ? `${room.name}: nothing here` : 'Nothing here';
-      else if (e.loot) {
-        const b = document.createElement('b');
-        b.textContent = `Loot: ${e.loot.name}. `;
-        what.append(b, e.loot.text);
-      } else {
-        const b = document.createElement('b');
-        b.textContent = `${e.ok ? e.theme : `${e.type}: nothing fits`}. `;
-        what.append(b);
-        (e.creatures || []).forEach((c, i) => {
-          if (i) what.append(', ');
-          what.append(`${c.count}× `, c.url ? linkText(c.name, c.url) : c.name);
-        });
-        const sub = document.createElement('span');
-        sub.className = 'sub';
-        sub.textContent = `${(e.xp || 0).toLocaleString('en-US')} XP, ${e.difficulty}${e.spot ? ` · ${e.spot.name}` : ''}`;
-        what.append(sub);
-        if (e.treasure) {
-          const t = document.createElement('span');
-          t.className = 'sub loot';
-          t.append(`Loot: ${e.treasure.summary}. `);
-          e.treasure.list.forEach((x, i) => {
-            if (i) t.append('; ');
-            if (x.url && x.name) t.append(linkText(x.name, x.url), x.text.slice(x.name.length));
-            else t.append(x.text);
-          });
-          if (e.treasure.link) t.append(' (', linkText('Loot Generator', e.treasure.link), ')');
-          what.append(t);
-        }
-        if (e.ok) {
-          const bar = document.createElement('span');
-          bar.className = 'sub loot-btns';
-          for (const [kind, label] of [['individual', 'Loot'], ['hoard', 'Hoard']]) {
-            const b2 = document.createElement('button');
-            b2.type = 'button';
-            b2.className = 'link-btn';
-            b2.textContent = e.treasure && e.treasure.kind === kind ? `Reroll ${label.toLowerCase()}` : label;
-            b2.disabled = !lootGen;
-            b2.title = lootGen ? (kind === 'hoard' ? 'Roll a treasure hoard for this fight (by its highest CR)' : 'Roll pocket coins for each group of creatures') : 'The Loot Generator is not loaded';
-            b2.addEventListener('click', () => {
-              DM.rollTreasure(lootGen, d, room, kind);
-              encountersChanged();
-            });
-            bar.append(b2);
-          }
-          what.append(bar);
-        }
-      }
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'link-btn';
-      btn.textContent = 'Reroll';
-      btn.disabled = !roller;
-      btn.title = `Roll room ${DM.roomTag(room)} again`;
-      btn.addEventListener('click', () => {
-        DM.rerollRoom(roller, d, room, encSettings);
-        encountersChanged();
+    const summary = DM.encounterList(d);
+    $('encounterCount').textContent = `${summary.rooms.length} of ${DM.allRooms(d).length} rooms, ${summary.xp.toLocaleString('en-US')} XP`;
+  }
+
+  /** After one room is rolled again: just its row (and the count), not the whole list. */
+  function showEncounterRoom(room) {
+    const old = encPanelOpen() ? $('encounterList').querySelector(`[data-room="${DM.encounterRoomKey(room)}"]`) : null;
+    if (!old) return showEncounters();
+    showEncounterCount();
+    old.replaceWith(encounterRow(DM.current, room));
+  }
+
+  /** A fight's loot (from the Loot Generator, see src/encounters.js), as a line under it. */
+  function treasureLine(t) {
+    const line = document.createElement('span');
+    line.className = 'sub loot';
+    line.append(`Loot: ${t.summary}. `);
+    t.list.forEach((x, i) => {
+      if (i) line.append('; ');
+      if (x.url && x.name) line.append(linkText(x.name, x.url), x.text.slice(x.name.length));
+      else line.append(x.text);
+    });
+    if (t.link) line.append(' (', linkText('Loot Generator', t.link), ')');
+    return line;
+  }
+
+  /** Loot and Hoard under a fight: roll (or roll again) its loot. */
+  function lootButtons(d, room) {
+    const e = room.encounter;
+    const bar = document.createElement('span');
+    bar.className = 'sub loot-btns';
+    for (const [kind, label] of [['individual', 'Loot'], ['hoard', 'Hoard']]) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'link-btn';
+      b.textContent = e.treasure && e.treasure.kind === kind ? `Reroll ${label.toLowerCase()}` : label;
+      b.disabled = !lootGen;
+      b.title = lootGen ? (kind === 'hoard' ? 'Roll a treasure hoard for this fight (by its highest CR)' : 'Roll pocket coins for each group of creatures') : 'The Loot Generator is not loaded';
+      b.addEventListener('click', () => {
+        DM.rollTreasure(lootGen, d, room, kind);
+        encountersChanged(room);
       });
-      row.append(tag, what, btn);
-      list.append(row);
+      bar.append(b);
     }
+    return bar;
+  }
+
+  /** One room's row in the panel: its encounter and a Reroll button. */
+  function encounterRow(d, room) {
+    const e = room.encounter;
+    const row = document.createElement('div');
+    row.className = `encounter-row${e ? '' : ' none'}`;
+    const tag = document.createElement('span');
+    tag.className = 'tag';
+    tag.textContent = DM.roomTag(room);
+    const what = document.createElement('div');
+    what.className = 'what';
+    if (!e) what.textContent = room.name ? `${room.name}: nothing here` : 'Nothing here';
+    else if (e.loot) {
+      const b = document.createElement('b');
+      b.textContent = `Loot: ${e.loot.name}. `;
+      what.append(b, e.loot.text);
+    } else {
+      const b = document.createElement('b');
+      b.textContent = `${e.ok ? e.theme : `${e.type}: nothing fits`}. `;
+      what.append(b);
+      (e.creatures || []).forEach((c, i) => {
+        if (i) what.append(', ');
+        what.append(`${c.count}× `, c.url ? linkText(c.name, c.url) : c.name);
+      });
+      const sub = document.createElement('span');
+      sub.className = 'sub';
+      sub.textContent = `${(e.xp || 0).toLocaleString('en-US')} XP, ${e.difficulty}${e.spot ? ` · ${e.spot.name}` : ''}`;
+      what.append(sub);
+      if (e.treasure) what.append(treasureLine(e.treasure));
+      if (e.ok) what.append(lootButtons(d, room));
+    }
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'link-btn';
+    btn.textContent = 'Reroll';
+    btn.disabled = !roller;
+    btn.title = `Roll room ${DM.roomTag(room)} again`;
+    btn.addEventListener('click', () => {
+      DM.rerollRoom(roller, d, room, encSettings);
+      encountersChanged(room);
+    });
+    row.dataset.room = DM.encounterRoomKey(room);
+    row.append(tag, what, btn);
+    return row;
   }
 
   $('rerollAllEncounters').addEventListener('click', () => {
