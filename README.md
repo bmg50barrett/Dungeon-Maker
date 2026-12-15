@@ -543,7 +543,7 @@ legend and the picture's key).
   roller's 2d6 table: **Random monsters**, which has no theme, its Coville overland table, or one made for dungeons: Crypt
   or tomb, Underdark caverns, Bandit hideout, Fiendish temple, Monster lair, Arcane vault, or Wilds, which draws on every
   creature), **Environment** (where the creatures live: the roller's filtered themes keep to it) and **Creature types**
-  (with Random monsters only: tick some to keep the creatures to those types; none ticked is every type. Any other theme
+  (with Random monsters only: tick some to keep the creatures to those types, or use All or None beside the heading; none ticked is every type. Any other theme
   picks its own creatures, so the chips are locked, greyed like the inputs Tile mode takes over). Changing a setting does not roll anything: pick the settings, then press
   **Reroll** on a room or **Reroll all** in the Encounters panel to roll with them (switching encounters on rolls a dungeon
   that has none yet). Until then the column and the panel say the settings are not rolled yet. The map never changes.

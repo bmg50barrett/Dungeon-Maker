@@ -797,6 +797,7 @@
     const types = roller && roller.CREATURE_TYPES ? roller.CREATURE_TYPES : ENC_TYPES;
     const locked = encSettings.table !== DM.ENCOUNTER_RANDOM_TABLE;
     $('encTypesGroup').classList.toggle('locked', locked);
+    for (const id of ['encTypesAll', 'encTypesNone']) $(id).disabled = locked;
     $('encTypesGroup').title = locked ? 'The theme picks its own creatures. Choose Random monsters to pick creature types.' : '';
     const box = $('encTypes');
     box.textContent = '';
@@ -900,6 +901,13 @@
     } else showEncounterSettingsChanged();
   }
   $('encOn').addEventListener('change', readEncounterSettings);
+  // All and None beside Creature types: tick every type, or none (which also means every type, ready to pick a few)
+  for (const [id, on] of [['encTypesAll', true], ['encTypesNone', false]]) {
+    $(id).addEventListener('click', () => {
+      for (const box of $('encTypes').querySelectorAll('input')) box.checked = on;
+      readEncounterSettings();
+    });
+  }
   $('encParty').addEventListener('change', readEncounterSettings);
   // (the column is in the form: Enter in the party box takes the levels, and does not build a new dungeon)
   $('encParty').addEventListener('keydown', (e) => {
