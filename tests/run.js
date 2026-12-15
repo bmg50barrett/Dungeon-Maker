@@ -4900,6 +4900,46 @@ console.log('== statistics');
     const trial = DM.trialEncounterRolls(stub, base);
     if (trial.tries !== 24 || trial.fits !== 24) fail('encounters', `trial rolls: ${JSON.stringify(trial)}`);
   }
+  // loot in rooms, with a stand-in for the Loot Generator (and the real one below, when there is a copy)
+  {
+    const lootStub = {
+      forEncounter: (inp, o) => ({ kind: o.kind, summary: `${o.kind} ${o.seed}`, total: 1, parts: o.kind === 'hoard'
+        ? [{ money: [{ amount: 5, unit: 'gp' }], valuables: [], items: [{ name: 'Wand', rarity: 'rare', value: 4000 }], link: '#s=' + o.seed }]
+        : inp.monsters.map((m) => ({ creature: m.name, count: m.count, money: [{ amount: 3, unit: 'gp' }] })) }),
+      lineText: (v) => v.name, lineGp: () => 0, ddbUrl: () => 'https://x/wand', RARITY_LABEL: { rare: 'Rare' },
+    };
+    const make = () => DM.generateDungeon({ roomCount: 8, avgRoomSize: 30, sizeVariance: 30, entrances: 1, connectionType: 'hall', seed: 'enc-loot' });
+    const d = make();
+    DM.rollEncounters(stub, d, { settings: { ...on, chance: 'certain' } });
+    const [r0, r1] = DM.allRooms(d);
+    const map = JSON.stringify(DM.allRooms(d).map((r) => r.encounter.code));
+    DM.rollTreasure(lootStub, d, r0);
+    DM.rollTreasure(lootStub, d, r1, 'hoard');
+    DM.rollTreasure(lootStub, d, r1, 'hoard');
+    if (r0.encounter.treasure.summary !== `individual ${r0.encounter.code}:loot` || r1.encounter.treasure.summary !== `hoard ${r1.encounter.code}:loot:2`) fail('encounters loot', `loot seeds: ${r0.encounter.treasure.summary} / ${r1.encounter.treasure.summary}`);
+    if (JSON.stringify(DM.allRooms(d).map((r) => r.encounter.code)) !== map) fail('encounters loot', 'rolling loot should not change any encounter');
+    const text = DM.encodeShare({ params: d.params, encounters: d.encounters });
+    const k0 = DM.encounterRoomKey(r0), k1 = DM.encounterRoomKey(r1);
+    if (!text.includes(`&encl=${[[k0, 'i1'], [k1, 'h2']].sort().map((x) => x.join('.')).join(',')}`) && !text.includes(`&encl=${k0}.i1,${k1}.h2`) && !text.includes(`&encl=${k1}.h2,${k0}.i1`)) fail('encounters loot', `loot in a link: ${text}`);
+    const replay = make();
+    DM.rollEncounters(stub, replay, DM.decodeShare(text).encounters);
+    if (DM.allRooms(replay)[1].encounter.treasure) fail('encounters loot', 'loot needs the Loot Generator to be rolled');
+    DM.applyTreasure(lootStub, replay);
+    if (JSON.stringify(DM.allRooms(replay)[1].encounter.treasure) !== JSON.stringify(r1.encounter.treasure)) fail('encounters loot', 'a link did not bring back the same loot');
+    const md = DM.encounterMarkdown(d);
+    if (!md.includes('* **Loot.** hoard') || !md.includes('[Wand](https://x/wand)')) fail('encounters loot', 'the Markdown note should list the loot');
+    DM.rerollRoom(stub, d, r1, d.encounters.settings);
+    if (r1.encounter.treasure || d.encounters.treasure[k1] || !r0.encounter.treasure) fail('encounters loot', "rerolling a room should take only that room's loot away");
+    DM.rerollAllEncounters(stub, d, d.encounters.settings);
+    if (d.encounters.treasure || DM.allRooms(d).some((r) => r.encounter.treasure)) fail('encounters loot', 'Reroll all should take all loot away');
+    const realLoot = [process.env.LOOT_GENERATOR, path.join(__dirname, '..', '..', 'Loot-Generator', 'loot.js')].find((f) => f && fs.existsSync(f));
+    if (realLoot) {
+      const L = require(path.resolve(realLoot));
+      const t = DM.rollTreasure(L, d, r0, 'hoard');
+      if (!t || t.kind !== 'hoard' || !t.list.length || !t.link.startsWith('https://bmg50barrett.github.io/Loot-Generator/#')) fail('encounters loot', `real Loot Generator: ${JSON.stringify(t)}`);
+      else console.log(`  real Loot Generator (${realLoot}): ${t.summary}`);
+    }
+  }
   let threw = false;
   try { DM.rollEncounters(null, DM.generateDungeon({ roomCount: 3, avgRoomSize: 20, sizeVariance: 0, entrances: 1, connectionType: 'door', seed: 1 }), { settings: on }); } catch (err) { threw = /not loaded/.test(err.message); }
   if (!threw) fail('encounters', 'rolling with no roller should say the roller is not loaded');

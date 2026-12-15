@@ -723,6 +723,36 @@
     tryFrom([ROLLER_BESIDE, ROLLER_PAGES]);
   }
 
+  // The Loot Generator (github.com/bmg50barrett/Loot-Generator) gives loot for a room's fight (see src/encounters.js). Like
+  // the roller it is not part of this page: its loot.js comes from a copy of its repo beside this one (a folder called
+  // Loot-Generator), else from its GitHub Pages site. Without it, Loot and Hoard say so.
+  const LOOT_SOURCES = ['../Loot-Generator/loot.js', 'https://bmg50barrett.github.io/Loot-Generator/loot.js'];
+  let lootGen = null; // the Loot Generator's Loot, once loaded
+  let lootTried = false; // every place has been tried
+  function loadLootGenerator() {
+    const tryFrom = (sources) => {
+      if (!sources.length) {
+        lootTried = true;
+        return showEncounters();
+      }
+      const el = document.createElement('script');
+      el.src = sources[0];
+      el.onload = () => {
+        if (!DM.usableLoot(window.Loot)) return tryFrom(sources.slice(1));
+        lootGen = window.Loot;
+        const d = DM.current;
+        if (d) DM.applyTreasure(lootGen, d);
+        showEncounters();
+      };
+      el.onerror = () => {
+        el.remove();
+        tryFrom(sources.slice(1));
+      };
+      document.head.append(el);
+    };
+    tryFrom(LOOT_SOURCES);
+  }
+
   $('rollerFile').addEventListener('change', async () => {
     const file = $('rollerFile').files[0];
     $('rollerFile').value = '';
@@ -798,12 +828,12 @@
    * Roll the encounters of a dungeon (or take them away, when the column has them off): with the settings, rerolls and
    * rooms given (a link's, or the dungeon's own), else the column's settings.
    */
-  function applyEncounters(d, { settings = encSettings, rerolls = {}, rooms = {} } = {}) {
+  function applyEncounters(d, { settings = encSettings, rerolls = {}, rooms = {}, treasure = {} } = {}) {
     if (!d) return;
     const s = { ...DM.cleanEncounterSettings(settings), on: true };
     if (!encSettings.on) DM.rollEncounters(null, d, { settings: encSettings });
-    else if (roller) DM.rollEncounters(roller, d, { settings: s, rerolls, rooms });
-    else d.encounters = { settings: s, rerolls: { ...rerolls }, ...(Object.keys(rooms).length ? { rooms: { ...rooms } } : {}) }; // (rolled once the roller is loaded)
+    else if (roller) DM.rollEncounters(roller, d, { settings: s, rerolls, rooms, treasure, loot: lootGen });
+    else d.encounters = { settings: s, rerolls: { ...rerolls }, ...(Object.keys(rooms).length ? { rooms: { ...rooms } } : {}), ...(Object.keys(treasure).length ? { treasure: { ...treasure } } : {}) }; // (rolled once the roller is loaded)
   }
 
   /**
@@ -898,6 +928,7 @@
       loadBtn.textContent = 'Load encounters.js';
       status.append("Duckweed's Encounter Roller is not loaded (it comes from its GitHub Pages site, which could not be reached). Pick dist/encounters.js from your copy of it, once: this browser keeps it. ", loadBtn);
     }
+    status.append(lootGen ? ' The Loot Generator is loaded: Loot and Hoard roll treasure for a fight.' : lootTried ? ' The Loot Generator could not be reached (a Loot-Generator folder beside this one, or its GitHub Pages site), so rooms cannot roll loot.' : '');
     if (rollerProblem) {
       const warn = document.createElement('span');
       warn.className = 'warn';
@@ -962,6 +993,36 @@
         sub.className = 'sub';
         sub.textContent = `${(e.xp || 0).toLocaleString('en-US')} XP, ${e.difficulty}${e.spot ? ` · ${e.spot.name}` : ''}`;
         what.append(sub);
+        if (e.treasure) {
+          const t = document.createElement('span');
+          t.className = 'sub loot';
+          t.append(`Loot: ${e.treasure.summary}. `);
+          e.treasure.list.forEach((x, i) => {
+            if (i) t.append('; ');
+            if (x.url && x.name) t.append(linkText(x.name, x.url), x.text.slice(x.name.length));
+            else t.append(x.text);
+          });
+          if (e.treasure.link) t.append(' (', linkText('Loot Generator', e.treasure.link), ')');
+          what.append(t);
+        }
+        if (e.ok) {
+          const bar = document.createElement('span');
+          bar.className = 'sub loot-btns';
+          for (const [kind, label] of [['individual', 'Loot'], ['hoard', 'Hoard']]) {
+            const b2 = document.createElement('button');
+            b2.type = 'button';
+            b2.className = 'link-btn';
+            b2.textContent = e.treasure && e.treasure.kind === kind ? `Reroll ${label.toLowerCase()}` : label;
+            b2.disabled = !lootGen;
+            b2.title = lootGen ? (kind === 'hoard' ? 'Roll a treasure hoard for this fight (by its highest CR)' : 'Roll pocket coins for each group of creatures') : 'The Loot Generator is not loaded';
+            b2.addEventListener('click', () => {
+              DM.rollTreasure(lootGen, d, room, kind);
+              encountersChanged();
+            });
+            bar.append(b2);
+          }
+          what.append(bar);
+        }
       }
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -2029,6 +2090,7 @@
   applyColors();
   showEncounterSettings();
   loadRoller();
+  loadLootGenerator();
   if (!openLink()) {
     restoreSettings();
     if (!restoreDungeon()) generate();

@@ -561,6 +561,13 @@ legend and the picture's key).
   Rooms are rolled as the roller's single encounters (no hex, no area check of the roller's own: the room's chance is decided
   by the same d6), so a code opens in the roller's Single encounter mode.
 - A room drawn by hand has no encounter until it is rerolled. A level built again gets fresh ones.
+- **Loot.** Each fight in the Encounters panel has **Loot** (pocket coins for each group of creatures, by CR and count) and
+  **Hoard** (one treasure hoard by the fight's highest CR, items by party level, theme from the creatures), from the
+  [Loot Generator](https://github.com/bmg50barrett/Loot-Generator). Its `loot.js` is loaded like the roller, never copied:
+  from a `Loot-Generator` folder beside this one, else its GitHub Pages site. Loot is seeded from the encounter's seed code,
+  so it matches the roller's Roll loot for the same encounter; pressing again rolls fresh. Rolling loot never changes an
+  encounter, and rerolling a room's encounter takes its loot away. The loot is in Save as note, in the room's data
+  (`room.encounter.treasure`), and in share links (`encl`: `level-id.<i or h><times>`, by commas).
 
 The link keys are `enc=1` (on), then only what is not the starting value: `encp` (party, like `5-5-5-4`), `encd`
 (`l`, `m`, `h`), `enca` (`w`, `d`, `t`, `c`), `encz` (zone), `encg` (gang), `enct` (table), `ency` (creature types, by

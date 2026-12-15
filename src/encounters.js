@@ -72,7 +72,8 @@
   // enca (w, d, t, c), encz (zone), encg (gang), enct (the roller's 2d6 table), ency (creature types, by commas), encv
   // (environment), encr
   // (rerolls: level-id.count, by commas) and encs (rooms rolled with other settings: level-id~code, by commas, the code as
-  // settingsCode makes it). Pages from before encounters
+  // settingsCode makes it) and encl (loot rolled in rooms: level-id.<i or h><times>, by commas, i individual and h hoard,
+  // see rollTreasure). Pages from before encounters
   // ignore these keys, and nothing about the dungeon itself changes, so no link version is needed.
 
   /** The link pairs for the encounters, or [] when they are off. */
@@ -93,6 +94,8 @@
     if (rerolls.length) parts.push(['encr', rerolls.sort(([a], [b]) => byRoomKey(a, b)).map(([k, n]) => `${k}.${n}`).join(',')]);
     const rooms = Object.entries(enc.rooms || {}).filter(([k]) => /^\d+-\d+$/.test(k));
     if (rooms.length) parts.push(['encs', rooms.sort(([a], [b]) => byRoomKey(a, b)).map(([k, o]) => `${k}~${settingsCode(o)}`).join(',')]);
+    const loot = Object.entries(cleanTreasure(enc.treasure));
+    if (loot.length) parts.push(['encl', loot.sort(([a], [b]) => byRoomKey(a, b)).map(([k, t]) => `${k}.${t.kind === 'hoard' ? 'h' : 'i'}${t.n}`).join(',')]);
     return parts;
   }
 
@@ -122,6 +125,12 @@
       if (m) rooms[m[1]] = parseSettingsCode(m[2]);
     }
     if (Object.keys(rooms).length) out.rooms = rooms;
+    const treasure = {};
+    for (const item of String(q.get('encl') || '').split(',')) {
+      const m = /^(\d{1,2}-\d{1,4})\.([ih])(\d{1,3})$/.exec(item);
+      if (m && Number(m[3]) > 0) treasure[m[1]] = { kind: m[2] === 'h' ? 'hoard' : 'individual', n: Number(m[3]) };
+    }
+    if (Object.keys(treasure).length) out.treasure = treasure;
     return out;
   }
 
@@ -210,7 +219,7 @@
         text: e.theme ? e.theme.text : '',
         faction: e.label || '',
         window: e.window ? { floor: e.window.floor, ceil: e.window.ceil } : null,
-        creatures: e.groups.map((g) => ({ count: g.count, name: g.monster.name, cr: g.monster.cr, xp: g.monster.xp, source: g.monster.source, url: g.monster.url || '' })),
+        creatures: e.groups.map((g) => ({ count: g.count, name: g.monster.name, cr: g.monster.cr, xp: g.monster.xp, type: g.monster.type || '', source: g.monster.source, url: g.monster.url || '' })),
       });
     }
     if (r.loot) out.loot = { name: r.loot.name, text: r.loot.text, use: r.loot.use };
@@ -224,7 +233,7 @@
    * settings of rooms rolled with other settings than the dungeon's (by room key). With the settings off, every encounter
    * is taken away. With `only` (a room key), just that room is rolled. Returns how many rooms have one.
    */
-  function rollEncounters(E, dungeon, { settings, rerolls = {}, rooms = {}, only = null } = {}) {
+  function rollEncounters(E, dungeon, { settings, rerolls = {}, rooms = {}, only = null, treasure = null, loot = null } = {}) {
     const s = cleanSettings(settings);
     const all = DM.allRooms(dungeon);
     if (!s.on) {
@@ -237,6 +246,7 @@
     for (const [k, n] of Object.entries(rerolls)) if (Number.isInteger(n) && n > 0) keep[k] = n;
     const own = {};
     for (const [k, o] of Object.entries(rooms || {})) if (/^\d+-\d+$/.test(k) && o && !sameSettings(o, s)) own[k] = { ...cleanSettings(o), on: true };
+    const prize = cleanTreasure(treasure || (dungeon.encounters && dungeon.encounters.treasure));
     dungeon.encounters = { settings: s, rerolls: keep };
     if (Object.keys(own).length) dungeon.encounters.rooms = own;
     for (const room of all) {
@@ -245,6 +255,14 @@
       if (enc) room.encounter = enc;
       else delete room.encounter;
     }
+    // loot rolled in rooms (see rollTreasure): kept for rooms that still have a fight, and rolled again if the Loot Generator is here
+    for (const room of all) {
+      const k = roomKey(room);
+      if (!prize[k]) continue;
+      if (!room.encounter || !room.encounter.ok) { delete prize[k]; continue; }
+      if (usableLoot(loot) && (!only || only === k)) room.encounter.treasure = treasureFor(loot, dungeon, room, prize[k]);
+    }
+    if (Object.keys(prize).length) dungeon.encounters.treasure = prize;
     return all.filter((r) => r.encounter).length;
   }
 
@@ -257,6 +275,7 @@
     if (!enc) throw new Error('This dungeon has no encounters switched on.');
     const k = roomKey(room);
     enc.rerolls[k] = (enc.rerolls[k] || 0) + 1;
+    if (enc.treasure) delete enc.treasure[k]; // (a new encounter has no loot until it is rolled)
     const rooms = { ...(enc.rooms || {}) };
     if (settings) {
       if (sameSettings(settings, enc.settings)) delete rooms[k];
@@ -270,7 +289,64 @@
   function rerollAll(E, dungeon, settings) {
     const rerolls = { ...((dungeon.encounters && dungeon.encounters.rerolls) || {}) };
     for (const room of DM.allRooms(dungeon)) rerolls[roomKey(room)] = (rerolls[roomKey(room)] || 0) + 1;
-    return rollEncounters(E, dungeon, { settings: { ...cleanSettings(settings), on: true }, rerolls });
+    return rollEncounters(E, dungeon, { settings: { ...cleanSettings(settings), on: true }, rerolls, treasure: {} });
+  }
+
+  // ---- loot ---------------------------------------------------------------------------------------------------------
+  // A room with a fight can have loot from the Loot Generator (github.com/bmg50barrett/Loot-Generator), loaded like the
+  // roller: its loot.js defines `Loot`, handed to these functions. Loot.forEncounter takes the same party levels and
+  // creatures as the roller gives. Each room's loot is seeded from its encounter's seed code (plus ":loot", and ":<n>" from
+  // the second roll on), so the same room gets the same loot, here and in the Encounter Roller's Roll loot. Rolling loot
+  // never changes an encounter; rerolling a room's encounter takes its loot away. dungeon.encounters.treasure holds
+  // { kind, n } by room key (in a link as encl), and the room keeps what was rolled (room.encounter.treasure).
+
+  const usableLoot = (L) => !!L && typeof L.forEncounter === 'function';
+  function cleanTreasure(t) {
+    const out = {};
+    for (const [k, v] of Object.entries(t || {})) {
+      if (/^\d+-\d+$/.test(k) && v && Number.isInteger(v.n) && v.n > 0) out[k] = { kind: v.kind === 'hoard' ? 'hoard' : 'individual', n: v.n };
+    }
+    return out;
+  }
+  /** The loot for a room's encounter, cut down to what the app keeps (with the text and links it shows). */
+  function treasureFor(L, dungeon, room, { kind, n }) {
+    const e = room.encounter;
+    const settings = (dungeon.encounters.rooms && dungeon.encounters.rooms[roomKey(room)]) || dungeon.encounters.settings;
+    const input = { code: e.code, levels: cleanSettings(settings).party, monsters: (e.creatures || []).map((c) => ({ name: c.name, cr: c.cr, count: c.count, type: c.type, xp: c.xp })) };
+    const r = L.forEncounter(input, { kind, seed: `${e.code}:loot${n > 1 ? `:${n}` : ''}` });
+    if (!r) return null;
+    const list = [];
+    if (r.kind === 'hoard') {
+      const o = r.parts[0];
+      for (const c of o.money) list.push({ text: `${fmt(c.amount)} ${c.unit.toUpperCase()}` });
+      for (const v of o.valuables) list.push({ text: `${L.lineText(v)} (${fmt(L.lineGp(v))} GP)` });
+      for (const it of o.items) list.push({ text: `${it.name} (${L.RARITY_LABEL[it.rarity]}, ${fmt(it.value)} GP)`, name: it.name, url: L.ddbUrl(it.name) || '' });
+      if (!o.items.length) list.push({ text: 'No magic items' });
+    } else {
+      for (const o of r.parts) list.push({ text: `${o.creature}${o.count > 1 ? ` (${o.count})` : ''}: ${fmt(o.money[0].amount)} ${o.money[0].unit.toUpperCase()}` });
+    }
+    return { kind: r.kind, n, summary: r.summary, total: r.total, list, link: r.kind === 'hoard' ? LOOT_PAGE + r.parts[0].link : '' };
+  }
+  const LOOT_PAGE = 'https://bmg50barrett.github.io/Loot-Generator/';
+  /** Roll (or roll again) a room's loot: kind 'individual' or 'hoard'. Returns what the room now has, or null. */
+  function rollTreasure(L, dungeon, room, kind = 'individual') {
+    if (!usableLoot(L)) throw new Error('The Loot Generator is not loaded.');
+    const enc = dungeon.encounters;
+    if (!enc || !room.encounter || !room.encounter.ok) return null;
+    const k = roomKey(room);
+    const t = (enc.treasure = cleanTreasure(enc.treasure));
+    t[k] = { kind: kind === 'hoard' ? 'hoard' : 'individual', n: ((t[k] && t[k].n) || 0) + 1 };
+    room.encounter.treasure = treasureFor(L, dungeon, room, t[k]);
+    return room.encounter.treasure;
+  }
+  /** Roll the loot a dungeon names (from a link or a kept dungeon) for rooms that do not have it yet. */
+  function applyTreasure(L, dungeon) {
+    if (!usableLoot(L) || !dungeon.encounters) return;
+    const t = cleanTreasure(dungeon.encounters.treasure);
+    for (const room of DM.allRooms(dungeon)) {
+      const k = roomKey(room);
+      if (t[k] && room.encounter && room.encounter.ok && !room.encounter.treasure) room.encounter.treasure = treasureFor(L, dungeon, room, t[k]);
+    }
   }
 
   /**
@@ -334,6 +410,10 @@
         }
         if (e.ok) L.push(`* **Difficulty.** ${fmt(e.xp)} XP, ${e.difficulty}.`);
         if (e.spot) L.push(`* **Who spots who.** ${e.spot.name}. ${e.spot.effect}`);
+        if (e.treasure) {
+          L.push(`* **Loot.** ${e.treasure.summary}.${e.treasure.link ? ` [Open in the Loot Generator](${e.treasure.link})` : ''}`);
+          for (const x of e.treasure.list) L.push(`\t* ${x.url ? x.text.replace(x.name, `[${x.name}](${x.url})`) : x.text}`);
+        }
       }
       L.push(`* **Seed.** \`${e.code}\` replays this roll in Duckweed's Encounter Roller.`, '');
     }
@@ -361,4 +441,7 @@
   DM.encounterList = encounterList;
   DM.encounterLine = encounterLine;
   DM.encounterMarkdown = encounterMarkdown;
+  DM.usableLoot = usableLoot;
+  DM.rollTreasure = rollTreasure;
+  DM.applyTreasure = applyTreasure;
 })();

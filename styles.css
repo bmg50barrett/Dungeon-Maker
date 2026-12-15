@@ -856,6 +856,8 @@ input[aria-invalid='true'] { border-color: var(--heading); box-shadow: inset 0 0
 .encounter-row .what a { color: inherit; }
 .encounter-row.none .what { color: var(--muted); }
 .encounter-row button { align-self: center; }
+.encounter-row .what .loot-btns { display: flex; gap: 12px; }
+.encounter-row .what .loot { color: var(--ink); }
 
 
 /* the tool picked */
