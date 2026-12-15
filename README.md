@@ -540,10 +540,11 @@ legend and the picture's key).
 - **Settings** (the Encounters column): Encounters in rooms (on or off; off to start with), Party levels (one per character, like `3, 3, 4`),
   Difficulty (Low, Moderate, High, by the 2024 XP budgets), Chance per room (1 in 6, 1 in 3, 1 in 2, or every room: the
   roller's Wilderness, Dangerous, Treacherous and Certain checks), the roller's Faction zone (and Bandit gang), **Theme** (the
-  roller's 2d6 table: its Coville overland table, or one made for dungeons: Crypt or tomb, Underdark caverns, Bandit
-  hideout, Fiendish temple, Monster lair, Arcane vault, or Wilds, which draws on every creature), **Environment** (where the
-  creatures live: the roller's filtered themes keep to it) and **Creature types** (tick some to keep the creatures to those
-  types; none ticked is every type). Changing a setting does not roll anything: pick the settings, then press
+  roller's 2d6 table: **Random monsters**, which has no theme, its Coville overland table, or one made for dungeons: Crypt
+  or tomb, Underdark caverns, Bandit hideout, Fiendish temple, Monster lair, Arcane vault, or Wilds, which draws on every
+  creature), **Environment** (where the creatures live: the roller's filtered themes keep to it) and **Creature types**
+  (with Random monsters only: tick some to keep the creatures to those types; none ticked is every type. Any other theme
+  picks its own creatures, so the chips are locked, greyed like the inputs Tile mode takes over). Changing a setting does not roll anything: pick the settings, then press
   **Reroll** on a room or **Reroll all** in the Encounters panel to roll with them (switching encounters on rolls a dungeon
   that has none yet). Until then the column and the panel say the settings are not rolled yet. The map never changes.
 - When the settings can't make an encounter (for example the Crypt theme with only Fiend creatures for a level 3 party),
@@ -571,7 +572,7 @@ legend and the picture's key).
 
 The link keys are `enc=1` (on), then only what is not the starting value: `encp` (party, like `5-5-5-4`), `encd`
 (`l`, `m`, `h`), `enca` (`w`, `d`, `t`, `c`), `encz` (zone), `encg` (gang), `enct` (table), `ency` (creature types, by
-commas), `encv` (environment), `encs` (rooms rolled with other settings than the dungeon's: `level-id~code` by commas, the code
+commas, only with `enct=random`), `encv` (environment), `encs` (rooms rolled with other settings than the dungeon's: `level-id~code` by commas, the code
 like `p5-5.dh.tcrypt.yundead`: p party, d difficulty, a chance, z zone, g gang, t table, y types by `_`, v environment) and
 `encr` (rerolls, `level-id.count` by commas,
 where `id` is the room's id in the data, not its number). Pages from before encounters ignore them.

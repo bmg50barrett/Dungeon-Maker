@@ -42,7 +42,12 @@
   const encounterDefaults = () => ({ ...ENCOUNTER_DEFAULTS, party: ENCOUNTER_DEFAULTS.party.slice(), types: [] });
   const TYPE_RE = /^[a-z]{2,20}$/;
 
-  const NAME_RE = /^[a-z][a-z0-9_-]{0,23}$/; // a zone or gang key (the lists themselves are the roller's)
+  const NAME_RE = /^[a-z][a-z0-9_-]{0,23}$/;
+  // The roller's Random monsters table: no theme, so the creature types are the player's to pick. Any other table (theme)
+  // picks its own creatures, and the creature types are kept in the settings but not used.
+  const RANDOM_TABLE = 'random';
+  /** The creature types a roll with these (clean) settings keeps to: none (every type) unless the table is Random monsters. */
+  const typesInUse = (s) => (s.table === RANDOM_TABLE ? s.types : []); // a zone or gang key (the lists themselves are the roller's)
 
   /** Settings cleaned up: anything missing or not valid takes its starting value. */
   function cleanSettings(s = {}) {
@@ -69,7 +74,7 @@
 
   // ---- in a link ----------------------------------------------------------------------------------------------------
   // enc=1 switches encounters on; the rest only when not the starting value: encp (party, like 3-3-4), encd (l, m, h),
-  // enca (w, d, t, c), encz (zone), encg (gang), enct (the roller's 2d6 table), ency (creature types, by commas), encv
+  // enca (w, d, t, c), encz (zone), encg (gang), enct (the roller's 2d6 table), ency (creature types, by commas; only with the Random monsters table), encv
   // (environment), encr
   // (rerolls: level-id.count, by commas) and encs (rooms rolled with other settings: level-id~code, by commas, the code as
   // settingsCode makes it) and encl (loot rolled in rooms: level-id.<i or h><times>, by commas, i individual and h hoard,
@@ -88,7 +93,7 @@
     if (s.zone !== d.zone) parts.push(['encz', s.zone]);
     if (s.gang !== d.gang) parts.push(['encg', s.gang]);
     if (s.table !== d.table) parts.push(['enct', s.table]);
-    if (s.types.length) parts.push(['ency', s.types.join(',')]);
+    if (typesInUse(s).length) parts.push(['ency', s.types.join(',')]);
     if (s.env) parts.push(['encv', s.env]);
     const rerolls = Object.entries(enc.rerolls || {}).filter(([k, n]) => /^\d+-\d+$/.test(k) && Number.isInteger(n) && n > 0);
     if (rerolls.length) parts.push(['encr', rerolls.sort(([a], [b]) => byRoomKey(a, b)).map(([k, n]) => `${k}.${n}`).join(',')]);
@@ -148,7 +153,7 @@
     if (s.zone !== d.zone) parts.push(`z${s.zone}`);
     if (s.gang !== d.gang) parts.push(`g${s.gang}`);
     if (s.table !== d.table) parts.push(`t${s.table}`);
-    if (s.types.length) parts.push(`y${s.types.join('_')}`);
+    if (typesInUse(s).length) parts.push(`y${s.types.join('_')}`);
     if (s.env) parts.push(`v${s.env}`);
     return parts.join('.');
   }
@@ -203,7 +208,7 @@
     // encounter it would get from a Wilderness, Dangerous or Treacherous roll).
     const ask = { levels: s.party, difficulty: s.difficulty, area: 'certain', zone: s.zone, gang: s.gang, seed: rollSeedText(dungeon, room, rerolls) };
     if (s.table !== 'coville') ask.table = s.table;
-    if (s.types.length) ask.types = s.types;
+    if (typesInUse(s).length) ask.types = s.types;
     if (s.env) ask.env = s.env;
     let r = E.roll(ask);
     for (let ops = 't'; r.encounter && (!r.encounter.ok || r.encounter.crowded) && ops.length <= 5; ops += 't') r = E.roll({ ...ask, ops });
@@ -392,7 +397,7 @@
     const chance = CHANCES.find((c) => c.id === s.chance) || CHANCES[1];
     const L = ['---', 'type: dungeon-encounters', `seed: ${JSON.stringify(String(dungeon.seed))}`, `party: [${s.party.join(', ')}]`,
       `difficulty: ${(DIFFICULTIES.find((d) => d.id === s.difficulty) || DIFFICULTIES[1]).name}`, `chance: ${chance.name}`, `zone: ${s.zone}`,
-      `table: ${s.table}`, `creature-types: [${s.types.join(', ')}]`, `environment: ${s.env || 'any'}`, '---', ''];
+      `table: ${s.table}`, `creature-types: [${typesInUse(s).join(', ')}]`, `environment: ${s.env || 'any'}`, '---', ''];
     L.push(`# Encounters, dungeon ${dungeon.seed}`, '');
     L.push(`${list.rooms.length} of ${DM.allRooms(dungeon).length} rooms have something (${list.fights} fights, ${list.loot} loot), ${fmt(list.xp)} XP in all. Chance per room: ${chance.odds}.`, '');
     for (const room of list.rooms) {
@@ -433,6 +438,8 @@
   DM.usableRoller = usableRoller;
   DM.rollEncounters = rollEncounters;
   DM.rerollRoom = rerollRoom;
+  DM.ENCOUNTER_RANDOM_TABLE = RANDOM_TABLE;
+  DM.encounterTypesInUse = (settings) => typesInUse(cleanSettings(settings));
   DM.rerollAllEncounters = rerollAll;
   DM.trialEncounterRolls = trialRolls;
   DM.encounterSettingsCode = settingsCode;

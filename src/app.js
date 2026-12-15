@@ -786,13 +786,18 @@
     const gangs = roller ? Object.entries(roller.GANGS).map(([k, g]) => [k, g.name]) : [['kingless', 'The Kingless Company']];
     fill('encZone', zones, encSettings.zone);
     fill('encGang', gangs, encSettings.gang);
-    const tables = roller && roller.TABLES ? Object.entries(roller.TABLES).map(([k, t]) => [k, t.name]) : [['coville', 'Coville overland']];
+    // (Random monsters, which has no theme, first: then the themes)
+    const tables = roller && roller.TABLES ? Object.entries(roller.TABLES).map(([k, t]) => [k, t.name]).sort(([a], [b]) => (b === DM.ENCOUNTER_RANDOM_TABLE) - (a === DM.ENCOUNTER_RANDOM_TABLE)) : [['coville', 'Coville overland']];
     fill('encTable', tables, encSettings.table);
     const envs = roller && roller.ENVIRONMENTS ? roller.ENVIRONMENTS : ['underdark'];
     fill('encEnv', [['', 'Any'], ...envs.map((k) => [k, k.charAt(0).toUpperCase() + k.slice(1)])], encSettings.env);
     if (roller && roller.TABLES && roller.TABLES[encSettings.table]) $('encTable').title = roller.TABLES[encSettings.table].text;
-    // the creature types: the roller's list (none ticked means every type)
+    // the creature types: the roller's list (none ticked means every type). Only Random monsters uses them: a theme picks
+    // its own creatures, so with one the chips are locked (kept as they are, for when Random monsters is picked again)
     const types = roller && roller.CREATURE_TYPES ? roller.CREATURE_TYPES : ENC_TYPES;
+    const locked = encSettings.table !== DM.ENCOUNTER_RANDOM_TABLE;
+    $('encTypesGroup').classList.toggle('locked', locked);
+    $('encTypesGroup').title = locked ? 'The theme picks its own creatures. Choose Random monsters to pick creature types.' : '';
     const box = $('encTypes');
     box.textContent = '';
     for (const t of [...new Set([...types, ...encSettings.types])]) {
@@ -802,6 +807,7 @@
       input.type = 'checkbox';
       input.value = t;
       input.checked = encSettings.types.includes(t);
+      input.disabled = locked;
       input.addEventListener('change', readEncounterSettings);
       const body = document.createElement('span');
       body.className = 'chip-body';

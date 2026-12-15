@@ -1122,8 +1122,10 @@ console.log('== encounters');
       const err = toolError(() => tools.roll_encounters.run({ picture: false, ...args }));
       if (!err || !want.test(err.message)) fail('encounters', `${JSON.stringify(args)} should be refused (${want}), got ${err}`);
     }
-    const crypt = tools.roll_encounters.run({ encounters: { table: 'crypt', types: ['undead'], chance: 'certain' }, picture: false }).text;
-    if (!/table crypt, only undead creatures/.test(crypt)) fail('encounters', 'the description should name the table and the types');
+    const crypt = tools.roll_encounters.run({ encounters: { table: 'random', types: ['undead'], chance: 'certain' }, picture: false }).text;
+    if (!/table random, only undead creatures/.test(crypt)) fail('encounters', 'the description should name the table and the types');
+    const themed = tools.roll_encounters.run({ encounters: { table: 'crypt', types: ['beast'], chance: 'certain' }, picture: false }).text;
+    if (!/table crypt\. /.test(themed) || /only beast/.test(themed)) fail('encounters', 'with a theme the creature types are not used, nor named');
     for (const [enc, want] of [[{ table: 'moon' }, /not one of the roller's tables/], [{ types: ['dinosaur'] }, /Not a creature type/]]) {
       const err = toolError(() => tools.roll_encounters.run({ encounters: enc, picture: false }));
       if (!err || !want.test(err.message)) fail('encounters', `${JSON.stringify(enc)} should be refused (${want}), got ${err}`);

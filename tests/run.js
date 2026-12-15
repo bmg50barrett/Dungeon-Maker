@@ -4828,10 +4828,14 @@ console.log('== statistics');
   if (!back || JSON.stringify(back.settings) !== JSON.stringify(DM.cleanEncounterSettings(on)) || JSON.stringify(back.rerolls) !== '{"1-0":1,"1-3":2}') fail('encounters', `link read back wrong: ${JSON.stringify(back)}`);
   const junk = DM.decodeShare('v=2&seed=5&enc=1&encp=0-99&encd=x&enca=q&encz=Bad Zone&encr=1-1.x,zz').encounters;
   if (!junk || JSON.stringify(junk.settings) !== JSON.stringify({ ...DM.encounterDefaults(), on: true }) || Object.keys(junk.rerolls).length) fail('encounters', `bad values in a link should fall back: ${JSON.stringify(junk)}`);
-  const themed = DM.encodeShare({ params: { seed: 5 }, encounters: { settings: { on: true, table: 'crypt', types: ['undead', 'ooze'] } } });
-  if (!themed.endsWith('&enc=1&enct=crypt&ency=ooze,undead')) fail('encounters', `table and types in a link: ${themed}`);
+  const themed = DM.encodeShare({ params: { seed: 5 }, encounters: { settings: { on: true, table: 'random', types: ['undead', 'ooze'] } } });
+  if (!themed.endsWith('&enc=1&enct=random&ency=ooze,undead')) fail('encounters', `table and types in a link: ${themed}`);
   const themedBack = DM.decodeShare(themed).encounters.settings;
-  if (themedBack.table !== 'crypt' || themedBack.types.join() !== 'ooze,undead') fail('encounters', `table and types read back wrong: ${JSON.stringify(themedBack)}`);
+  if (themedBack.table !== 'random' || themedBack.types.join() !== 'ooze,undead') fail('encounters', `table and types read back wrong: ${JSON.stringify(themedBack)}`);
+  // a theme picks its own creatures: the creature types are not used, nor put in a link
+  const crypt = DM.encodeShare({ params: { seed: 5 }, encounters: { settings: { on: true, table: 'crypt', types: ['undead'] } } });
+  if (!crypt.endsWith('&enc=1&enct=crypt')) fail('encounters', `creature types with a theme should not be in a link: ${crypt}`);
+  if (DM.encounterTypesInUse({ table: 'crypt', types: ['undead'] }).length || DM.encounterTypesInUse({ table: 'random', types: ['undead'] }).join() !== 'undead') fail('encounters', 'creature types are used only with Random monsters');
   const env = DM.decodeShare(DM.encodeShare({ params: { seed: 5 }, encounters: { settings: { on: true, table: 'wilds', env: 'swamp' } } })).encounters.settings;
   if (env.env !== 'swamp' || env.table !== 'wilds') fail('encounters', `environment in a link read back wrong: ${JSON.stringify(env)}`);
   if (DM.decodeShare('v=2&seed=5').encounters !== null) fail('encounters', 'a link without enc=1 has no encounters');
@@ -4879,12 +4883,12 @@ console.log('== statistics');
     DM.rollEncounters(stub, d, { settings: base });
     const room = DM.allRooms(d)[2];
     const k = DM.encounterRoomKey(room);
-    const other = { ...base, party: [7, 7], table: 'crypt', types: ['undead', 'ooze'], env: 'swamp', zone: 'my_zone' };
+    const other = { ...base, party: [7, 7], table: 'random', types: ['undead', 'ooze'], env: 'swamp', zone: 'my_zone' };
     DM.rerollRoom(stub, d, room, other);
     if (!d.encounters.rooms || !DM.sameEncounterSettings(d.encounters.rooms[k], other)) fail('encounters', `a room rerolled with other settings should keep them: ${JSON.stringify(d.encounters)}`);
     if (!room.encounter.code.startsWith('C1.7-7.')) fail('encounters', 'the room was not rolled with its own settings');
     const text2 = DM.encodeShare({ params: d.params, encounters: d.encounters });
-    if (!text2.includes(`&encs=${k}~p7-7.dh.ac.zmy_zone.tcrypt.yooze_undead.vswamp`)) fail('encounters', `a room's own settings in a link: ${text2}`);
+    if (!text2.includes(`&encs=${k}~p7-7.dh.ac.zmy_zone.trandom.yooze_undead.vswamp`)) fail('encounters', `a room's own settings in a link: ${text2}`);
     const link = DM.decodeShare(text2);
     const replay = make();
     DM.rollEncounters(stub, replay, link.encounters);
@@ -4960,8 +4964,8 @@ console.log('== statistics');
     }
     console.log(`  real roller (${real}): ${list.rooms.length} rooms, ${list.fights} fights, ${list.loot} loot, ${list.xp} XP`);
     // a dungeon table and a creature-type filter: every creature keeps to the types, and a room that fit nothing was rolled again
-    if (E.TABLES && E.TABLES.crypt) {
-      DM.rollEncounters(E, d, { settings: { ...on, chance: 'certain', zone: 'neutral', table: 'crypt', types: ['undead'] } });
+    if (E.TABLES && E.TABLES.random) {
+      DM.rollEncounters(E, d, { settings: { ...on, chance: 'certain', zone: 'neutral', table: 'random', types: ['undead'] } });
       const cats = new Map(E.catalog.map((m) => [m.name, m.type]));
       let fits = 0;
       for (const r of DM.allRooms(d)) {
@@ -4969,10 +4973,10 @@ console.log('== statistics');
         if (!e || !e.creatures) continue;
         if (e.ok) fits++;
         for (const c of e.creatures) if (cats.has(c.name) && cats.get(c.name) !== 'undead') fail('real roller', `room ${DM.roomTag(r)} has ${c.name}, not undead`);
-        if (E.roll(e.code).summary !== e.summary) fail('real roller', `room ${DM.roomTag(r)}: its crypt seed code does not replay`);
+        if (E.roll(e.code).summary !== e.summary) fail('real roller', `room ${DM.roomTag(r)}: its Random monsters seed code does not replay`);
       }
-      if (fits < DM.allRooms(d).length * 0.8) fail('real roller', `only ${fits} of ${DM.allRooms(d).length} crypt rooms fit the budget`);
-      console.log(`  crypt table, undead only: ${fits} of ${DM.allRooms(d).length} rooms fit`);
+      if (fits < DM.allRooms(d).length * 0.8) fail('real roller', `only ${fits} of ${DM.allRooms(d).length} Random monsters rooms fit the budget`);
+      console.log(`  Random monsters, undead only: ${fits} of ${DM.allRooms(d).length} rooms fit`);
     }
   } else console.log('  no copy of the encounter roller found beside this repo: checked with a stand-in only');
 }
