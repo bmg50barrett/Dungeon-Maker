@@ -814,21 +814,17 @@
     rollerReady(E);
   });
 
-  /** Fill the dropdowns: difficulty and chance are this page's; the zones and gangs are the roller's own lists. */
+  /** Fill the dropdowns: difficulty and chance are this page's; the tables and environments are the roller's own lists. */
   function fillEncounterChoices() {
     const fill = (id, items, value) => {
       const sel = $(id);
       sel.textContent = '';
       for (const [v, text] of items) sel.add(new Option(text, v));
-      if (!items.some(([v]) => v === value)) sel.add(new Option(value, value)); // (a zone this roller does not know is kept)
+      if (!items.some(([v]) => v === value)) sel.add(new Option(value, value)); // (a table this roller does not know is kept)
       sel.value = value;
     };
     fill('encDifficulty', DM.ENCOUNTER_DIFFICULTIES.map((x) => [x.id, x.name]), encSettings.difficulty);
     fill('encChance', DM.ENCOUNTER_CHANCES.map((x) => [x.id, x.id === 'certain' ? 'Every room' : x.odds]), encSettings.chance);
-    const zones = roller ? Object.entries(roller.ZONES).map(([k, z]) => [k, z.name]) : [['neutral', 'Neutral']];
-    const gangs = roller ? Object.entries(roller.GANGS).map(([k, g]) => [k, g.name]) : [['kingless', 'The Kingless Company']];
-    fill('encZone', zones, encSettings.zone);
-    fill('encGang', gangs, encSettings.gang);
     // (Random monsters, which has no theme, first: then the themes)
     const tables = roller && roller.TABLES ? Object.entries(roller.TABLES).map(([k, t]) => [k, t.name]).sort(([a], [b]) => (b === DM.ENCOUNTER_RANDOM_TABLE) - (a === DM.ENCOUNTER_RANDOM_TABLE)) : [['coville', 'Coville overland']];
     fill('encTable', tables, encSettings.table);
@@ -870,7 +866,6 @@
     $('encParty').value = encSettings.party.join(', ');
     $('encParty').removeAttribute('aria-invalid');
     fillEncounterChoices();
-    $('encGangField').hidden = encSettings.zone !== 'bandits';
     $('encounterSettings').setAttribute('aria-disabled', String(!encSettings.on));
   }
 
@@ -933,7 +928,9 @@
     if (!party) return;
     $('encParty').removeAttribute('aria-invalid');
     const types = [...$('encTypes').querySelectorAll('input:checked')].map((i) => i.value);
-    encSettings = DM.cleanEncounterSettings({ on: $('encOn').checked, party, difficulty: $('encDifficulty').value, chance: $('encChance').value, zone: $('encZone').value, gang: $('encGang').value, table: $('encTable').value, types, env: $('encEnv').value });
+    // (no faction zone: rooms are rolled as in a neutral one. A zone from an older link stays with the rolls it made, not new ones)
+    const usual = DM.encounterDefaults();
+    encSettings = DM.cleanEncounterSettings({ on: $('encOn').checked, party, difficulty: $('encDifficulty').value, chance: $('encChance').value, zone: usual.zone, gang: usual.gang, table: $('encTable').value, types, env: $('encEnv').value });
     const d = DM.current;
     const switched = !!(d && (encSettings.on ? !d.encounters : d.encounters));
     showEncounterSettings();
@@ -958,7 +955,7 @@
     e.preventDefault();
     readEncounterSettings();
   });
-  for (const id of ['encDifficulty', 'encChance', 'encZone', 'encGang', 'encTable', 'encEnv']) $(id).addEventListener('change', readEncounterSettings);
+  for (const id of ['encDifficulty', 'encChance', 'encTable', 'encEnv']) $(id).addEventListener('change', readEncounterSettings);
 
   const linkText = (text, href) => {
     const a = document.createElement('a');

@@ -1118,7 +1118,7 @@ console.log('== encounters');
     if (!/^Room 2-3: /.test(re)) fail('encounters', `a reroll should say what the room has now: ${re.slice(0, 100)}`);
     const roomText = (text, tag) => text.split('\n').slice(text.split('\n').findIndex((l) => l.startsWith(`Room ${tag}:`)), undefined).join('\n').split(/\nRoom /)[0];
     if (roomText(re, '1-3') !== roomText(made, '1-3')) fail('encounters', 'a reroll of 2-3 changed room 1-3');
-    for (const [args, want] of [[{ reroll: ['99'] }, /no room 99/], [{ encounters: { zone: 'moon' } }, /not one of the roller's zones/], [{ encounters: { party: [0] } }, /party/], [{ encounters: { color: 1 } }, /has no "color"/], [{}, /Give "encounters"/]]) {
+    for (const [args, want] of [[{ reroll: ['99'] }, /no room 99/], [{ encounters: { zone: 'moon' } }, /has no "zone"/], [{ encounters: { party: [0] } }, /party/], [{ encounters: { color: 1 } }, /has no "color"/], [{}, /Give "encounters"/]]) {
       const err = toolError(() => tools.roll_encounters.run({ picture: false, ...args }));
       if (!err || !want.test(err.message)) fail('encounters', `${JSON.stringify(args)} should be refused (${want}), got ${err}`);
     }

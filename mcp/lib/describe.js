@@ -198,7 +198,7 @@ function encounterSummary(d) {
   const s = root.encounters.settings;
   const list = dm.encounterList(root);
   const chance = dm.ENCOUNTER_CHANCES.find((c) => c.id === s.chance);
-  return `Encounters (the Encounter Roller): a party of ${s.party.length} (levels ${s.party.join(', ')}), ${s.difficulty}, ${chance ? chance.odds : s.chance} chance a room has something, zone ${s.zone}${s.zone === 'bandits' ? ` (${s.gang})` : ''}, table ${s.table}${s.env ? `, ${s.env}` : ''}${dm.encounterTypesInUse(s).length ? `, only ${s.types.join(' and ')} creatures` : ''}. ` +
+  return `Encounters (the Encounter Roller): a party of ${s.party.length} (levels ${s.party.join(', ')}), ${s.difficulty}, ${chance ? chance.odds : s.chance} chance a room has something, ${s.zone !== 'neutral' ? `zone ${s.zone}${s.zone === 'bandits' ? ` (${s.gang})` : ''}, ` : ''}table ${s.table}${s.env ? `, ${s.env}` : ''}${dm.encounterTypesInUse(s).length ? `, only ${s.types.join(' and ')} creatures` : ''}. ` +
     `${list.rooms.length} of ${dm.allRooms(root).length} rooms have something: ${list.fights} fights and ${list.loot} finds of loot, ${list.xp} XP in all. Each is listed under its room; roll_encounters changes them.`;
 }
 

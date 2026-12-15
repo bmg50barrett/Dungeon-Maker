@@ -552,7 +552,7 @@ legend and the picture's key).
   browser keeps it and uses it first from then on. Without the roller, everything else works as before. The settings are kept, and a dungeon that already has encounters still shows them.
 - **Settings** (the Encounters column): Encounters in rooms (on or off; off to start with), Party levels (one per character, like `3, 3, 4`),
   Difficulty (Low, Moderate, High, by the 2024 XP budgets), Chance per room (1 in 6, 1 in 3, 1 in 2, or every room: the
-  roller's Wilderness, Dangerous, Treacherous and Certain checks), the roller's Faction zone (and Bandit gang), **Theme** (the
+  roller's Wilderness, Dangerous, Treacherous and Certain checks), **Theme** (the
   roller's 2d6 table: **Random monsters**, which has no theme, its Coville overland table, or one made for dungeons: Crypt
   or tomb, Underdark caverns, Bandit hideout, Fiendish temple, Monster lair, Arcane vault, or Wilds, which draws on every
   creature), **Environment** (where the creatures live: the roller's filtered themes keep to it) and **Creature types**
@@ -584,7 +584,7 @@ legend and the picture's key).
   (`room.encounter.treasure`), and in share links (`encl`: `level-id.<i or h><times>`, by commas).
 
 The link keys are `enc=1` (on), then only what is not the starting value: `encp` (party, like `5-5-5-4`), `encd`
-(`l`, `m`, `h`), `enca` (`w`, `d`, `t`, `c`), `encz` (zone), `encg` (gang), `enct` (table), `ency` (creature types, by
+(`l`, `m`, `h`), `enca` (`w`, `d`, `t`, `c`), `encz` (zone) and `encg` (gang) (only in links from before the Faction zone choice was taken out: rooms are now rolled as in a neutral zone, and those links still bring back the rolls they made), `enct` (table), `ency` (creature types, by
 commas, only with `enct=random`), `encv` (environment), `encs` (rooms rolled with other settings than the dungeon's: `level-id~code` by commas, the code
 like `p5-5.dh.tcrypt.yundead`: p party, d difficulty, a chance, z zone, g gang, t table, y types by `_`, v environment) and
 `encr` (rerolls, `level-id.count` by commas,
@@ -690,7 +690,7 @@ the map, then writes the content for each room by the numbers printed on it.
 | `describe_dungeon` | The description alone: each room by its number on the map, with its shape, size in feet and place on the map, its doors and what they lead to. |
 | `edit_dungeon` | A list of edits: change a door (door, locked, secret, no door), add or remove one, draw a hallway through some squares, delete a stretch of hallway, add and remove entrances, renumber and name rooms, draw, move and delete rooms, and (several levels) add, move and remove stairs. The rules are Edit mode's. |
 | `regenerate_level` | For a dungeon of several levels: builds one `level` again (from a random `seed`, or the one given) and leaves the others as they are, keeping the stairs that still fit. Answers with the new description and picture. |
-| `roll_encounters` | Encounters in the rooms from [Encounter Roller](https://github.com/bmg50barrett/duckweeds-encounter-roller) (see Encounters above): `encounters` (`party`, `difficulty`, `chance`, `zone`, `gang`, `table`, `env`, `types`) rolls every room, `reroll` (room numbers like `"5"` or `"2-5"`) rolls those again, `off` takes them away. `generate_dungeon` takes `encounters` too. The description then lists each room's creatures, XP, who spots who and roller seed code. The server finds the roller at `ENCOUNTER_ROLLER` (the path of its `dist/encounters.js`, set in the `"env"` of the server entry) or in a `duckweeds-encounter-roller` folder beside this app's folder. |
+| `roll_encounters` | Encounters in the rooms from [Encounter Roller](https://github.com/bmg50barrett/duckweeds-encounter-roller) (see Encounters above): `encounters` (`party`, `difficulty`, `chance`, `table`, `env`, `types`; rooms are rolled as in the roller's neutral faction zone) rolls every room, `reroll` (room numbers like `"5"` or `"2-5"`) rolls those again, `off` takes them away. `generate_dungeon` takes `encounters` too. The description then lists each room's creatures, XP, who spots who and roller seed code. The server finds the roller at `ENCOUNTER_ROLLER` (the path of its `dist/encounters.js`, set in the `"env"` of the server entry) or in a `duckweeds-encounter-roller` folder beside this app's folder. |
 | `undo_edit` | Takes back the last change made with `edit_dungeon` or `regenerate_level` (it can be called again to go further back). Answers with what was undone, the new description and picture. |
 | `redo_edit` | Makes a change again that `undo_edit` took back. A new edit after an undo ends what could be redone. |
 | `draw_map` | The picture alone, with the legend, grid, room numbers, number position and colors as chosen. For a dungeon of several levels, `level` draws just that one (the default is all, one above the other). |
