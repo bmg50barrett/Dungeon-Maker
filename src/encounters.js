@@ -33,14 +33,32 @@
   ];
 
   /**
-   * The settings a page starts with: off, a party of four at level 3, Moderate, a 1 in 3 chance per room, no faction, the
-   * roller's Wilderness table and every creature type. `table` is one of the roller's tables (crypt,
-   * underdark, ...); `types` keeps encounters to those creature types (none: every type); `env` is an environment (a
-   * habitat such as underdark or swamp) that the roller's filtered themes keep to ('' for any). `habitats`: rolls use the
+   * The settings a page starts with: off, a party of four at level 3, any difficulty, a 1 in 3 chance per room, no faction,
+   * the roller's Random encounter table (group shapes, as in its Single encounter mode) and every creature type and habitat.
+   * `difficulty` is one difficulty id or several joined by + (each room picks one of them, from its own seed); `table` is one
+   * of the roller's tables (shapes, crypt, underdark, ...); `types` keeps encounters to those creature types (none: every
+   * type); `env` is a habitat such as underdark, or several joined by + (any of them), ('' for any). `habitats`: rolls use the
    * roller's filled-in habitats (for creatures D&D Beyond lists none for); false for links from before link version 5 (see
    * share.js HABITATS_FROM) and rooms rolled without them, so they roll what they rolled.
    */
-  const ENCOUNTER_DEFAULTS = Object.freeze({ on: false, party: [3, 3, 3, 3], difficulty: 'moderate', chance: 'dangerous', zone: 'neutral', gang: 'kingless', table: 'wilds', types: [], env: '', habitats: true });
+  const ENCOUNTER_DEFAULTS = Object.freeze({ on: false, party: [3, 3, 3, 3], difficulty: 'low+moderate+high', chance: 'dangerous', zone: 'neutral', gang: 'kingless', table: 'shapes', types: [], env: '', habitats: true });
+  // The difficulty a link (or a room's settings code) means when it names none: Moderate, the starting difficulty before
+  // several could be picked. Kept so every older link rolls the same rooms.
+  const LINK_DIFFICULTY = 'moderate';
+  /** A difficulty (one id, or several joined by +) in Low, Moderate, High order, or null if any part is not one. */
+  function cleanDifficulty(v) {
+    if (typeof v !== 'string') return null;
+    const want = v.split('+');
+    if (!want.length || want.some((x) => !DIFFICULTIES.some((d) => d.id === x))) return null;
+    return DIFFICULTIES.filter((d) => want.includes(d.id)).map((d) => d.id).join('+');
+  }
+  const difficultyKeys = (v) => v.split('+').map((id) => DIFFICULTIES.find((x) => x.id === id).key).join('');
+  /** The difficulty that link keys (like m, or lh) name, or Moderate when they are not valid (as before several could be picked). */
+  const difficultyFromKeys = (keys) => {
+    const ids = [...String(keys)].map((k) => (DIFFICULTIES.find((x) => x.key === k) || {}).id);
+    return ids.length && ids.every(Boolean) ? cleanDifficulty(ids.join('+')) : LINK_DIFFICULTY;
+  };
+  const ENV_RE = /^[a-z]{2,20}(\+[a-z]{2,20}){0,19}$/;
   // The table a link (or a room's settings code) means when it names none: the roller's Countryside table (key coville), the
   // starting table before Wilderness. Kept so every older link rolls the same rooms; a link names any other table.
   const LINK_TABLE = 'coville';
@@ -48,23 +66,25 @@
   const TYPE_RE = /^[a-z]{2,20}$/;
 
   const NAME_RE = /^[a-z][a-z0-9_-]{0,23}$/;
-  // The roller's Random monsters table: no theme, so the creature types are the player's to pick. Any other table (theme)
-  // picks its own creatures, and the creature types are kept in the settings but not used.
+  // The roller's Random monsters and Random encounter (group shapes) tables: no theme, so the creature types are the player's
+  // to pick. Any other table (theme, from an older link) picks its own creatures, and the creature types are kept in the
+  // settings but not used.
   const RANDOM_TABLE = 'random';
-  /** The creature types a roll with these (clean) settings keeps to: none (every type) unless the table is Random monsters. */
-  const typesInUse = (s) => (s.table === RANDOM_TABLE ? s.types : []); // a zone or gang key (the lists themselves are the roller's)
+  const SHAPES_TABLE = 'shapes';
+  /** The creature types a roll with these (clean) settings keeps to: none (every type) unless the table has no theme. */
+  const typesInUse = (s) => (s.table === RANDOM_TABLE || s.table === SHAPES_TABLE ? s.types : []); // a zone or gang key (the lists themselves are the roller's)
 
   /** Settings cleaned up: anything missing or not valid takes its starting value. */
   function cleanSettings(s = {}) {
     const out = encounterDefaults();
     if (s.on === true) out.on = true;
     if (Array.isArray(s.party) && s.party.length >= 1 && s.party.length <= 12 && s.party.every((n) => Number.isInteger(n) && n >= 1 && n <= 20)) out.party = s.party.slice();
-    if (DIFFICULTIES.some((d) => d.id === s.difficulty)) out.difficulty = s.difficulty;
+    if (cleanDifficulty(s.difficulty)) out.difficulty = cleanDifficulty(s.difficulty);
     if (CHANCES.some((c) => c.id === s.chance)) out.chance = s.chance;
     if (typeof s.zone === 'string' && NAME_RE.test(s.zone)) out.zone = s.zone;
     if (typeof s.gang === 'string' && NAME_RE.test(s.gang)) out.gang = s.gang;
     if (typeof s.table === 'string' && NAME_RE.test(s.table)) out.table = s.table;
-    if (typeof s.env === 'string' && (s.env === '' || TYPE_RE.test(s.env))) out.env = s.env;
+    if (typeof s.env === 'string' && (s.env === '' || ENV_RE.test(s.env))) out.env = [...new Set(s.env.split('+'))].filter(Boolean).sort().join('+');
     if (Array.isArray(s.types) && s.types.length <= 20 && s.types.every((t) => typeof t === 'string' && TYPE_RE.test(t))) out.types = [...new Set(s.types)].sort();
     if (s.habitats === false) out.habitats = false;
     return out;
@@ -94,7 +114,7 @@
     const d = ENCOUNTER_DEFAULTS;
     const parts = [['enc', '1']];
     if (s.party.join('-') !== d.party.join('-')) parts.push(['encp', s.party.join('-')]);
-    if (s.difficulty !== d.difficulty) parts.push(['encd', DIFFICULTIES.find((x) => x.id === s.difficulty).key]);
+    if (s.difficulty !== LINK_DIFFICULTY) parts.push(['encd', difficultyKeys(s.difficulty)]);
     if (s.chance !== d.chance) parts.push(['enca', CHANCES.find((x) => x.id === s.chance).key]);
     if (s.zone !== d.zone) parts.push(['encz', s.zone]);
     if (s.gang !== d.gang) parts.push(['encg', s.gang]);
@@ -118,7 +138,7 @@
     const party = q.get('encp');
     if (party !== null) s.party = parseParty(party);
     const pick = (list, key) => (list.find((x) => x.key === key) || {}).id;
-    if (q.get('encd') !== null) s.difficulty = pick(DIFFICULTIES, q.get('encd'));
+    s.difficulty = q.get('encd') !== null ? difficultyFromKeys(q.get('encd')) : LINK_DIFFICULTY;
     if (q.get('enca') !== null) s.chance = pick(CHANCES, q.get('enca'));
     if (q.get('encz') !== null) s.zone = q.get('encz');
     if (q.get('encg') !== null) s.gang = q.get('encg');
@@ -134,7 +154,7 @@
     const out = { settings: cleanSettings(s), rerolls };
     const rooms = {};
     for (const item of String(q.get('encs') || '').split(',')) {
-      const m = /^(\d{1,2}-\d{1,4})~([a-z0-9_.-]{0,200})$/.exec(item);
+      const m = /^(\d{1,2}-\d{1,4})~([a-z0-9_.+-]{0,400})$/.exec(item);
       if (m) rooms[m[1]] = parseSettingsCode(m[2]);
     }
     if (Object.keys(rooms).length) out.rooms = rooms;
@@ -156,7 +176,7 @@
     const d = ENCOUNTER_DEFAULTS;
     const parts = [];
     if (s.party.join('-') !== d.party.join('-')) parts.push(`p${s.party.join('-')}`);
-    if (s.difficulty !== d.difficulty) parts.push(`d${DIFFICULTIES.find((x) => x.id === s.difficulty).key}`);
+    if (s.difficulty !== LINK_DIFFICULTY) parts.push(`d${difficultyKeys(s.difficulty)}`);
     if (s.chance !== d.chance) parts.push(`a${CHANCES.find((x) => x.id === s.chance).key}`);
     if (s.zone !== d.zone) parts.push(`z${s.zone}`);
     if (s.gang !== d.gang) parts.push(`g${s.gang}`);
@@ -168,13 +188,13 @@
   }
   /** The settings a code from settingsCode names (switched on). What is not valid takes its starting value. */
   function parseSettingsCode(code) {
-    const s = { on: true, table: LINK_TABLE };
+    const s = { on: true, table: LINK_TABLE, difficulty: LINK_DIFFICULTY };
     const pick = (list, key) => (list.find((x) => x.key === key) || {}).id;
     for (const part of String(code || '').split('.').filter(Boolean)) {
       const v = part.slice(1);
       switch (part[0]) {
         case 'p': s.party = parseParty(v); break;
-        case 'd': s.difficulty = pick(DIFFICULTIES, v); break;
+        case 'd': s.difficulty = difficultyFromKeys(v); break;
         case 'a': s.chance = pick(CHANCES, v); break;
         case 'z': s.zone = v; break;
         case 'g': s.gang = v; break;
@@ -203,6 +223,18 @@
   /** The text a room's roll is seeded from: the dungeon's seed, the room, and how many times it has been rerolled. */
   const rollSeedText = (dungeon, room, rerolls = 0) => `${dungeon.seed}|encounter|${roomKey(room)}|${rerolls}`;
 
+  /**
+   * The difficulty a room is rolled at: the settings' one, or with several, one of them picked from the room's own seed text
+   * (so a room keeps its pick, and a reroll picks again).
+   */
+  function roomDifficulty(s, dungeon, room, rerolls) {
+    const list = s.difficulty.split('+');
+    if (list.length === 1) return list[0];
+    let h = 2166136261; // (FNV-1a)
+    for (const ch of `${rollSeedText(dungeon, room, rerolls)}|difficulty`) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
+    return list[h % list.length];
+  }
+
   /** Is E a roller this app can use? */
   const usableRoller = (E) => !!E && typeof E.roll === 'function' && typeof E.hashSeed === 'function';
 
@@ -216,7 +248,7 @@
     // Rolled as the roller's single encounter (a Certain area, no hex), so its seed code opens in Single encounter mode; the
     // room's chance is then the same d6 the roll starts with, against the chance's number (so a room gets the same
     // encounter it would get from a Wilderness, Dangerous or Treacherous roll).
-    const ask = { levels: s.party, difficulty: s.difficulty, area: 'certain', zone: s.zone, gang: s.gang, seed: rollSeedText(dungeon, room, rerolls) };
+    const ask = { levels: s.party, difficulty: roomDifficulty(s, dungeon, room, rerolls), area: 'certain', zone: s.zone, gang: s.gang, seed: rollSeedText(dungeon, room, rerolls) };
     if (s.table !== 'coville') ask.table = s.table;
     if (typesInUse(s).length) ask.types = s.types;
     if (s.env) ask.env = s.env;
@@ -407,8 +439,8 @@
     const s = enc ? enc.settings : encounterDefaults();
     const chance = CHANCES.find((c) => c.id === s.chance) || CHANCES[1];
     const L = ['---', 'type: dungeon-encounters', `seed: ${JSON.stringify(String(dungeon.seed))}`, `party: [${s.party.join(', ')}]`,
-      `difficulty: ${(DIFFICULTIES.find((d) => d.id === s.difficulty) || DIFFICULTIES[1]).name}`, `chance: ${chance.name}`, ...(s.zone !== 'neutral' ? [`zone: ${s.zone}`] : []),
-      `table: ${s.table}`, `creature-types: [${typesInUse(s).join(', ')}]`, `environment: ${s.env || 'any'}`, '---', ''];
+      `difficulty: ${s.difficulty.split('+').map((id) => DIFFICULTIES.find((d) => d.id === id).name).join(', ')}`, `chance: ${chance.name}`, ...(s.zone !== 'neutral' ? [`zone: ${s.zone}`] : []),
+      `table: ${s.table}`, `creature-types: [${typesInUse(s).join(', ')}]`, `habitat: ${s.env ? s.env.split('+').join(', ') : 'any'}`, '---', ''];
     L.push(`# Encounters, dungeon ${dungeon.seed}`, '');
     L.push(`${list.rooms.length} of ${DM.allRooms(dungeon).length} rooms have something (${list.fights} fights, ${list.loot} loot), ${fmt(list.xp)} XP in all. Chance per room: ${chance.odds}.`, '');
     for (const room of list.rooms) {
@@ -451,6 +483,8 @@
   DM.rollEncounters = rollEncounters;
   DM.rerollRoom = rerollRoom;
   DM.ENCOUNTER_RANDOM_TABLE = RANDOM_TABLE;
+  DM.ENCOUNTER_SHAPES_TABLE = SHAPES_TABLE;
+  DM.ENCOUNTER_LINK_DIFFICULTY = LINK_DIFFICULTY;
   DM.encounterTypesInUse = (settings) => typesInUse(cleanSettings(settings));
   DM.rerollAllEncounters = rerollAll;
   DM.trialEncounterRolls = trialRolls;

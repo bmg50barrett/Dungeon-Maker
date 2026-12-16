@@ -368,27 +368,27 @@
                 <input id="encParty" type="text" value="3, 3, 3, 3" aria-describedby="encPartyHint" autocomplete="off">
                 <p class="tip" role="tooltip" id="encPartyHint">One level per character, like 3, 3, 4 (up to 12)</p>
               </div>
-              <div class="field select-field">
-                <label for="encDifficulty">Difficulty</label>
-                <select id="encDifficulty"></select>
-              </div>
+              <fieldset class="field chip-group" id="encDiffGroup" aria-describedby="encDiffHint">
+                <legend><span>Difficulty</span><span class="legend-links"><button type="button" class="link-btn" id="encDiffAll">All</button> <button type="button" class="link-btn" id="encDiffNone">None</button></span></legend>
+                <div class="chips" id="encDiffs"></div>
+                <p class="tip" role="tooltip" id="encDiffHint">Each room picks one of the difficulties that are on</p>
+                <p class="need-one" id="need-encDiffs" hidden>At least 1 difficulty must be selected.</p>
+              </fieldset>
               <div class="field select-field">
                 <label for="encChance">Chance per room</label>
                 <select id="encChance"></select>
               </div>
-              <div class="field select-field">
-                <label for="encTable">Theme</label>
-                <select id="encTable" aria-describedby="encTableHint"></select>
-                <p class="tip" role="tooltip" id="encTableHint">The roller's 2d6 table</p>
-              </div>
-              <div class="field select-field">
-                <label for="encEnv">Environment</label>
-                <select id="encEnv" aria-describedby="encEnvHint"></select>
-                <p class="tip" role="tooltip" id="encEnvHint">Where the creatures live</p>
-              </div>
-              <fieldset class="field chip-group" id="encTypesGroup">
-                <legend><span>Creature types <span class="optional" id="encTypesCount">(none: any type)</span></span><span class="legend-links"><button type="button" class="link-btn" id="encTypesAll">All</button> <button type="button" class="link-btn" id="encTypesNone">None</button></span></legend>
+              <fieldset class="field chip-group" id="encEnvGroup" aria-describedby="encEnvHint">
+                <legend><span>Habitats <span class="optional" id="encEnvCount"></span></span><span class="legend-links"><button type="button" class="link-btn" id="encEnvAll">All</button> <button type="button" class="link-btn" id="encEnvNone">None</button></span></legend>
+                <div class="chips" id="encEnvs"></div>
+                <p class="tip" role="tooltip" id="encEnvHint">Where the creatures live: rooms roll creatures from any habitat that is on</p>
+                <p class="need-one" id="need-encEnvs" hidden>At least 1 habitat must be selected.</p>
+              </fieldset>
+              <fieldset class="field chip-group" id="encTypesGroup" aria-describedby="encTypesHint">
+                <legend><span>Creature types <span class="optional" id="encTypesCount"></span></span><span class="legend-links"><button type="button" class="link-btn" id="encTypesAll">All</button> <button type="button" class="link-btn" id="encTypesNone">None</button></span></legend>
                 <div class="chips" id="encTypes"></div>
+                <p class="tip" role="tooltip" id="encTypesHint">Rooms roll only creatures of the types that are on</p>
+                <p class="need-one" id="need-encTypes" hidden>At least 1 creature type must be selected.</p>
               </fieldset>
               <p class="hint encounter-note" id="encNote" role="status" aria-live="polite"></p>
             </div>

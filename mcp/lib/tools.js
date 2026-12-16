@@ -82,11 +82,11 @@ const ENCOUNTERS = {
     'They never change the map. Give the object (even {}) to switch them on; every field is optional.',
   properties: {
     party: { type: 'array', items: { type: 'integer', minimum: 1, maximum: 20 }, minItems: 1, maxItems: 12, description: 'Character levels, one per character (default [3, 3, 3, 3]).' },
-    difficulty: { type: 'string', enum: ['low', 'moderate', 'high'], description: 'Encounter difficulty by the 2024 XP budgets (default moderate).' },
+    difficulty: { type: 'string', description: 'Encounter difficulty by the 2024 XP budgets: low, moderate or high, or several joined by + in that order, such as "low+high", and each room picks one of them (default "low+moderate+high").' },
     chance: { type: 'string', enum: ['wilderness', 'dangerous', 'treacherous', 'certain'], description: 'How likely a room is to have something: wilderness 1 in 6, dangerous 1 in 3 (default), treacherous 1 in 2, certain every room.' },
-    table: { type: 'string', description: "The roller's 2d6 table, which sets the theme: wilds (Wilderness: any creature, the default; best with env), crypt, underdark, hideout (bandit hideout), temple (fiendish temple), lair (monster lair), vault (arcane vault) or random (Random monsters: no theme, the only table that uses types)." },
-    env: { type: 'string', description: 'An environment the creatures live in, which the roller\'s filtered themes keep to: arctic, coastal, desert, forest, grassland, hill, mountain, planar, swamp, underdark, underwater or urban (default: any).' },
-    types: { type: 'array', items: { type: 'string' }, maxItems: 20, description: 'With table random only: keep the creatures to these types, such as ["undead", "ooze"] (default: every type). Any other table is a theme that picks its own creatures, and types are not used.' },
+    table: { type: 'string', description: "The roller's 2d6 table: shapes (Random encounter: group shapes such as a pack, rivals, or predator and prey, from any creature the types and env leave; the default, as in the roller's Single encounter mode), random (Random monsters), or a theme that picks its own creatures: wilds (Wilderness), crypt, underdark, hideout (bandit hideout), temple (fiendish temple), lair (monster lair) or vault (arcane vault)." },
+    env: { type: 'string', description: 'The habitat the creatures live in: arctic, coastal, desert, forest, grassland, hill, mountain, planar, swamp, underdark, underwater or urban, or several joined by + in that order, such as "forest+hill" (any of them) (default: any).' },
+    types: { type: 'array', items: { type: 'string' }, maxItems: 20, description: 'With table shapes or random only: keep the creatures to these types, such as ["undead", "ooze"] (default: every type). A theme picks its own creatures, and types are not used.' },
   },
   additionalProperties: false,
 };

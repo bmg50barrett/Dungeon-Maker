@@ -461,7 +461,7 @@
     if (tile && none(tileSizeBoxes())) missing.push(['tileSizes', 'At least 1 room tile must be selected.']);
     if (!tile && !building && none(shapeBoxes())) missing.push(['roomShapes', 'At least 1 room shape must be selected.']);
     if (!building && hallwaysPossible() && !hallBoxes().some((box) => box.checked)) missing.push(['hallTypes', 'At least 1 hallway type must be selected.']);
-    return missing;
+    return missing.concat(encounterMissing());
   }
   function updateGuard() {
     const missing = missingChoices();
@@ -535,7 +535,10 @@
     }
     try {
       DM.current = kept.dungeon;
-      if (kept.dungeon.encounters) encSettings = DM.cleanEncounterSettings(kept.dungeon.encounters.settings);
+      if (kept.dungeon.encounters) {
+        encSettings = DM.cleanEncounterSettings(kept.dungeon.encounters.settings);
+        encNone = { diffs: false, envs: false, types: false };
+      }
       showEncounterSettings();
       editsAsBuilt = kept.asBuilt;
       floorsAsBuilt = kept.floors;
@@ -733,6 +736,7 @@
   let roller = null; // the roller's Encounters, once loaded
   let rollerProblem = ''; // why the last try to load it failed
   let encSettings = DM.encounterDefaults(); // what the Encounters column is set to (used when rooms are rolled)
+  let encNone = { diffs: false, envs: false, types: false }; // chip groups with nothing on (encSettings keeps the last choice)
   let pendingEncounters = null; // the encounters a link names ({ settings, rerolls, rooms }), for the dungeon it is about to build
   let linkShortBends = false; // the link being opened is from before short hallways were straight (see generate)
 
@@ -843,51 +847,65 @@
     rollerReady(E);
   });
 
-  /** Fill the dropdowns: difficulty and chance are this page's; the tables and environments are the roller's own lists. */
+  /**
+   * Fill the column's choices: chance (a dropdown) and difficulty are this page's; the habitats and creature types are the
+   * roller's own lists. Difficulty, habitats and creature types are on/off chips, all on to start (as in the roller's Single
+   * encounter mode). All on is kept as no filter (every habitat, every type); none on can't roll, so it is kept only on the
+   * page (encNone), and Generate and Reroll wait until one is switched on again.
+   */
   function fillEncounterChoices() {
-    const fill = (id, items, value) => {
-      const sel = $(id);
-      sel.textContent = '';
-      for (const [v, text] of items) sel.add(new Option(text, v));
-      if (!items.some(([v]) => v === value)) sel.add(new Option(value, value)); // (a table this roller does not know is kept)
-      sel.value = value;
+    const sel = $('encChance');
+    sel.textContent = '';
+    for (const x of DM.ENCOUNTER_CHANCES) sel.add(new Option(x.id === 'certain' ? 'Every room' : x.odds, x.id));
+    sel.value = encSettings.chance;
+    const word = (k) => k.charAt(0).toUpperCase() + k.slice(1);
+    const chips = (id, items, isOn) => {
+      const box = $(id);
+      box.textContent = '';
+      for (const [v, text] of items) {
+        const label = document.createElement('label');
+        label.className = 'chip';
+        const input = document.createElement('input');
+        input.type = 'checkbox';
+        input.value = v;
+        input.checked = isOn(v);
+        input.addEventListener('change', readEncounterSettings);
+        const body = document.createElement('span');
+        body.className = 'chip-body';
+        body.textContent = text;
+        label.append(input, body);
+        box.append(label);
+      }
     };
-    fill('encDifficulty', DM.ENCOUNTER_DIFFICULTIES.map((x) => [x.id, x.name]), encSettings.difficulty);
-    fill('encChance', DM.ENCOUNTER_CHANCES.map((x) => [x.id, x.id === 'certain' ? 'Every room' : x.odds]), encSettings.chance);
-    // (Random monsters, which has no theme, first: then the themes)
-    // (the Countryside table (key coville) is left out: it is the roller's hexploration table. A dungeon that already uses it, from
-    // an older link or save, still shows it until another theme is picked)
-    const tables = roller && roller.TABLES ? Object.entries(roller.TABLES).filter(([k, t]) => (k !== DM.ENCOUNTER_LINK_TABLE && !t.singleOnly) || encSettings.table === k).map(([k, t]) => [k, t.name]).sort(([a], [b]) => (b === DM.ENCOUNTER_RANDOM_TABLE) - (a === DM.ENCOUNTER_RANDOM_TABLE)) : [['wilds', 'Wilderness']];
-    fill('encTable', tables, encSettings.table);
-    const envs = roller && roller.ENVIRONMENTS ? roller.ENVIRONMENTS : ['underdark'];
-    fill('encEnv', [['', 'Any'], ...envs.map((k) => [k, k.charAt(0).toUpperCase() + k.slice(1)])], encSettings.env);
-    if (roller && roller.TABLES && roller.TABLES[encSettings.table]) $('encTable').title = roller.TABLES[encSettings.table].text;
-    // the creature types: the roller's list (none ticked means every type). Only Random monsters uses them: a theme picks
-    // its own creatures, so with one the chips are locked (kept as they are, for when Random monsters is picked again)
+    const diffs = encSettings.difficulty.split('+');
+    chips('encDiffs', DM.ENCOUNTER_DIFFICULTIES.map((x) => [x.id, x.name]), (v) => !encNone.diffs && diffs.includes(v));
+    const envs = roller && roller.ENVIRONMENTS ? roller.ENVIRONMENTS : ENC_ENVS;
+    const envOn = encSettings.env ? encSettings.env.split('+') : null;
+    chips('encEnvs', [...new Set([...envs, ...(envOn || [])])].map((k) => [k, word(k)]), (v) => !encNone.envs && (!envOn || envOn.includes(v)));
     const types = roller && roller.CREATURE_TYPES ? roller.CREATURE_TYPES : ENC_TYPES;
-    const locked = encSettings.table !== DM.ENCOUNTER_RANDOM_TABLE;
-    $('encTypesGroup').classList.toggle('locked', locked);
-    for (const id of ['encTypesAll', 'encTypesNone']) $(id).disabled = locked;
-    $('encTypesGroup').title = locked ? 'The theme picks its own creatures. Choose Random monsters to pick creature types.' : '';
-    const box = $('encTypes');
-    box.textContent = '';
-    for (const t of [...new Set([...types, ...encSettings.types])]) {
-      const label = document.createElement('label');
-      label.className = 'chip';
-      const input = document.createElement('input');
-      input.type = 'checkbox';
-      input.value = t;
-      input.checked = encSettings.types.includes(t);
-      input.disabled = locked;
-      input.addEventListener('change', readEncounterSettings);
-      const body = document.createElement('span');
-      body.className = 'chip-body';
-      body.textContent = t.charAt(0).toUpperCase() + t.slice(1);
-      label.append(input, body);
-      box.append(label);
-    }
-    $('encTypesCount').textContent = encSettings.types.length ? `(${encSettings.types.length} of ${types.length})` : '(none: any type)';
+    const typesOn = encSettings.types.length ? encSettings.types : null;
+    chips('encTypes', [...new Set([...types, ...(typesOn || [])])].map((t) => [t, word(t)]), (v) => !encNone.types && (!typesOn || typesOn.includes(v)));
+    const count = (id, on, all) => ($(id).textContent = on > 0 && on < all ? `(${on} of ${all})` : '');
+    count('encEnvCount', encNone.envs ? 0 : envOn ? envOn.length : envs.length, envs.length);
+    count('encTypesCount', encNone.types ? 0 : typesOn ? typesOn.length : types.length, types.length);
+    updateEncounterGuard();
   }
+  /** What the Encounters column is missing to roll (none on in a chip group), as [group id, message] pairs. */
+  function encounterMissing() {
+    if (!encSettings.on) return [];
+    const missing = [];
+    if (encNone.diffs) missing.push(['encDiffs', 'At least 1 difficulty must be selected.']);
+    if (encNone.envs) missing.push(['encEnvs', 'At least 1 habitat must be selected.']);
+    if (encNone.types) missing.push(['encTypes', 'At least 1 creature type must be selected.']);
+    return missing;
+  }
+  function updateEncounterGuard() {
+    const missing = encounterMissing();
+    for (const id of ['encDiffs', 'encEnvs', 'encTypes']) $('need-' + id).hidden = !missing.some(([m]) => m === id);
+    if (typeof updateGuard === 'function') updateGuard();
+    if (typeof showEncounterCount === 'function' && $('encounterList')) showEncounterCount();
+  }
+  const ENC_ENVS = ['arctic', 'coastal', 'desert', 'forest', 'grassland', 'hill', 'mountain', 'planar', 'swamp', 'underdark', 'underwater', 'urban'];
   const ENC_TYPES = ['aberration', 'beast', 'celestial', 'construct', 'dragon', 'elemental', 'fey', 'fiend', 'giant', 'humanoid', 'monstrosity', 'ooze', 'plant', 'undead'];
 
   /** Put encSettings in the panel's inputs. */
@@ -932,9 +950,13 @@
       const { tries, fits } = trialResult;
       const warn = document.createElement('span');
       warn.className = 'warn';
-      if (fits === 0) warn.textContent = 'Nothing fits these settings: no creature of these types, in this theme and environment, makes an encounter for this party. Tick more creature types, or try another theme or environment. ';
+      if (fits === 0) warn.textContent = 'Nothing fits these settings: no creature of these types, in these habitats, makes an encounter for this party. Switch on more creature types or habitats. ';
       else if (fits < tries / 4) warn.textContent = `Few rooms will get creatures with these settings (${fits} of ${tries} trial rolls found something). `;
       if (warn.textContent) note.append(warn);
+    }
+    if (roller && roller.TABLES && encSettings.table !== DM.ENCOUNTER_SHAPES_TABLE) {
+      const t = roller.TABLES[encSettings.table];
+      note.append(`These rooms use the roller's ${t ? t.name : encSettings.table} table, from an older link. Changing a setting here switches to Random encounters. `);
     }
     if (d && d.encounters && !DM.sameEncounterSettings(encSettings, d.encounters.settings)) {
       note.append('These settings are not rolled yet. Reroll a room, or Reroll all, under Encounters on the map.');
@@ -958,10 +980,25 @@
     $('encParty').setAttribute('aria-invalid', String(!party));
     if (!party) return;
     $('encParty').removeAttribute('aria-invalid');
-    const types = [...$('encTypes').querySelectorAll('input:checked')].map((i) => i.value);
-    // (no faction zone: rooms are rolled as in a neutral one. A zone from an older link stays with the rolls it made, not new ones)
+    const picked = (id) => {
+      const boxes = [...$(id).querySelectorAll('input')];
+      const on = boxes.filter((i) => i.checked).map((i) => i.value);
+      return { on, none: on.length === 0, all: on.length === boxes.length };
+    };
+    const diffs = picked('encDiffs');
+    const envs = picked('encEnvs');
+    const types = picked('encTypes');
+    encNone = { diffs: diffs.none, envs: envs.none, types: types.none };
+    // (no faction zone: rooms are rolled as in a neutral one. A zone from an older link stays with the rolls it made, not new
+    // ones. No theme either: rooms are rolled on the roller's Random encounter table, as in its Single encounter mode. A table
+    // from an older link stays until a setting here is changed)
     const usual = DM.encounterDefaults();
-    encSettings = DM.cleanEncounterSettings({ on: $('encOn').checked, party, difficulty: $('encDifficulty').value, chance: $('encChance').value, zone: usual.zone, gang: usual.gang, table: $('encTable').value, types, env: $('encEnv').value, habitats: encSettings.habitats });
+    encSettings = DM.cleanEncounterSettings({
+      on: $('encOn').checked, party, chance: $('encChance').value, zone: usual.zone, gang: usual.gang, table: usual.table, habitats: encSettings.habitats,
+      difficulty: diffs.none ? encSettings.difficulty : diffs.on.join('+'),
+      env: envs.none ? encSettings.env : envs.all ? '' : envs.on.join('+'),
+      types: types.none ? encSettings.types : types.all ? [] : types.on,
+    });
     const d = DM.current;
     const switched = !!(d && (encSettings.on ? !d.encounters : d.encounters));
     showEncounterSettings();
@@ -972,12 +1009,14 @@
     } else showEncounterSettingsChanged();
   }
   $('encOn').addEventListener('change', readEncounterSettings);
-  // All and None beside Creature types: tick every type, or none (which also means every type, ready to pick a few)
-  for (const [id, on] of [['encTypesAll', true], ['encTypesNone', false]]) {
-    $(id).addEventListener('click', () => {
-      for (const box of $('encTypes').querySelectorAll('input')) box.checked = on;
-      readEncounterSettings();
-    });
+  // All and None beside Difficulty, Habitats and Creature types (None can't roll until one is switched on again)
+  for (const [group, all, none] of [['encDiffs', 'encDiffAll', 'encDiffNone'], ['encEnvs', 'encEnvAll', 'encEnvNone'], ['encTypes', 'encTypesAll', 'encTypesNone']]) {
+    for (const [id, on] of [[all, true], [none, false]]) {
+      $(id).addEventListener('click', () => {
+        for (const box of $(group).querySelectorAll('input')) box.checked = on;
+        readEncounterSettings();
+      });
+    }
   }
   $('encParty').addEventListener('change', readEncounterSettings);
   // (the column is in the form: Enter in the party box takes the levels, and does not build a new dungeon)
@@ -986,7 +1025,7 @@
     e.preventDefault();
     readEncounterSettings();
   });
-  for (const id of ['encDifficulty', 'encChance', 'encTable', 'encEnv']) $(id).addEventListener('change', readEncounterSettings);
+  $('encChance').addEventListener('change', readEncounterSettings);
 
   const linkText = (text, href) => {
     const a = document.createElement('a');
@@ -1007,20 +1046,19 @@
     loadBtn.type = 'button';
     loadBtn.className = 'link-btn';
     loadBtn.addEventListener('click', () => $('rollerFile').click());
-    if (roller) {
-      loadBtn.textContent = 'Load another';
-      status.append(`The Encounter Roller is loaded (${roller.catalog.length.toLocaleString('en-US')} creatures). `, loadBtn);
-    } else {
+    // (only a problem is shown: when the roller and the Loot Generator are loaded, nothing needs saying)
+    if (!roller) {
       loadBtn.textContent = 'Load encounters.js';
       status.append("The Encounter Roller is not loaded (it comes from its GitHub Pages site, which could not be reached). Pick dist/encounters.js from your copy of it, once: this browser keeps it. ", loadBtn);
     }
-    status.append(lootGen ? ' The Loot Generator is loaded: Loot and Hoard roll treasure for a fight.' : lootTried ? ' The Loot Generator could not be reached (a Loot-Generator folder beside this one, or its GitHub Pages site), so rooms cannot roll loot.' : '');
+    if (!lootGen && lootTried) status.append(' The Loot Generator could not be reached (a Loot-Generator folder beside this one, or its GitHub Pages site), so rooms cannot roll loot.');
     if (rollerProblem) {
       const warn = document.createElement('span');
       warn.className = 'warn';
       warn.textContent = ` ${rollerProblem}`;
       status.append(warn);
     }
+    status.hidden = !status.textContent;
 
     const list = $('encounterList');
     list.textContent = '';
@@ -1079,7 +1117,13 @@
   function showEncounterCount() {
     const d = DM.current;
     const on = !!(d && d.encounters);
-    $('rerollAllEncounters').disabled = !on || !roller;
+    const missing = encounterMissing();
+    $('rerollAllEncounters').disabled = !on || !roller || missing.length > 0;
+    $('rerollAllEncounters').title = missing.length ? missing[0][1] : '';
+    for (const b of $('encounterList').querySelectorAll('.encounter-reroll')) {
+      b.disabled = !roller || missing.length > 0;
+      b.title = missing.length ? missing[0][1] : b.dataset.title;
+    }
     $('saveEncounters').disabled = !on || !DM.encounterList(d).rooms.length;
     if (!on) {
       $('encounterCount').textContent = '';
@@ -1167,11 +1211,13 @@
     }
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'link-btn';
+    btn.className = 'link-btn encounter-reroll';
     btn.textContent = 'Reroll';
-    btn.disabled = !roller;
-    btn.title = `Roll room ${DM.roomTag(room)} again`;
+    btn.dataset.title = `Roll room ${DM.roomTag(room)} again`;
+    btn.disabled = !roller || encounterMissing().length > 0;
+    btn.title = encounterMissing().length ? encounterMissing()[0][1] : btn.dataset.title;
     btn.addEventListener('click', () => {
+      if (encounterMissing().length) return;
       DM.rerollRoom(roller, d, room, encSettings);
       encountersChanged(room);
     });
@@ -1182,7 +1228,7 @@
 
   $('rerollAllEncounters').addEventListener('click', () => {
     const d = DM.current;
-    if (!d || !d.encounters || !roller) return;
+    if (!d || !d.encounters || !roller || encounterMissing().length) return;
     DM.rerollAllEncounters(roller, d, encSettings);
     encountersChanged();
   });
@@ -2155,6 +2201,7 @@
     applyDisplay(link.display);
     // a link without encounters has them off, like any setting it leaves out
     encSettings = link.encounters ? link.encounters.settings : DM.encounterDefaults();
+    encNone = { diffs: false, envs: false, types: false };
     pendingEncounters = link.encounters || null;
     linkShortBends = link.form.shortBends === true;
     showEncounterSettings();
@@ -2212,7 +2259,9 @@
     delete kept.form.seed;
     applyForm(kept.form);
     applyDisplay(kept.display);
-    encSettings = kept.encounters ? kept.encounters.settings : DM.encounterDefaults();
+    // (kept settings from before the Theme choice went: the page now always rolls the Random encounter table)
+    encSettings = kept.encounters ? { ...kept.encounters.settings, table: DM.ENCOUNTER_SHAPES_TABLE } : DM.encounterDefaults();
+    encNone = { diffs: false, envs: false, types: false };
     showEncounterSettings();
     return true;
   }
@@ -2229,6 +2278,7 @@
       applyForm({ ...factoryForm, roomShapes: factoryForm.roomShapes.slice(), hallTypes: factoryForm.hallTypes.slice() });
       applyDisplay(factoryDisplay);
       encSettings = DM.encounterDefaults();
+      encNone = { diffs: false, envs: false, types: false };
       showEncounterSettings();
       $('exportLegend').checked = true;
       showSwitchState('exportLegend');

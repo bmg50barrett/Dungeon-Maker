@@ -2238,6 +2238,13 @@ console.log('== page layout');
   }
   for (const id of ['generate', 'generateRandom']) if (!new RegExp(`id="${id}"[^>]*><svg class="warn-mark"`).test(html)) fail('layout', `#${id} needs the warning mark`);
   for (const id of ['shapesAll', 'shapesNone', 'hallTypesAll', 'hallTypesNone', 'tileSizesAll', 'tileSizesNone']) if (!html.includes(`id="${id}"`)) fail('layout', `#${id} link is missing`);
+  // the Encounters column works like the roller's Single encounter mode: no Theme, and Difficulty, Habitats and Creature types as chips
+  if (/id="encTable"|id="encDifficulty"|id="encEnv"/.test(html)) fail('layout', 'the Encounters column should have no Theme, Difficulty or Environment dropdowns');
+  for (const [grp, word] of [['encDiffs', 'difficulty'], ['encEnvs', 'habitat'], ['encTypes', 'creature type']]) {
+    if (!html.includes(`id="need-${grp}" hidden>At least 1 ${word} must be selected.</p>`)) fail('layout', `${grp} needs its "At least 1 ${word} must be selected." note`);
+  }
+  for (const id of ['encDiffAll', 'encDiffNone', 'encEnvAll', 'encEnvNone', 'encTypesAll', 'encTypesNone']) if (!html.includes(`id="${id}"`)) fail('layout', `#${id} link is missing`);
+  if (/The Encounter Roller is loaded|The Loot Generator is loaded/.test(appJs)) fail('layout', 'the Encounters column should not say the roller and Loot Generator are loaded');
   if (/\$\('(shapesAll|hallTypesAll)'\)\.hidden/.test(appJs)) fail('layout', 'the All links stay shown when everything is on');
   if (!/\$\('generateRandom'\)\.addEventListener\('click', \(\) => !missingChoices\(\)\.length && ifEditsDiscarded\(\(\) => generate\(\{ randomSeed: true \}\)\)\)/.test(appJs)) fail('layout', 'Random Dungeon should ask for a random seed (after the edits warning)');
   if (!/if \(!openLink\(\)\) \{\s*restoreSettings\(\);\s*if \(!restoreDungeon\(\)\) generate\(\);\s*\}/.test(appJs)) fail('layout', 'the first dungeon (page opening) should not fill the seed box, and kept settings and a kept dungeon come after a link');
@@ -4891,12 +4898,22 @@ console.log('== statistics');
   // links: only named when on, the starting values left out, and read back the same
   if (DM.encodeShare({ params: { seed: 5 }, encounters: { settings: DM.encounterDefaults() } }) !== `v=${DM.LINK_VERSION}&seed=5`) fail('encounters', 'encounters that are off should not be in a link');
   const text = DM.encodeShare({ params: { seed: 5 }, encounters: { settings: on, rerolls: { '1-3': 2, '1-0': 1 } } });
-  if (!text.endsWith('&enc=1&encp=4-4-5&encd=h&enca=t&encz=dwarves&enct=wilds&encr=1-0.1,1-3.2')) fail('encounters', `link text: ${text}`);
-  // Wilderness is the starting theme, but a link that names no table is from before it and means Countryside
-  if (DM.encounterDefaults().table !== 'wilds') fail('encounters', 'Wilderness should be the starting theme');
+  if (!text.endsWith('&enc=1&encp=4-4-5&encd=h&enca=t&encz=dwarves&enct=shapes&encr=1-0.1,1-3.2')) fail('encounters', `link text: ${text}`);
+  // Random encounter (group shapes, as in the roller's Single encounter mode) is the starting table, but a link that names no
+  // table is from before it and means Countryside; a link that names no difficulty means Moderate
+  if (DM.encounterDefaults().table !== 'shapes') fail('encounters', 'Random encounter should be the starting table');
+  if (DM.encounterDefaults().difficulty !== 'low+moderate+high') fail('encounters', 'every difficulty should start on');
+  if (DM.decodeShare('v=4&seed=5&enc=1').encounters.settings.difficulty !== 'moderate' || DM.parseEncounterSettingsCode('').difficulty !== 'moderate') fail('encounters', 'a link with no encd should roll at Moderate, as it always did');
+  {
+    const several = DM.encodeShare({ params: { seed: 5 }, encounters: { settings: { on: true, difficulty: 'high+low', env: 'swamp+forest', types: ['undead'] }, rooms: { '1-2': { on: true, difficulty: 'low+moderate', env: 'hill+urban' } } } });
+    if (!several.includes('&encd=lmh') && !several.includes('&encd=lh')) fail('encounters', `several difficulties in a link: ${several}`);
+    const sb = DM.decodeShare(several).encounters;
+    if (sb.settings.difficulty !== 'low+high' || sb.settings.env !== 'forest+swamp' || sb.settings.types.join() !== 'undead' || sb.rooms['1-2'].difficulty !== 'low+moderate' || sb.rooms['1-2'].env !== 'hill+urban') fail('encounters', `several difficulties and habitats read back wrong: ${several} ${JSON.stringify(sb)}`);
+    if (DM.encodeShare({ params: { seed: 5 }, encounters: { settings: { on: true, difficulty: 'moderate', table: 'wilds' } } }).includes('encd')) fail('encounters', 'Moderate alone should still need no encd');
+  }
   if (DM.decodeShare('v=4&seed=5&enc=1').encounters.settings.table !== 'coville') fail('encounters', 'a link with no enct should roll on Countryside, as it always did');
   if (/enct/.test(DM.encodeShare({ params: { seed: 5 }, encounters: { settings: { on: true, table: 'coville' } } }))) fail('encounters', 'Countryside should still need no enct');
-  if (DM.parseEncounterSettingsCode('dh').table !== 'coville' || DM.encounterSettingsCode({ on: true, table: 'coville' }) !== '' || DM.encounterSettingsCode({ on: true }) !== 'twilds') fail('encounters', 'room settings codes should keep reading no table as Countryside');
+  if (DM.parseEncounterSettingsCode('dh').table !== 'coville' || DM.encounterSettingsCode({ on: true, table: 'coville', difficulty: 'moderate' }) !== '' || DM.encounterSettingsCode({ on: true }) !== 'dlmh.tshapes') fail('encounters', 'room settings codes should keep reading no table as Countryside');
   const back = DM.decodeShare(text).encounters;
   if (!back || JSON.stringify(back.settings) !== JSON.stringify(DM.cleanEncounterSettings(on)) || JSON.stringify(back.rerolls) !== '{"1-0":1,"1-3":2}') fail('encounters', `link read back wrong: ${JSON.stringify(back)}`);
   // filled habitats (link version 5): older links roll without them, and say so when shared again (ench=0, room code h0)
@@ -4909,15 +4926,15 @@ console.log('== statistics');
     if (!/ench=0/.test(again) || back5.settings.habitats !== false || back5.rooms['1-2'].habitats !== false) fail('encounters', `rolled-without-habitats settings should survive a new link: ${again}`);
   }
   const junk = DM.decodeShare('v=2&seed=5&enc=1&encp=0-99&encd=x&enca=q&encz=Bad Zone&encr=1-1.x,zz').encounters;
-  if (!junk || JSON.stringify(junk.settings) !== JSON.stringify({ ...DM.encounterDefaults(), on: true, table: 'coville', habitats: false }) || Object.keys(junk.rerolls).length) fail('encounters', `bad values in a link should fall back: ${JSON.stringify(junk)}`);
-  const themed = DM.encodeShare({ params: { seed: 5 }, encounters: { settings: { on: true, table: 'random', types: ['undead', 'ooze'] } } });
+  if (!junk || JSON.stringify(junk.settings) !== JSON.stringify({ ...DM.encounterDefaults(), on: true, difficulty: 'moderate', table: 'coville', habitats: false }) || Object.keys(junk.rerolls).length) fail('encounters', `bad values in a link should fall back: ${JSON.stringify(junk)}`);
+  const themed = DM.encodeShare({ params: { seed: 5 }, encounters: { settings: { on: true, difficulty: 'moderate', table: 'random', types: ['undead', 'ooze'] } } });
   if (!themed.endsWith('&enc=1&enct=random&ency=ooze,undead')) fail('encounters', `table and types in a link: ${themed}`);
   const themedBack = DM.decodeShare(themed).encounters.settings;
   if (themedBack.table !== 'random' || themedBack.types.join() !== 'ooze,undead') fail('encounters', `table and types read back wrong: ${JSON.stringify(themedBack)}`);
   // a theme picks its own creatures: the creature types are not used, nor put in a link
-  const crypt = DM.encodeShare({ params: { seed: 5 }, encounters: { settings: { on: true, table: 'crypt', types: ['undead'] } } });
+  const crypt = DM.encodeShare({ params: { seed: 5 }, encounters: { settings: { on: true, difficulty: 'moderate', table: 'crypt', types: ['undead'] } } });
   if (!crypt.endsWith('&enc=1&enct=crypt')) fail('encounters', `creature types with a theme should not be in a link: ${crypt}`);
-  if (DM.encounterTypesInUse({ table: 'crypt', types: ['undead'] }).length || DM.encounterTypesInUse({ table: 'random', types: ['undead'] }).join() !== 'undead') fail('encounters', 'creature types are used only with Random monsters');
+  if (DM.encounterTypesInUse({ table: 'crypt', types: ['undead'] }).length || DM.encounterTypesInUse({ table: 'random', types: ['undead'] }).join() !== 'undead' || DM.encounterTypesInUse({ table: 'shapes', types: ['undead'] }).join() !== 'undead') fail('encounters', 'creature types are used only with Random monsters and Random encounter');
   const env = DM.decodeShare(DM.encodeShare({ params: { seed: 5 }, encounters: { settings: { on: true, table: 'wilds', env: 'swamp' } } })).encounters.settings;
   if (env.env !== 'swamp' || env.table !== 'wilds') fail('encounters', `environment in a link read back wrong: ${JSON.stringify(env)}`);
   if (DM.decodeShare('v=2&seed=5').encounters !== null) fail('encounters', 'a link without enc=1 has no encounters');
@@ -4982,7 +4999,7 @@ console.log('== statistics');
     DM.rerollAllEncounters(stub, d, { ...base, party: [2, 2] });
     if (d.encounters.rooms || d.encounters.settings.party.join() !== '2,2' || DM.allRooms(d).some((r) => !r.encounter.code.startsWith('C1.2-2.'))) fail('encounters', 'Reroll all should roll every room with the new settings');
     if (DM.allRooms(d).some((r) => (d.encounters.rerolls[DM.encounterRoomKey(r)] || 0) !== (JSON.parse(counts)[DM.encounterRoomKey(r)] || 0) + 1)) fail('encounters', 'Reroll all should give every room fresh dice');
-    if (JSON.stringify(DM.parseEncounterSettingsCode('')) !== JSON.stringify({ ...DM.encounterDefaults(), on: true, table: 'coville' })) fail('encounters', 'an empty settings code is the starting settings');
+    if (JSON.stringify(DM.parseEncounterSettingsCode('')) !== JSON.stringify({ ...DM.encounterDefaults(), on: true, difficulty: 'moderate', table: 'coville' })) fail('encounters', 'an empty settings code is the starting settings');
     const trial = DM.trialEncounterRolls(stub, base);
     if (trial.tries !== 24 || trial.fits !== 24) fail('encounters', `trial rolls: ${JSON.stringify(trial)}`);
   }
