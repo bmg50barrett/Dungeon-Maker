@@ -495,21 +495,21 @@
     </aside>
 
     <main class="stage">
-      <!-- the name of the app, across the top of the map (above it, so it never covers the dungeon) -->
+      <!-- the name of the app across the top of the map (above it, so it never covers the dungeon), with the build buttons at its right -->
       <header class="map-head">
         <div class="map-head-name">
           <h1 class="map-title">Dungeon Drafter</h1>
         </div>
-      </header>
-      <!-- a dungeon of several levels: one button for each floor, and one for all of them side by side (shown by app.js) -->
-      <div class="map-bar">
-        <nav class="level-tabs" id="levelTabs" aria-label="Levels" hidden></nav>
         <!-- the buttons that build a dungeon (Generate Dungeon is the form's submit button, though it sits outside the form); the last, the main one, is filled -->
         <div class="map-actions" id="mapActions">
           <button type="button" id="regenLevel" title="Build the level on the map again, from other random numbers; the other levels stay as they are, and stairs are kept where they still fit" hidden>Generate Level</button>
           <button type="submit" form="params" id="generate">Generate Dungeon</button>
           <button type="button" id="generateRandom" title="Ignores the seed field, builds a new random dungeon and puts its seed in the field">Random Dungeon</button>
         </div>
+      </header>
+      <!-- a dungeon of several levels: one button for each floor, and one for all of them side by side (shown by app.js; the bar is hidden while there are none) -->
+      <div class="map-bar">
+        <nav class="level-tabs" id="levelTabs" aria-label="Levels" hidden></nav>
       </div>
       <!-- the map sits in a double gold frame, like a plate in a printed book. Its buttons are above the frame and the legend below it above the frame, the legend below it. On a computer they lie over the map, in its corners; on a phone they are
            above and below it, so the small picture is left clear -->

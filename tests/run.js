@@ -2153,10 +2153,13 @@ console.log('== page layout');
   }
   // the buttons that build a dungeon sit above the map, beside the level tabs, with Generate Level; Re-generate still submits the form
   {
-    const bar = html.slice(html.indexOf('<div class="map-bar">'), html.indexOf('<div class="map-frame">'));
-    if (bar.length < 20 || html.indexOf('<div class="map-bar">') < stageAt) fail('layout', 'the build buttons are not in the bar above the map');
-    const order = ['id="levelTabs"', 'id="regenLevel"', 'id="generate"', 'id="generateRandom"'].map((x) => bar.indexOf(x));
-    if (order.some((x, i) => x < 0 || (i > 0 && x < order[i - 1]))) fail('layout', 'the bar above the map should hold the level tabs, then Generate Level, Generate Dungeon and, last, Random Dungeon');
+    // (on the title's line, at its right; the level tabs in the bar under it)
+    const bar = html.slice(html.indexOf('<header class="map-head">'), html.indexOf('<div class="map-frame">'));
+    if (bar.length < 20 || html.indexOf('<header class="map-head">') < stageAt) fail('layout', 'the build buttons are not beside the title above the map');
+    const head = bar.slice(0, bar.indexOf('</header>'));
+    const order = ['class="map-title"', 'id="regenLevel"', 'id="generate"', 'id="generateRandom"'].map((x) => head.indexOf(x));
+    if (order.some((x, i) => x < 0 || (i > 0 && x < order[i - 1]))) fail('layout', 'the title line should hold the title, then Generate Level, Generate Dungeon and, last, Random Dungeon');
+    if (bar.indexOf('id="levelTabs"') < bar.indexOf('</header>')) fail('layout', 'the level tabs belong in the bar under the title');
     if (!/<button type="submit" form="params" id="generate"/.test(bar)) fail('layout', 'Generate Dungeon must submit the form from outside it');
     if (!/id="regenLevel"[^>]*hidden/.test(bar)) fail('layout', 'Generate Level should start hidden (a single level has nothing to regenerate)');
   }
