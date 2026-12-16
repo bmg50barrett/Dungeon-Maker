@@ -700,7 +700,7 @@
 
   const ROLLER_KEY = 'dungeonMaker.encounterRoller';
   const ROLLER_BESIDE = '../duckweeds-encounter-roller/dist/encounters.js';
-  const ROLLER_PAGES = 'https://bmg50barrett.github.io/duckweeds-encounter-roller/dist/encounters.js';
+  const ROLLER_PAGES = 'https://encounter.duckweed.dev/dist/encounters.js';
   let roller = null; // the roller's Encounters, once loaded
   let rollerProblem = ''; // why the last try to load it failed
   let encSettings = DM.encounterDefaults(); // what the Encounters column is set to (used when rooms are rolled)
@@ -769,7 +769,7 @@
   // The Loot Generator (github.com/bmg50barrett/Loot-Generator) gives loot for a room's fight (see src/encounters.js). Like
   // the roller it is not part of this page: its loot.js comes from a copy of its repo beside this one (a folder called
   // Loot-Generator), else from its GitHub Pages site. Without it, Loot and Hoard say so.
-  const LOOT_SOURCES = ['../Loot-Generator/loot.js', 'https://bmg50barrett.github.io/Loot-Generator/loot.js'];
+  const LOOT_SOURCES = ['../Loot-Generator/loot.js', 'https://loot.duckweed.dev/loot.js'];
   let lootGen = null; // the Loot Generator's Loot, once loaded
   let lootTried = false; // every place has been tried
   function loadLootGenerator() {

@@ -2540,9 +2540,27 @@ console.log('== brand style (Duckweed’s Aeldara)');
     DM.saveTheme('dark'); // must not throw
     // the links between the tools: the web, or the sibling folder for a copy opened as a file
     const A = globalThis.Aeldara;
-    if (A.toolHref('loot', 'https://bmg50barrett.github.io/Dungeon-Maker/') !== 'https://bmg50barrett.github.io/Loot-Generator/') fail('brand', 'on the web, the Loot Generator link should go to its site');
+    if (A.toolHref('loot', 'https://dungeon.duckweed.dev/') !== 'https://loot.duckweed.dev/') fail('brand', 'on the web, the Loot Generator link should go to its site');
     if (A.toolHref('roller', 'file:///C:/code/Dungeon-Maker/index.html#x') !== 'file:///C:/code/duckweeds-encounter-roller/dist/index.html') fail('brand', 'opened as a file, the Roller link should go to the sibling folder');
-    if (A.toolHref('drafter', 'file:///home/me/Downloads/index.html') !== 'https://bmg50barrett.github.io/Dungeon-Maker/') fail('brand', 'a file outside the repos should link to the web');
+    if (A.toolHref('drafter', 'file:///home/me/Downloads/index.html') !== 'https://dungeon.duckweed.dev/') fail('brand', 'a file outside the repos should link to the web');
+    // each tool has its own address under duckweed.dev, so the theme is also shared in a cookie for the whole domain
+    {
+      const vm = require('vm');
+      const run = (host, cookie) => {
+        const doc = { cookie, documentElement: { getAttribute: () => null, setAttribute() {} }, querySelectorAll: () => [], addEventListener() {}, dispatchEvent() {} };
+        const ctx = { location: { hostname: host, protocol: 'https:', href: `https://${host}/` }, document: doc, localStorage: { getItem: () => null, setItem() {} }, CustomEvent: function () {} };
+        ctx.globalThis = ctx;
+        ctx.window = ctx;
+        vm.createContext(ctx);
+        vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'aeldara.js'), 'utf8'), ctx);
+        const kept = ctx.Aeldara.savedTheme();
+        ctx.Aeldara.saveTheme('dark');
+        return { kept, cookie: doc.cookie };
+      };
+      if (run('encounter.duckweed.dev', 'duckweed.theme=dark').kept !== 'dark') fail('brand', 'a theme chosen in another tool (the shared cookie) should count');
+      if (!/^duckweed\.theme=dark; domain=duckweed\.dev; path=\//.test(run('loot.duckweed.dev', '').cookie)) fail('brand', 'the theme should be kept in a cookie for all of duckweed.dev');
+      if (run('localhost', '').cookie !== '') fail('brand', 'away from duckweed.dev no cookie should be set');
+    }
     for (const k of ['document', 'localStorage', 'CustomEvent']) {
       if (had[k] === undefined) delete globalThis[k];
       else globalThis[k] = had[k];
@@ -4986,7 +5004,7 @@ console.log('== statistics');
     if (realLoot) {
       const L = require(path.resolve(realLoot));
       const t = DM.rollTreasure(L, d, r0, 'hoard');
-      if (!t || t.kind !== 'hoard' || !t.list.length || !t.link.startsWith('https://bmg50barrett.github.io/Loot-Generator/#')) fail('encounters loot', `real Loot Generator: ${JSON.stringify(t)}`);
+      if (!t || t.kind !== 'hoard' || !t.list.length || !t.link.startsWith('https://loot.duckweed.dev/#')) fail('encounters loot', `real Loot Generator: ${JSON.stringify(t)}`);
       else console.log(`  real Loot Generator (${realLoot}): ${t.summary}`);
     }
   }

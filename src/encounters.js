@@ -335,7 +335,7 @@
     }
     return { kind: r.kind, n, summary: r.summary, total: r.total, list, link: r.kind === 'hoard' ? LOOT_PAGE + r.parts[0].link : '' };
   }
-  const LOOT_PAGE = 'https://bmg50barrett.github.io/Loot-Generator/';
+  const LOOT_PAGE = 'https://loot.duckweed.dev/';
   /** Roll (or roll again) a room's loot: kind 'individual' or 'hoard'. Returns what the room now has, or null. */
   function rollTreasure(L, dungeon, room, kind = 'individual') {
     if (!usableLoot(L)) throw new Error('The Loot Generator is not loaded.');

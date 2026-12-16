@@ -547,7 +547,7 @@ legend and the picture's key).
 
 - **The roller is not part of this app.** It lives in its own repo, and the page loads its headless build
   (`dist/encounters.js`) by itself: from a `duckweeds-encounter-roller` folder beside this one when the page is opened from a
-  file there, else from the roller's GitHub Pages site (https://bmg50barrett.github.io/duckweeds-encounter-roller/). To use
+  file there, else from the roller's GitHub Pages site (https://encounter.duckweed.dev/). To use
   another copy (offline, or a version you are working on), press **Load encounters.js** in the Encounters column and pick it: this
   browser keeps it and uses it first from then on. Without the roller, everything else works as before. The settings are kept, and a dungeon that already has encounters still shows them.
 - **Settings** (the Encounters column): Encounters in rooms (on or off; off to start with), Party levels (one per character, like `3, 3, 4`),
