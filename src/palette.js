@@ -59,7 +59,7 @@
       id: 'background',
       title: 'Background',
       presets: [
-        { name: 'Linen', hex: '#fbf7ec' }, // the off-white inside the other tools' frames (--sheet in aeldara.css)
+        { name: 'Ivory', hex: '#fbf7ec' }, // the off-white inside the other tools' frames (--sheet in aeldara.css)
         { name: 'Parchment', hex: '#f4ecd9' },
         { name: 'White', hex: '#ffffff' },
         { name: 'Night', hex: '#1f1814' },
@@ -70,8 +70,8 @@
       id: 'rooms',
       title: 'Rooms',
       presets: [
+        { name: 'White', hex: '#ffffff' }, // (white rooms stand out on the Ivory background)
         { name: 'Ivory', hex: '#fbf7ec' },
-        { name: 'White', hex: '#ffffff' },
         { name: 'Linen', hex: '#efe4cb' },
         { name: 'Umber', hex: '#3d2d22' },
       ],
