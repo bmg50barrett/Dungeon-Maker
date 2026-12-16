@@ -421,19 +421,36 @@
     const building = $('building').checked;
     const none = (boxes) => !boxes.some((box) => box.checked && !box.disabled);
     const missing = [];
-    if (tile && none(tileSizeBoxes())) missing.push(['tileSizes', 'At least 1 room tile must be selected.']);
-    if (!tile && !building && none(shapeBoxes())) missing.push(['roomShapes', 'At least 1 room shape must be selected.']);
-    if (!building && hallwaysPossible() && !hallBoxes().some((box) => box.checked)) missing.push(['hallTypes', 'At least 1 hallway type must be selected.']);
+    if (tile && none(tileSizeBoxes())) missing.push(['tileSizes', 'At least 1 room tile must be selected.', 'No room tiles are selected in Rooms.']);
+    if (!tile && !building && none(shapeBoxes())) missing.push(['roomShapes', 'At least 1 room shape must be selected.', 'No room shapes are selected in Rooms.']);
+    if (!building && hallwaysPossible() && !hallBoxes().some((box) => box.checked)) missing.push(['hallTypes', 'At least 1 hallway type must be selected.', 'No hallway types are selected in Hallways.']);
     return missing.concat(encounterMissing());
   }
   function updateGuard() {
     const missing = missingChoices();
     for (const id of ['roomShapes', 'hallTypes', 'tileSizes']) $('need-' + id).hidden = !missing.some(([m]) => m === id);
     const blocked = missing.length > 0;
+    // The buttons are not disabled (a disabled button gets no hover, so its warning triangle could not show its tip): they are
+    // marked aria-disabled, and pressing them does nothing. The triangle's tip says what is missing, and where.
+    const tip = $('blockedTip');
+    tip.textContent = '';
+    if (blocked) {
+      tip.append(missing.length === 1 ? missing[0][2] : 'Nothing can be built yet:');
+      if (missing.length > 1) {
+        const list = document.createElement('ul');
+        list.className = 'info-list';
+        for (const [, , why] of missing) list.append(Object.assign(document.createElement('li'), { textContent: why }));
+        tip.append(list);
+      }
+    } else if (tip.classList.contains('open') && window.Aeldara) Aeldara.hideInfo();
     generateButtons.forEach((b, i) => {
       b.classList.toggle('blocked', blocked);
-      b.title = blocked ? missing[0][1] : generateTitles[i];
-      if (!generating) b.disabled = blocked;
+      b.title = blocked ? '' : generateTitles[i];
+      if (blocked) b.setAttribute('aria-disabled', 'true');
+      else b.removeAttribute('aria-disabled');
+      if (blocked) b.setAttribute('aria-describedby', 'blockedTip');
+      else b.removeAttribute('aria-describedby');
+      if (!generating) b.disabled = false;
     });
   }
 
@@ -857,9 +874,9 @@
   function encounterMissing() {
     if (!encSettings.on) return [];
     const missing = [];
-    if (encNone.diffs) missing.push(['encDiffs', 'At least 1 difficulty must be selected.']);
-    if (encNone.envs) missing.push(['encEnvs', 'At least 1 habitat must be selected.']);
-    if (encNone.types) missing.push(['encTypes', 'At least 1 creature type must be selected.']);
+    if (encNone.diffs) missing.push(['encDiffs', 'At least 1 difficulty must be selected.', 'No difficulties are selected in Encounters.']);
+    if (encNone.envs) missing.push(['encEnvs', 'At least 1 habitat must be selected.', 'No habitats are selected in Encounters.']);
+    if (encNone.types) missing.push(['encTypes', 'At least 1 creature type must be selected.', 'No creature types are selected in Encounters.']);
     return missing;
   }
   function updateEncounterGuard() {

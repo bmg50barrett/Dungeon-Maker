@@ -109,7 +109,8 @@
   let openInfo = null; // the "i" whose tip is showing
   let pinnedInfo = false; // opened by a click or tap (stays until closed), not by hover or focus
   const tipFor = (btn) => document.getElementById(btn.getAttribute('aria-controls'));
-  const infoAt = (el) => (el instanceof Element ? el.closest('button.info') : null);
+  // (also the warning triangle on a button that can't be pressed yet: its tip says what is missing)
+  const infoAt = (el) => (el instanceof Element ? el.closest('button.info, .warn-mark[aria-controls]') : null);
   function placeInfo() {
     const tip = openInfo && tipFor(openInfo);
     if (!tip) return;
@@ -128,7 +129,7 @@
     if (!tip) return;
     openInfo = btn;
     pinnedInfo = pin;
-    btn.setAttribute('aria-expanded', 'true');
+    if (btn.matches('button')) btn.setAttribute('aria-expanded', 'true');
     tip.classList.add('open');
     placeInfo();
   }
@@ -136,7 +137,7 @@
     if (!openInfo) return;
     const tip = tipFor(openInfo);
     if (tip) tip.classList.remove('open');
-    openInfo.setAttribute('aria-expanded', 'false');
+    if (openInfo.matches('button')) openInfo.setAttribute('aria-expanded', 'false');
     openInfo = null;
     pinnedInfo = false;
   }
