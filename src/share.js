@@ -55,6 +55,8 @@
     { v: 3, date: '2026-12', changes: {}, note: 'short hallways are straight, and shorter than Long Straight ones' },
     // (no starting value changed: a new input came in, Double doors. Links from before it have none: see DOUBLES_FROM)
     { v: 4, date: '2026-12', changes: {}, note: 'double doors into hallways 2 or more squares wide' },
+    // (no starting value changed: room encounters use the roller's filled-in habitats. Links from before it don't: see HABITATS_FROM)
+    { v: 5, date: '2026-12', changes: {}, note: 'room encounters use the filled-in habitats' },
   ];
   const LINK_VERSION = VERSIONS[VERSIONS.length - 1].v;
   // links of this version and earlier were made when short hallways could bend round what was in the way: opening one builds
@@ -64,6 +66,9 @@
   // 'none'), so it builds what it built. From this version on, a link names Double doors only when it is not the usual.
   const DOUBLES_FROM = 4;
   const USUAL_DOUBLE_DOORS = 'less';
+  // links from before this version rolled room encounters with D&D Beyond's habitats only: opening one rolls them that way
+  // (encounter settings habitats false, for the dungeon and every room's own settings), so it rolls what it rolled
+  const HABITATS_FROM = 5;
 
   /** The starting values of version v (the latest if v is unknown or newer than this page knows). */
   function startingValues(v = LINK_VERSION) {
@@ -244,6 +249,10 @@
     // an input the link left out had the starting value of the link's version; where that is not today's, say so in the form
     if (hasSettings && !kept && version <= BENDS_UNTIL) form.shortBends = true;
     if (hasSettings && !kept && version < DOUBLES_FROM && form.doubleDoors === undefined) form.doubleDoors = 'none';
+    if (encounters && !kept && version < HABITATS_FROM) {
+      encounters.settings.habitats = false;
+      for (const k of Object.keys(encounters.rooms || {})) encounters.rooms[k].habitats = false;
+    }
     if (hasSettings && !kept) {
       const then = startingValues(version);
       for (const [name, value] of Object.entries(then)) {

@@ -585,7 +585,7 @@ legend and the picture's key).
 
 The link keys are `enc=1` (on), then only what is not the starting value: `encp` (party, like `5-5-5-4`), `encd`
 (`l`, `m`, `h`), `enca` (`w`, `d`, `t`, `c`), `encz` (zone) and `encg` (gang) (only in links from before the Faction zone choice was taken out: rooms are now rolled as in a neutral zone, and those links still bring back the rolls they made), `enct` (table), `ency` (creature types, by
-commas, only with `enct=random`), `encv` (environment), `encs` (rooms rolled with other settings than the dungeon's: `level-id~code` by commas, the code
+commas, only with `enct=random`), `encv` (environment), `ench=0` (rolled without the Encounter Roller's filled-in habitats: links from before link version 5 open that way, so their rooms roll as they did; a room's own code says `h0`), `encs` (rooms rolled with other settings than the dungeon's: `level-id~code` by commas, the code
 like `p5-5.dh.tcrypt.yundead`: p party, d difficulty, a chance, z zone, g gang, t table, y types by `_`, v environment) and
 `encr` (rerolls, `level-id.count` by commas,
 where `id` is the room's id in the data, not its number). Pages from before encounters ignore them.

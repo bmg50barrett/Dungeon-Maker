@@ -932,7 +932,7 @@
     const types = [...$('encTypes').querySelectorAll('input:checked')].map((i) => i.value);
     // (no faction zone: rooms are rolled as in a neutral one. A zone from an older link stays with the rolls it made, not new ones)
     const usual = DM.encounterDefaults();
-    encSettings = DM.cleanEncounterSettings({ on: $('encOn').checked, party, difficulty: $('encDifficulty').value, chance: $('encChance').value, zone: usual.zone, gang: usual.gang, table: $('encTable').value, types, env: $('encEnv').value });
+    encSettings = DM.cleanEncounterSettings({ on: $('encOn').checked, party, difficulty: $('encDifficulty').value, chance: $('encChance').value, zone: usual.zone, gang: usual.gang, table: $('encTable').value, types, env: $('encEnv').value, habitats: encSettings.habitats });
     const d = DM.current;
     const switched = !!(d && (encSettings.on ? !d.encounters : d.encounters));
     showEncounterSettings();

@@ -36,9 +36,11 @@
    * The settings a page starts with: off, a party of four at level 3, Moderate, a 1 in 3 chance per room, no faction, the
    * roller's Wilderness table and every creature type. `table` is one of the roller's tables (crypt,
    * underdark, ...); `types` keeps encounters to those creature types (none: every type); `env` is an environment (a
-   * habitat such as underdark or swamp) that the roller's filtered themes keep to ('' for any).
+   * habitat such as underdark or swamp) that the roller's filtered themes keep to ('' for any). `habitats`: rolls use the
+   * roller's filled-in habitats (for creatures D&D Beyond lists none for); false for links from before link version 5 (see
+   * share.js HABITATS_FROM) and rooms rolled without them, so they roll what they rolled.
    */
-  const ENCOUNTER_DEFAULTS = Object.freeze({ on: false, party: [3, 3, 3, 3], difficulty: 'moderate', chance: 'dangerous', zone: 'neutral', gang: 'kingless', table: 'wilds', types: [], env: '' });
+  const ENCOUNTER_DEFAULTS = Object.freeze({ on: false, party: [3, 3, 3, 3], difficulty: 'moderate', chance: 'dangerous', zone: 'neutral', gang: 'kingless', table: 'wilds', types: [], env: '', habitats: true });
   // The table a link (or a room's settings code) means when it names none: the roller's Countryside table (key coville), the
   // starting table before Wilderness. Kept so every older link rolls the same rooms; a link names any other table.
   const LINK_TABLE = 'coville';
@@ -64,6 +66,7 @@
     if (typeof s.table === 'string' && NAME_RE.test(s.table)) out.table = s.table;
     if (typeof s.env === 'string' && (s.env === '' || TYPE_RE.test(s.env))) out.env = s.env;
     if (Array.isArray(s.types) && s.types.length <= 20 && s.types.every((t) => typeof t === 'string' && TYPE_RE.test(t))) out.types = [...new Set(s.types)].sort();
+    if (s.habitats === false) out.habitats = false;
     return out;
   }
 
@@ -78,7 +81,7 @@
   // ---- in a link ----------------------------------------------------------------------------------------------------
   // enc=1 switches encounters on; the rest only when not the starting value: encp (party, like 3-3-4), encd (l, m, h),
   // enca (w, d, t, c), encz (zone), encg (gang), enct (the roller's 2d6 table; none means Countryside, key coville, see LINK_TABLE), ency (creature types, by commas; only with the Random monsters table), encv
-  // (environment), encr
+  // (environment), ench=0 (rolled without the roller's filled habitats: links from before version 5, see share.js), encr
   // (rerolls: level-id.count, by commas) and encs (rooms rolled with other settings: level-id~code, by commas, the code as
   // settingsCode makes it) and encl (loot rolled in rooms: level-id.<i or h><times>, by commas, i individual and h hoard,
   // see rollTreasure). Pages from before encounters
@@ -98,6 +101,7 @@
     if (s.table !== LINK_TABLE) parts.push(['enct', s.table]);
     if (typesInUse(s).length) parts.push(['ency', s.types.join(',')]);
     if (s.env) parts.push(['encv', s.env]);
+    if (!s.habitats) parts.push(['ench', '0']);
     const rerolls = Object.entries(enc.rerolls || {}).filter(([k, n]) => /^\d+-\d+$/.test(k) && Number.isInteger(n) && n > 0);
     if (rerolls.length) parts.push(['encr', rerolls.sort(([a], [b]) => byRoomKey(a, b)).map(([k, n]) => `${k}.${n}`).join(',')]);
     const rooms = Object.entries(enc.rooms || {}).filter(([k]) => /^\d+-\d+$/.test(k));
@@ -121,6 +125,7 @@
     s.table = q.get('enct') !== null ? q.get('enct') : LINK_TABLE;
     if (q.get('ency') !== null) s.types = q.get('ency').split(',').filter(Boolean);
     if (q.get('encv') !== null) s.env = q.get('encv');
+    if (q.get('ench') === '0') s.habitats = false;
     const rerolls = {};
     for (const item of String(q.get('encr') || '').split(',')) {
       const m = /^(\d{1,2}-\d{1,4})\.(\d{1,3})$/.exec(item);
@@ -158,6 +163,7 @@
     if (s.table !== LINK_TABLE) parts.push(`t${s.table}`);
     if (typesInUse(s).length) parts.push(`y${s.types.join('_')}`);
     if (s.env) parts.push(`v${s.env}`);
+    if (!s.habitats) parts.push('h0');
     return parts.join('.');
   }
   /** The settings a code from settingsCode names (switched on). What is not valid takes its starting value. */
@@ -175,6 +181,7 @@
         case 't': s.table = v; break;
         case 'y': s.types = v.split('_').filter(Boolean); break;
         case 'v': s.env = v; break;
+        case 'h': if (v === '0') s.habitats = false; break;
         default: break;
       }
     }
@@ -213,6 +220,7 @@
     if (s.table !== 'coville') ask.table = s.table;
     if (typesInUse(s).length) ask.types = s.types;
     if (s.env) ask.env = s.env;
+    if (s.habitats) ask.habitats = true; // (a roller from before filled habitats ignores it)
     let r = E.roll(ask);
     for (let ops = 't'; r.encounter && (!r.encounter.ok || r.encounter.crowded) && ops.length <= 5; ops += 't') r = E.roll({ ...ask, ops });
     if (!r.check || r.check.roll < (CHANCES.find((c) => c.id === s.chance) || CHANCES[1]).needs) return null;
