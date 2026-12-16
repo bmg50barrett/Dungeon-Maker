@@ -39,7 +39,7 @@
    * habitat such as underdark or swamp) that the roller's filtered themes keep to ('' for any).
    */
   const ENCOUNTER_DEFAULTS = Object.freeze({ on: false, party: [3, 3, 3, 3], difficulty: 'moderate', chance: 'dangerous', zone: 'neutral', gang: 'kingless', table: 'wilds', types: [], env: '' });
-  // The table a link (or a room's settings code) means when it names none: the roller's Coville overland table, the
+  // The table a link (or a room's settings code) means when it names none: the roller's Countryside table (key coville), the
   // starting table before Wilderness. Kept so every older link rolls the same rooms; a link names any other table.
   const LINK_TABLE = 'coville';
   const encounterDefaults = () => ({ ...ENCOUNTER_DEFAULTS, party: ENCOUNTER_DEFAULTS.party.slice(), types: [] });
@@ -77,7 +77,7 @@
 
   // ---- in a link ----------------------------------------------------------------------------------------------------
   // enc=1 switches encounters on; the rest only when not the starting value: encp (party, like 3-3-4), encd (l, m, h),
-  // enca (w, d, t, c), encz (zone), encg (gang), enct (the roller's 2d6 table; none means Coville overland, see LINK_TABLE), ency (creature types, by commas; only with the Random monsters table), encv
+  // enca (w, d, t, c), encz (zone), encg (gang), enct (the roller's 2d6 table; none means Countryside, key coville, see LINK_TABLE), ency (creature types, by commas; only with the Random monsters table), encv
   // (environment), encr
   // (rerolls: level-id.count, by commas) and encs (rooms rolled with other settings: level-id~code, by commas, the code as
   // settingsCode makes it) and encl (loot rolled in rooms: level-id.<i or h><times>, by commas, i individual and h hoard,

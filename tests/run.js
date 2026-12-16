@@ -4883,11 +4883,11 @@ console.log('== statistics');
   if (DM.encodeShare({ params: { seed: 5 }, encounters: { settings: DM.encounterDefaults() } }) !== `v=${DM.LINK_VERSION}&seed=5`) fail('encounters', 'encounters that are off should not be in a link');
   const text = DM.encodeShare({ params: { seed: 5 }, encounters: { settings: on, rerolls: { '1-3': 2, '1-0': 1 } } });
   if (!text.endsWith('&enc=1&encp=4-4-5&encd=h&enca=t&encz=dwarves&enct=wilds&encr=1-0.1,1-3.2')) fail('encounters', `link text: ${text}`);
-  // Wilderness is the starting theme, but a link that names no table is from before it and means Coville overland
+  // Wilderness is the starting theme, but a link that names no table is from before it and means Countryside
   if (DM.encounterDefaults().table !== 'wilds') fail('encounters', 'Wilderness should be the starting theme');
-  if (DM.decodeShare('v=4&seed=5&enc=1').encounters.settings.table !== 'coville') fail('encounters', 'a link with no enct should roll on Coville overland, as it always did');
-  if (/enct/.test(DM.encodeShare({ params: { seed: 5 }, encounters: { settings: { on: true, table: 'coville' } } }))) fail('encounters', 'Coville overland should still need no enct');
-  if (DM.parseEncounterSettingsCode('dh').table !== 'coville' || DM.encounterSettingsCode({ on: true, table: 'coville' }) !== '' || DM.encounterSettingsCode({ on: true }) !== 'twilds') fail('encounters', 'room settings codes should keep reading no table as Coville overland');
+  if (DM.decodeShare('v=4&seed=5&enc=1').encounters.settings.table !== 'coville') fail('encounters', 'a link with no enct should roll on Countryside, as it always did');
+  if (/enct/.test(DM.encodeShare({ params: { seed: 5 }, encounters: { settings: { on: true, table: 'coville' } } }))) fail('encounters', 'Countryside should still need no enct');
+  if (DM.parseEncounterSettingsCode('dh').table !== 'coville' || DM.encounterSettingsCode({ on: true, table: 'coville' }) !== '' || DM.encounterSettingsCode({ on: true }) !== 'twilds') fail('encounters', 'room settings codes should keep reading no table as Countryside');
   const back = DM.decodeShare(text).encounters;
   if (!back || JSON.stringify(back.settings) !== JSON.stringify(DM.cleanEncounterSettings(on)) || JSON.stringify(back.rerolls) !== '{"1-0":1,"1-3":2}') fail('encounters', `link read back wrong: ${JSON.stringify(back)}`);
   const junk = DM.decodeShare('v=2&seed=5&enc=1&encp=0-99&encd=x&enca=q&encz=Bad Zone&encr=1-1.x,zz').encounters;
