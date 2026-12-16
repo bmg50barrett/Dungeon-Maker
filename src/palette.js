@@ -59,9 +59,9 @@
       id: 'background',
       title: 'Background',
       presets: [
+        { name: 'Linen', hex: '#fbf7ec' }, // the off-white inside the other tools' frames (--sheet in aeldara.css)
         { name: 'Parchment', hex: '#f4ecd9' },
         { name: 'White', hex: '#ffffff' },
-        { name: 'Vellum', hex: '#e9dcbf' },
         { name: 'Night', hex: '#1f1814' },
       ],
       derive: (hex) => ({ background: hex }),
@@ -143,7 +143,7 @@
     },
   ];
 
-  /** The colour chosen for each category when nothing has been changed: { background: '#f4ecd9', ... }. */
+  /** The colour chosen for each category when nothing has been changed: { background: '#fbf7ec', ... }. */
   function defaultColors() {
     const colors = {};
     for (const cat of CATEGORIES) colors[cat.id] = cat.presets[0].hex;

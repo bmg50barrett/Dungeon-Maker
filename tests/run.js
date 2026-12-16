@@ -859,10 +859,10 @@ console.log('== colors');
   const isColor = (c) => typeof c === 'string' && (DM.isHexColor(c) || /^rgba\(\d+, \d+, \d+, [\d.]+\)$/.test(c));
   const base = DM.themeFrom(DM.defaultColors());
 
-  // the map's default colors are Duckweed's Aeldara's parchment look: cream rooms (#fbf7ec) and clay hallways (#e2d2ae) on a parchment page,
+  // the map's default colors are Duckweed's Aeldara's parchment look: cream rooms (#fbf7ec) and clay hallways (#e2d2ae) on the linen page of the frames,
   // gold doors (#b0843a) and wine entrances (#6b1f1a). The PNG and the printout are drawn from the same theme, so they match.
   const original = {
-    background: '#f4ecd9', gridFaint: 'rgba(168, 146, 118, 0.10)', gridFloor: 'rgba(168, 146, 118, 0.38)', roomFloor: '#fbf7ec', hallFloor: '#e2d2ae',
+    background: '#fbf7ec', gridFaint: 'rgba(168, 146, 118, 0.10)', gridFloor: 'rgba(168, 146, 118, 0.38)', roomFloor: '#fbf7ec', hallFloor: '#e2d2ae',
     wall: '#2a211b', doorFill: '#b0843a', doorStroke: '#312510', entranceFill: '#864743', entranceStroke: '#1b0807', arrow: '#6b1f1a',
     stairsTint: 'rgba(107, 31, 26, 0.10)', label: '#2a211b', labelHalo: 'rgba(251, 247, 236, 0.85)',
   };

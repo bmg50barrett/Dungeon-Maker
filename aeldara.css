@@ -61,7 +61,7 @@
   color-scheme: light;
   --paper: #f4ecd9; /* the sheet: panels, the frame round the output */
   --stock: #f4ecd9; /* the ground behind the sheet */
-  --sheet: #fbf7ec; /* inside the double frame: the encounter, the hoard */
+  --sheet: #fbf7ec; /* inside the double frame: the encounter, the hoard, and the map's starting background (Linen) */
   --ink: #2a211b; /* text */
   --wine: #6b1f1a; /* the first accent: rules, borders, selections */
   --gold: #b0843a; /* the second accent: rules, frames, diamonds. Never body text */
