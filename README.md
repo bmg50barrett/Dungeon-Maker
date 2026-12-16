@@ -553,9 +553,9 @@ legend and the picture's key).
 - **Settings** (the Encounters column): Encounters in rooms (on or off; off to start with), Party levels (one per character, like `3, 3, 4`),
   Difficulty (Low, Moderate, High, by the 2024 XP budgets), Chance per room (1 in 6, 1 in 3, 1 in 2, or every room: the
   roller's Wilderness, Dangerous, Treacherous and Certain checks), **Theme** (the
-  roller's 2d6 table: **Random monsters**, which has no theme, its Coville overland table, or one made for dungeons: Crypt
-  or tomb, Underdark caverns, Bandit hideout, Fiendish temple, Monster lair, Arcane vault, or Wilderness, which draws on every
-  creature), **Environment** (where the creatures live: the roller's filtered themes keep to it) and **Creature types**
+  roller's 2d6 table: **Random monsters**, which has no theme, **Wilderness** (the starting theme), which draws on every
+  creature, or one made for dungeons: Crypt or tomb, Underdark caverns, Bandit hideout, Fiendish temple, Monster lair or Arcane
+  vault; a link from before Wilderness was the start, which names no theme, still rolls on the roller's Coville overland table), **Environment** (where the creatures live: the roller's filtered themes keep to it) and **Creature types**
   (with Random monsters only: tick some to keep the creatures to those types, or use All or None beside the heading; none ticked is every type. Any other theme
   picks its own creatures, so the chips are locked, greyed like the inputs Tile mode takes over). Changing a setting does not roll anything: pick the settings, then press
   **Reroll** on a room or **Reroll all** in the Encounters panel to roll with them (switching encounters on rolls a dungeon

@@ -826,7 +826,9 @@
     fill('encDifficulty', DM.ENCOUNTER_DIFFICULTIES.map((x) => [x.id, x.name]), encSettings.difficulty);
     fill('encChance', DM.ENCOUNTER_CHANCES.map((x) => [x.id, x.id === 'certain' ? 'Every room' : x.odds]), encSettings.chance);
     // (Random monsters, which has no theme, first: then the themes)
-    const tables = roller && roller.TABLES ? Object.entries(roller.TABLES).map(([k, t]) => [k, t.name]).sort(([a], [b]) => (b === DM.ENCOUNTER_RANDOM_TABLE) - (a === DM.ENCOUNTER_RANDOM_TABLE)) : [['coville', 'Coville overland']];
+    // (the Coville overland table is left out: it is the roller's hexploration table. A dungeon that already uses it, from
+    // an older link or save, still shows it until another theme is picked)
+    const tables = roller && roller.TABLES ? Object.entries(roller.TABLES).filter(([k]) => k !== DM.ENCOUNTER_LINK_TABLE || encSettings.table === k).map(([k, t]) => [k, t.name]).sort(([a], [b]) => (b === DM.ENCOUNTER_RANDOM_TABLE) - (a === DM.ENCOUNTER_RANDOM_TABLE)) : [['wilds', 'Wilderness']];
     fill('encTable', tables, encSettings.table);
     const envs = roller && roller.ENVIRONMENTS ? roller.ENVIRONMENTS : ['underdark'];
     fill('encEnv', [['', 'Any'], ...envs.map((k) => [k, k.charAt(0).toUpperCase() + k.slice(1)])], encSettings.env);

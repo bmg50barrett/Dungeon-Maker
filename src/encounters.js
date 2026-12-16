@@ -34,11 +34,14 @@
 
   /**
    * The settings a page starts with: off, a party of four at level 3, Moderate, a 1 in 3 chance per room, no faction, the
-   * roller's own (Coville overland) 2d6 table and every creature type. `table` is one of the roller's tables (crypt,
+   * roller's Wilderness table and every creature type. `table` is one of the roller's tables (crypt,
    * underdark, ...); `types` keeps encounters to those creature types (none: every type); `env` is an environment (a
    * habitat such as underdark or swamp) that the roller's filtered themes keep to ('' for any).
    */
-  const ENCOUNTER_DEFAULTS = Object.freeze({ on: false, party: [3, 3, 3, 3], difficulty: 'moderate', chance: 'dangerous', zone: 'neutral', gang: 'kingless', table: 'coville', types: [], env: '' });
+  const ENCOUNTER_DEFAULTS = Object.freeze({ on: false, party: [3, 3, 3, 3], difficulty: 'moderate', chance: 'dangerous', zone: 'neutral', gang: 'kingless', table: 'wilds', types: [], env: '' });
+  // The table a link (or a room's settings code) means when it names none: the roller's Coville overland table, the
+  // starting table before Wilderness. Kept so every older link rolls the same rooms; a link names any other table.
+  const LINK_TABLE = 'coville';
   const encounterDefaults = () => ({ ...ENCOUNTER_DEFAULTS, party: ENCOUNTER_DEFAULTS.party.slice(), types: [] });
   const TYPE_RE = /^[a-z]{2,20}$/;
 
@@ -74,7 +77,7 @@
 
   // ---- in a link ----------------------------------------------------------------------------------------------------
   // enc=1 switches encounters on; the rest only when not the starting value: encp (party, like 3-3-4), encd (l, m, h),
-  // enca (w, d, t, c), encz (zone), encg (gang), enct (the roller's 2d6 table), ency (creature types, by commas; only with the Random monsters table), encv
+  // enca (w, d, t, c), encz (zone), encg (gang), enct (the roller's 2d6 table; none means Coville overland, see LINK_TABLE), ency (creature types, by commas; only with the Random monsters table), encv
   // (environment), encr
   // (rerolls: level-id.count, by commas) and encs (rooms rolled with other settings: level-id~code, by commas, the code as
   // settingsCode makes it) and encl (loot rolled in rooms: level-id.<i or h><times>, by commas, i individual and h hoard,
@@ -92,7 +95,7 @@
     if (s.chance !== d.chance) parts.push(['enca', CHANCES.find((x) => x.id === s.chance).key]);
     if (s.zone !== d.zone) parts.push(['encz', s.zone]);
     if (s.gang !== d.gang) parts.push(['encg', s.gang]);
-    if (s.table !== d.table) parts.push(['enct', s.table]);
+    if (s.table !== LINK_TABLE) parts.push(['enct', s.table]);
     if (typesInUse(s).length) parts.push(['ency', s.types.join(',')]);
     if (s.env) parts.push(['encv', s.env]);
     const rerolls = Object.entries(enc.rerolls || {}).filter(([k, n]) => /^\d+-\d+$/.test(k) && Number.isInteger(n) && n > 0);
@@ -115,7 +118,7 @@
     if (q.get('enca') !== null) s.chance = pick(CHANCES, q.get('enca'));
     if (q.get('encz') !== null) s.zone = q.get('encz');
     if (q.get('encg') !== null) s.gang = q.get('encg');
-    if (q.get('enct') !== null) s.table = q.get('enct');
+    s.table = q.get('enct') !== null ? q.get('enct') : LINK_TABLE;
     if (q.get('ency') !== null) s.types = q.get('ency').split(',').filter(Boolean);
     if (q.get('encv') !== null) s.env = q.get('encv');
     const rerolls = {};
@@ -141,7 +144,7 @@
 
   /**
    * Settings as one short code for a room in a link, only what is not the starting value, by dots: p (party, like p5-5-4),
-   * d and a (difficulty and chance keys), z (zone), g (gang), t (table), y (creature types, by _), v (environment).
+   * d and a (difficulty and chance keys), z (zone), g (gang), t (table; none means LINK_TABLE), y (creature types, by _), v (environment).
    */
   function settingsCode(settings) {
     const s = cleanSettings(settings);
@@ -152,14 +155,14 @@
     if (s.chance !== d.chance) parts.push(`a${CHANCES.find((x) => x.id === s.chance).key}`);
     if (s.zone !== d.zone) parts.push(`z${s.zone}`);
     if (s.gang !== d.gang) parts.push(`g${s.gang}`);
-    if (s.table !== d.table) parts.push(`t${s.table}`);
+    if (s.table !== LINK_TABLE) parts.push(`t${s.table}`);
     if (typesInUse(s).length) parts.push(`y${s.types.join('_')}`);
     if (s.env) parts.push(`v${s.env}`);
     return parts.join('.');
   }
   /** The settings a code from settingsCode names (switched on). What is not valid takes its starting value. */
   function parseSettingsCode(code) {
-    const s = { on: true };
+    const s = { on: true, table: LINK_TABLE };
     const pick = (list, key) => (list.find((x) => x.key === key) || {}).id;
     for (const part of String(code || '').split('.').filter(Boolean)) {
       const v = part.slice(1);
@@ -429,6 +432,7 @@
   DM.ENCOUNTER_CHANCES = CHANCES;
   DM.ENCOUNTER_DIFFICULTIES = DIFFICULTIES;
   DM.encounterDefaults = encounterDefaults;
+  DM.ENCOUNTER_LINK_TABLE = LINK_TABLE;
   DM.cleanEncounterSettings = cleanSettings;
   DM.parseParty = parseParty;
   DM.encodeEncounters = encodeEncounters;

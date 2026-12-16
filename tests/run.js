@@ -4861,11 +4861,16 @@ console.log('== statistics');
   // links: only named when on, the starting values left out, and read back the same
   if (DM.encodeShare({ params: { seed: 5 }, encounters: { settings: DM.encounterDefaults() } }) !== `v=${DM.LINK_VERSION}&seed=5`) fail('encounters', 'encounters that are off should not be in a link');
   const text = DM.encodeShare({ params: { seed: 5 }, encounters: { settings: on, rerolls: { '1-3': 2, '1-0': 1 } } });
-  if (!text.endsWith('&enc=1&encp=4-4-5&encd=h&enca=t&encz=dwarves&encr=1-0.1,1-3.2')) fail('encounters', `link text: ${text}`);
+  if (!text.endsWith('&enc=1&encp=4-4-5&encd=h&enca=t&encz=dwarves&enct=wilds&encr=1-0.1,1-3.2')) fail('encounters', `link text: ${text}`);
+  // Wilderness is the starting theme, but a link that names no table is from before it and means Coville overland
+  if (DM.encounterDefaults().table !== 'wilds') fail('encounters', 'Wilderness should be the starting theme');
+  if (DM.decodeShare('v=4&seed=5&enc=1').encounters.settings.table !== 'coville') fail('encounters', 'a link with no enct should roll on Coville overland, as it always did');
+  if (/enct/.test(DM.encodeShare({ params: { seed: 5 }, encounters: { settings: { on: true, table: 'coville' } } }))) fail('encounters', 'Coville overland should still need no enct');
+  if (DM.parseEncounterSettingsCode('dh').table !== 'coville' || DM.encounterSettingsCode({ on: true, table: 'coville' }) !== '' || DM.encounterSettingsCode({ on: true }) !== 'twilds') fail('encounters', 'room settings codes should keep reading no table as Coville overland');
   const back = DM.decodeShare(text).encounters;
   if (!back || JSON.stringify(back.settings) !== JSON.stringify(DM.cleanEncounterSettings(on)) || JSON.stringify(back.rerolls) !== '{"1-0":1,"1-3":2}') fail('encounters', `link read back wrong: ${JSON.stringify(back)}`);
   const junk = DM.decodeShare('v=2&seed=5&enc=1&encp=0-99&encd=x&enca=q&encz=Bad Zone&encr=1-1.x,zz').encounters;
-  if (!junk || JSON.stringify(junk.settings) !== JSON.stringify({ ...DM.encounterDefaults(), on: true }) || Object.keys(junk.rerolls).length) fail('encounters', `bad values in a link should fall back: ${JSON.stringify(junk)}`);
+  if (!junk || JSON.stringify(junk.settings) !== JSON.stringify({ ...DM.encounterDefaults(), on: true, table: 'coville' }) || Object.keys(junk.rerolls).length) fail('encounters', `bad values in a link should fall back: ${JSON.stringify(junk)}`);
   const themed = DM.encodeShare({ params: { seed: 5 }, encounters: { settings: { on: true, table: 'random', types: ['undead', 'ooze'] } } });
   if (!themed.endsWith('&enc=1&enct=random&ency=ooze,undead')) fail('encounters', `table and types in a link: ${themed}`);
   const themedBack = DM.decodeShare(themed).encounters.settings;
@@ -4938,7 +4943,7 @@ console.log('== statistics');
     DM.rerollAllEncounters(stub, d, { ...base, party: [2, 2] });
     if (d.encounters.rooms || d.encounters.settings.party.join() !== '2,2' || DM.allRooms(d).some((r) => !r.encounter.code.startsWith('C1.2-2.'))) fail('encounters', 'Reroll all should roll every room with the new settings');
     if (DM.allRooms(d).some((r) => (d.encounters.rerolls[DM.encounterRoomKey(r)] || 0) !== (JSON.parse(counts)[DM.encounterRoomKey(r)] || 0) + 1)) fail('encounters', 'Reroll all should give every room fresh dice');
-    if (JSON.stringify(DM.parseEncounterSettingsCode('')) !== JSON.stringify({ ...DM.encounterDefaults(), on: true })) fail('encounters', 'an empty settings code is the starting settings');
+    if (JSON.stringify(DM.parseEncounterSettingsCode('')) !== JSON.stringify({ ...DM.encounterDefaults(), on: true, table: 'coville' })) fail('encounters', 'an empty settings code is the starting settings');
     const trial = DM.trialEncounterRolls(stub, base);
     if (trial.tries !== 24 || trial.fits !== 24) fail('encounters', `trial rolls: ${JSON.stringify(trial)}`);
   }

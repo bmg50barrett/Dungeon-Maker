@@ -84,7 +84,7 @@ const ENCOUNTERS = {
     party: { type: 'array', items: { type: 'integer', minimum: 1, maximum: 20 }, minItems: 1, maxItems: 12, description: 'Character levels, one per character (default [3, 3, 3, 3]).' },
     difficulty: { type: 'string', enum: ['low', 'moderate', 'high'], description: 'Encounter difficulty by the 2024 XP budgets (default moderate).' },
     chance: { type: 'string', enum: ['wilderness', 'dangerous', 'treacherous', 'certain'], description: 'How likely a room is to have something: wilderness 1 in 6, dangerous 1 in 3 (default), treacherous 1 in 2, certain every room.' },
-    table: { type: 'string', description: "The roller's 2d6 table, which sets the theme: coville (its overland table, the default), crypt, underdark, hideout (bandit hideout), temple (fiendish temple), lair (monster lair), vault (arcane vault), wilds (Wilderness: any creature; best with env) or random (Random monsters: no theme, the only table that uses types)." },
+    table: { type: 'string', description: "The roller's 2d6 table, which sets the theme: wilds (Wilderness: any creature, the default; best with env), crypt, underdark, hideout (bandit hideout), temple (fiendish temple), lair (monster lair), vault (arcane vault) or random (Random monsters: no theme, the only table that uses types)." },
     env: { type: 'string', description: 'An environment the creatures live in, which the roller\'s filtered themes keep to: arctic, coastal, desert, forest, grassland, hill, mountain, planar, swamp, underdark, underwater or urban (default: any).' },
     types: { type: 'array', items: { type: 'string' }, maxItems: 20, description: 'With table random only: keep the creatures to these types, such as ["undead", "ooze"] (default: every type). Any other table is a theme that picks its own creatures, and types are not used.' },
   },
@@ -107,7 +107,7 @@ function readEncounters(v) {
   if (problem) throw new ToolError(problem);
   if (!E.ZONES[s.zone]) throw new ToolError(`"${s.zone}" is not one of the roller's zones: ${Object.keys(E.ZONES).join(', ')}.`);
   if (!E.GANGS[s.gang]) throw new ToolError(`"${s.gang}" is not one of the roller's gangs: ${Object.keys(E.GANGS).join(', ')}.`);
-  const tables = E.TABLES ? Object.keys(E.TABLES) : ['coville'];
+  const tables = E.TABLES ? Object.keys(E.TABLES) : ['wilds'];
   if (!tables.includes(s.table)) throw new ToolError(`"${s.table}" is not one of the roller's tables: ${tables.join(', ')}.`);
   if (s.env && !(E.ENVIRONMENTS || []).includes(s.env)) throw new ToolError(`"${s.env}" is not an environment the roller knows${E.ENVIRONMENTS ? `: ${E.ENVIRONMENTS.join(', ')}` : ' (update your copy of the roller)'}.`);
   const bad = s.types.filter((t) => !(E.CREATURE_TYPES || []).includes(t));
