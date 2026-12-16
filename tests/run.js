@@ -2299,38 +2299,34 @@ console.log('== helper text as tooltips');
   const html = read('index.html');
   const css = read('styles.css').replace(/\/\*[^]*?\*\//g, '');
   const app = read('src', 'app.js');
-  // Label position: its helper text is a tooltip on each button, not a line under the control
-  const group = html.slice(html.indexOf('<legend>Label position</legend>'), html.indexOf('</fieldset>', html.indexOf('<legend>Label position</legend>')));
-  if (/class="hint"/.test(group) || /labelPositionHint/.test(html + app)) fail('tips', 'Label position still has helper text under it');
-  for (const opt of ['inside', 'outside']) {
-    const m = new RegExp(`<input type="radio" id="labels-${opt}"[^>]*aria-describedby="(tip-labels-${opt})"[^>]*>\\s*<label for="labels-${opt}">[^<]*</label>\\s*<span class="tip[^"]*" id="\\1" role="tooltip">([^<]{10,})</span>`).exec(group);
-    if (!m) fail('tips', `the ${opt} button needs its tip right after its label, and to point to it with aria-describedby`);
-  }
-  if (!/class="tip tip-end"/.test(group)) fail('tips', 'the tip of the button at the right should line up with the right edge of its column');
-  if (!/\.tip \{[^}]*display:\s*none[^}]*position:\s*absolute[^}]*pointer-events:\s*none/.test(css)) fail('tips', 'a tip should be out of the layout (not even hidden space), and not catch the mouse');
-  if (!/\.seg-options label:hover \+ \.tip[^{]*\{[^}]*display:\s*block/.test(css) || !/focus-visible \+ label \+ \.tip/.test(css)) fail('tips', 'a tip should show on hover and on keyboard focus');
-  // every other helper text in the columns is a tip too: only the status line under the share buttons is still a line of text
+  const shared = read('aeldara.css').replace(/\/\*[^]*?\*\//g, '');
+  const sharedJs = read('aeldara.js');
+  // every helper text in the columns is a tip that shows only from its inset "i" (shared by the three tools: aeldara.css/js)
   const form = html.slice(html.indexOf('<form id="params"'), html.indexOf('</form>'));
   const hints = [...form.matchAll(/<p class="hint"([^>]*)>/g)].map((m) => m[1]);
   if (hints.length !== 1 || !/id="exportStatus"/.test(hints[0])) fail('tips', `helper text left as a line in the columns: ${JSON.stringify(hints)}`);
-  const tips = [...form.matchAll(/<(?:p|span) class="tip[^"]*"([^>]*)>/g)].map((m) => m[1]);
-  if (tips.length < 20) fail('tips', `only ${tips.length} tips in the columns`);
+  if (/class="tip[ "]/.test(html) || /\.tip\b/.test(css)) fail('tips', 'the old hover-the-field tips should be gone');
+  const tips = [...form.matchAll(/<(?:p|span|div) class="info-tip"([^>]*)>/g)].map((m) => m[1]);
+  if (tips.length < 25) fail('tips', `only ${tips.length} tips in the columns`);
   for (const attrs of tips) {
     const id = (/id="([^"]+)"/.exec(attrs) || [])[1];
     if (!id || !/role="tooltip"/.test(attrs)) { fail('tips', `a tip needs an id and role="tooltip": ${attrs}`); continue; }
     if (!new RegExp(`aria-describedby="[^"]*\\b${id}\\b[^"]*"`).test(form)) fail('tips', `nothing points to the tip #${id} (aria-describedby)`);
+    if (!new RegExp(`<button type="button" class="info" aria-controls="${id}" aria-expanded="false" aria-label="About [^"]+">i</button>`).test(form)) fail('tips', `the tip #${id} has no "i"`);
   }
-  // a field's tip is the field's own: it shows on hover or focus over the field, but not over an error
-  if (!/\.field \{[^}]*position:\s*relative/.test(css)) fail('tips', 'a field must be positioned for its tip');
-  if (!/\.field:hover > \.tip/.test(css) || !/\.field:has\(:focus-visible\) > \.tip/.test(css)) fail('tips', 'a field tip should show on hover and on keyboard focus');
-  if (!/\.field:has\(\[aria-invalid='true'\]\) > \.tip[^{]*\{[^}]*display:\s*none/.test(css)) fail('tips', 'a tip should not cover an error');
-  // on a computer a tip is beside its field (to the right, so it never covers the next field down); the columns clip anything that sticks out,
-  // so it is fixed to the window and placed by app.js. On a phone it stays under the field
-  if (!/@media \(min-width: 761px\) \{\s*\.tip, \.tip-end \{[^}]*position:\s*fixed[^}]*top:\s*var\(--tip-y[^}]*left:\s*var\(--tip-x[^}]*\}\s*\}/.test(css)) fail('tips', 'on a computer a tip should be fixed to the window, at --tip-x and --tip-y');
-  if (!/function placeTips\(field\)/.test(app) || !/box\.right \+ TIP_GAP/.test(app) || !/'mouseover', 'focusin'/.test(app)) fail('tips', 'app.js should put a tip to the right of its field when the mouse or the focus gets to it');
-  if (/\btitle="Least a room measures/.test(form)) fail('tips', 'the minimum size boxes should not have a native tooltip beside the tip');
-  if (!/\.tip \{ animation: none !important; \}/.test(read('styles.css'))) fail('tips', 'tips should appear without the pause when motion is reduced');
-  if (!/\.seg-options \{[^}]*position:\s*relative/.test(css)) fail('tips', 'the tip is placed against its control, which must be positioned');
+  // a dropdown's "i" sits inside its box, and its tip follows the value
+  for (const id of ['layoutSelect', 'spacingSelect', 'hallDoorsSelect', 'doubleDoorsSelect', 'connectionTypeSelect', 'footprintSelect', 'circulationSelect', 'tileDoorsSelect', 'exportScopeSelect']) {
+    if (!new RegExp(`<span class="info-box"><select id="${id}"[^]*?</select><button type="button" class="info"`).test(form)) fail('tips', `#${id} needs its "i" inside the box`);
+  }
+  // Label position and Hallway types: one "i" for the group, the choices' own text folded into it
+  if (/tip-labels-/.test(html) || !/id="labelPositionHint"><b>Inside:<\/b>[^<]+<b>Outside:<\/b>/.test(html)) fail('tips', 'Label position should have one tip for both choices');
+  if (/<label class="chip" title=/.test(html) || (html.match(/<li><b>(Short Straight|Long Straight|Curly|Branching):<\/b>/g) || []).length !== 4) fail('tips', 'the hallway type descriptions belong in the group tip');
+  // the shared look and behavior: a small inset box, out of the layout until open, one at a time; hover (mouse only), keyboard
+  // focus, a click or tap keeps it, Esc and a click elsewhere close it, and a click on it does nothing else
+  if (!/button\.info \{[^}]*width:\s*16px[^}]*height:\s*16px/.test(shared) || !/button\.info::before \{[^}]*inset:\s*-12px/.test(shared)) fail('tips', 'the "i" should be a 16px box with a finger-sized target');
+  if (!/\.info-tip \{[^}]*position:\s*fixed[^}]*display:\s*none/.test(shared) || !/\.info-tip\.open \{ display: block; \}/.test(shared)) fail('tips', 'a tip should be out of the layout until it opens');
+  if (!/e\.pointerType === 'mouse'/.test(sharedJs) || !/matches\(':focus-visible'\)/.test(sharedJs) || !/e\.key === 'Escape'/.test(sharedJs) || !/e\.preventDefault\(\);\s*e\.stopPropagation\(\);/.test(sharedJs)) fail('tips', 'aeldara.js should open tips on hover, keyboard focus and tap, close them on Esc, and keep a click on the "i" to itself');
+  if (/function placeTips\(field\)/.test(app)) fail('tips', 'app.js should leave tips to aeldara.js');
   if (/function updateLabelPosition\(\) \{[^}]*textContent/.test(app)) fail('tips', 'the label position choice should only change the map');
   console.log('  done');
 }

@@ -44,40 +44,40 @@
           <div class="blade-body" id="blade-layout-body">
             <div class="field toggle-field">
               <label class="switch" for="building">
-                <span class="switch-title">Building</span>
+                <span class="switch-title">Building<button type="button" class="info" aria-controls="buildingHint" aria-expanded="false" aria-label="About Building">i</button></span>
                 <input type="checkbox" id="building" name="building" role="switch" aria-describedby="buildingHint">
                 <span class="track" aria-hidden="true"><span class="thumb"></span></span>
                 <span class="switch-state" id="buildingState" aria-hidden="true">Off</span>
               </label>
-              <p class="tip" role="tooltip" id="buildingHint">Off: rooms are placed one by one, with rock between them.</p>
+              <p class="info-tip" role="tooltip" id="buildingHint">Off: rooms are placed one by one, with rock between them.</p>
             </div>
 
             <div id="buildingOptions" hidden>
               <div class="field select-field">
                 <label for="footprintSelect">Footprint</label>
-                <select id="footprintSelect" name="footprint" aria-describedby="footprintHint">
+                <span class="info-box"><select id="footprintSelect" name="footprint" aria-describedby="footprintHint">
                   <option value="rect" selected>Rectangle</option>
                   <option value="courtyard">Courtyard</option>
                   <option value="random">Random</option>
-                </select>
-                <p class="tip" role="tooltip" id="footprintHint">The outline: a rectangle, or rooms round an open courtyard</p>
+                </select><button type="button" class="info" aria-controls="footprintHint" aria-expanded="false" aria-label="About Footprint">i</button></span>
+                <p class="info-tip" role="tooltip" id="footprintHint">The outline: a rectangle, or rooms round an open courtyard</p>
               </div>
 
               <div class="field select-field">
                 <label for="circulationSelect">Circulation</label>
-                <select id="circulationSelect" name="circulation" aria-describedby="circulationHint">
+                <span class="info-box"><select id="circulationSelect" name="circulation" aria-describedby="circulationHint">
                   <option value="corridor" selected>Corridors</option>
                   <option value="hall">Great hall</option>
                   <option value="rooms">Room to room</option>
                   <option value="mix">Mix</option>
-                </select>
-                <p class="tip" role="tooltip" id="circulationHint">How people get about: corridors with rooms off them</p>
+                </select><button type="button" class="info" aria-controls="circulationHint" aria-expanded="false" aria-label="About Circulation">i</button></span>
+                <p class="info-tip" role="tooltip" id="circulationHint">How people get about: corridors with rooms off them</p>
               </div>
             </div>
 
             <div class="field select-field" id="layout">
               <label for="layoutSelect">Overall layout</label>
-              <select id="layoutSelect" name="layout" aria-describedby="layoutHint err-layout">
+              <span class="info-box"><select id="layoutSelect" name="layout" aria-describedby="layoutHint err-layout">
                 <option value="random" selected title="No shape in mind: rooms grow outward in any direction">Random</option>
                 <option value="cathedral" title="A long nave crossed by a transept, like the floor plan of a church">Cathedral</option>
                 <option value="ring" title="Rooms circle a central courtyard and close into a loop">Ring</option>
@@ -88,57 +88,57 @@
                 <option value="square" title="Packed into a square footprint">Square</option>
                 <option value="long" title="A tall, narrow dungeon: longer up and down the map than across">Long</option>
                 <option value="wide" title="A wide, shallow dungeon: longer across the map than up and down">Wide</option>
-              </select>
-              <p class="tip" role="tooltip" id="layoutHint">Rooms grow outward in any direction</p>
+              </select><button type="button" class="info" aria-controls="layoutHint" aria-expanded="false" aria-label="About Overall layout">i</button></span>
+              <p class="info-tip" role="tooltip" id="layoutHint">Rooms grow outward in any direction</p>
               <p class="error" id="err-layout" role="alert"></p>
             </div>
 
             <div class="field select-field" id="spacing">
               <label for="spacingSelect">Room spacing</label>
-              <select id="spacingSelect" name="spacing" aria-describedby="spacingHint err-spacing">
+              <span class="info-box"><select id="spacingSelect" name="spacing" aria-describedby="spacingHint err-spacing">
                 <option value="compact" selected>Compact</option>
                 <option value="normal">Normal</option>
                 <option value="spaced">Spread</option>
-              </select>
-              <p class="tip" role="tooltip" id="spacingHint">Rooms can touch · rooms a hallway joins are up to 4 squares apart · spines run longer</p>
+              </select><button type="button" class="info" aria-controls="spacingHint" aria-expanded="false" aria-label="About Room spacing">i</button></span>
+              <p class="info-tip" role="tooltip" id="spacingHint">Rooms can touch · rooms a hallway joins are up to 4 squares apart · spines run longer</p>
               <p class="error" id="err-spacing" role="alert"></p>
             </div>
 
             <div class="field">
-              <label for="levels">Levels</label>
+              <label for="levels">Levels<button type="button" class="info" aria-controls="levelsHint" aria-expanded="false" aria-label="About Levels">i</button></label>
               <input id="levels" aria-describedby="levelsHint err-levels" name="levels" type="number" min="1" max="20" step="1" value="1" inputmode="numeric">
-              <p class="tip" role="tooltip" id="levelsHint">1&ndash;20 floors</p>
+              <p class="info-tip" role="tooltip" id="levelsHint">1&ndash;20 floors</p>
               <p class="error" id="err-levels" role="alert"></p>
             </div>
 
             <div class="field">
-              <label for="levelStairs">Stairs between levels</label>
+              <label for="levelStairs">Stairs between levels<button type="button" class="info" aria-controls="levelStairsHint" aria-expanded="false" aria-label="About Stairs between levels">i</button></label>
               <input id="levelStairs" aria-describedby="levelStairsHint err-levelStairs" name="levelStairs" type="number" min="1" max="10" step="1" value="1" inputmode="numeric">
-              <p class="tip" role="tooltip" id="levelStairsHint">Needs more than one level</p>
+              <p class="info-tip" role="tooltip" id="levelStairsHint">Needs more than one level</p>
               <p class="error" id="err-levelStairs" role="alert"></p>
             </div>
 
             <div class="field">
-              <label for="entrances">Entrances</label>
+              <label for="entrances">Entrances<button type="button" class="info" aria-controls="entrancesHint" aria-expanded="false" aria-label="About Entrances">i</button></label>
               <input id="entrances" aria-describedby="entrancesHint err-entrances" name="entrances" type="number" min="1" max="10" step="1" value="1" inputmode="numeric">
-              <p class="tip" role="tooltip" id="entrancesHint">External entrances, 1&ndash;10</p>
+              <p class="info-tip" role="tooltip" id="entrancesHint">External entrances, 1&ndash;10</p>
               <p class="error" id="err-entrances" role="alert"></p>
             </div>
 
             <div class="field toggle-field">
               <label class="switch" for="edgeEntrancesOnly">
-                <span class="switch-title">Entrances on outer edge only</span>
+                <span class="switch-title">Entrances on outer edge only<button type="button" class="info" aria-controls="edgeOnlyHint" aria-expanded="false" aria-label="About Entrances on outer edge only">i</button></span>
                 <input type="checkbox" id="edgeEntrancesOnly" name="edgeEntrancesOnly" role="switch" checked aria-describedby="edgeOnlyHint">
                 <span class="track" aria-hidden="true"><span class="thumb"></span></span>
                 <span class="switch-state" id="edgeOnlyState" aria-hidden="true">On</span>
               </label>
-              <p class="tip" role="tooltip" id="edgeOnlyHint">Entrances are doors in the outer walls.</p>
+              <p class="info-tip" role="tooltip" id="edgeOnlyHint">Entrances are doors in the outer walls.</p>
             </div>
 
             <div class="field">
-              <label for="seed">Seed <span class="optional">(optional)</span></label>
+              <label for="seed">Seed <span class="optional">(optional)</span><button type="button" class="info" aria-controls="seedHint" aria-expanded="false" aria-label="About Seed">i</button></label>
               <input id="seed" aria-describedby="seedHint" name="seed" type="text" placeholder="blank = random">
-              <p class="tip" role="tooltip" id="seedHint">Same inputs + same seed = same dungeon.</p>
+              <p class="info-tip" role="tooltip" id="seedHint">Same inputs + same seed = same dungeon.</p>
             </div>
           </div>
         </section>
@@ -154,33 +154,33 @@
           </h2>
           <div class="blade-body" id="blade-rooms-body">
             <div class="field">
-              <label for="roomCount">Room count</label>
+              <label for="roomCount">Room count<button type="button" class="info" aria-controls="roomCountHint" aria-expanded="false" aria-label="About Room count">i</button></label>
               <input id="roomCount" aria-describedby="roomCountHint err-roomCount" name="roomCount" type="number" min="1" max="99" step="1" value="12" inputmode="numeric">
-              <p class="tip" role="tooltip" id="roomCountHint">1&ndash;99 rooms</p>
+              <p class="info-tip" role="tooltip" id="roomCountHint">1&ndash;99 rooms</p>
               <p class="error" id="err-roomCount" role="alert"></p>
             </div>
 
             <div class="field toggle-field">
               <label class="switch" for="tileMode">
-                <span class="switch-title">Tile mode</span>
+                <span class="switch-title">Tile mode<button type="button" class="info" aria-controls="tileModeHint" aria-expanded="false" aria-label="About Tile mode">i</button></span>
                 <input type="checkbox" id="tileMode" name="tileMode" role="switch" aria-describedby="tileModeHint">
                 <span class="track" aria-hidden="true"><span class="thumb"></span></span>
                 <span class="switch-state" id="tileModeState" aria-hidden="true">Off</span>
               </label>
-              <p class="tip" role="tooltip" id="tileModeHint">Off: rooms take any size and shape.</p>
+              <p class="info-tip" role="tooltip" id="tileModeHint">Off: rooms take any size and shape.</p>
             </div>
 
             <div class="field select-field" id="tileDoorsField" hidden>
               <label for="tileDoorsSelect">Doors</label>
-              <select id="tileDoorsSelect" name="tileDoors" aria-describedby="tileDoorsHint">
+              <span class="info-box"><select id="tileDoorsSelect" name="tileDoors" aria-describedby="tileDoorsHint">
                 <option value="printed" selected>Printed on tiles</option>
                 <option value="markers">Door markers</option>
-              </select>
-              <p class="tip" role="tooltip" id="tileDoorsHint">Doorways printed on the room tiles, so they go where the tiles have them</p>
+              </select><button type="button" class="info" aria-controls="tileDoorsHint" aria-expanded="false" aria-label="About Doors">i</button></span>
+              <p class="info-tip" role="tooltip" id="tileDoorsHint">Doorways printed on the room tiles, so they go where the tiles have them</p>
             </div>
 
             <fieldset class="field chip-group" id="tileSizes" aria-describedby="tileSizesHint err-tileSizes" hidden>
-              <legend><span>Room tiles</span> <span class="legend-links"><button type="button" class="link-btn" id="tileSizesAll">All</button> <button type="button" class="link-btn" id="tileSizesNone">None</button></span></legend>
+              <legend><span>Room tiles<button type="button" class="info" aria-controls="tileSizesHint" aria-expanded="false" aria-label="About Room tiles">i</button></span> <span class="legend-links"><button type="button" class="link-btn" id="tileSizesAll">All</button> <button type="button" class="link-btn" id="tileSizesNone">None</button></span></legend>
               <div class="chips">
                 <label class="chip"><input type="checkbox" name="tileSize" value="4x4" checked><span class="chip-body">4x4</span></label>
                 <label class="chip"><input type="checkbox" name="tileSize" value="4x5"><span class="chip-body">4x5</span></label>
@@ -193,23 +193,23 @@
                 <label class="chip"><input type="checkbox" name="tileSize" value="5x8"><span class="chip-body">5x8</span></label>
                 <label class="chip"><input type="checkbox" name="tileSize" value="6x6"><span class="chip-body">6x6</span></label>
               </div>
-              <p class="tip" role="tooltip" id="tileSizesHint">The printed room tiles to build from. Long rooms are turned either way.</p>
+              <p class="info-tip" role="tooltip" id="tileSizesHint">The printed room tiles to build from. Long rooms are turned either way.</p>
               <p class="error" id="err-tileSizes" role="alert"></p>
               <p class="need-one" id="need-tileSizes" hidden>At least 1 room tile must be selected.</p>
             </fieldset>
 
             <div class="field">
-              <label for="avgRoomSize">Average room size</label>
+              <label for="avgRoomSize">Average room size<button type="button" class="info" aria-controls="sizeHint" aria-expanded="false" aria-label="About Average room size">i</button></label>
               <div class="with-suffix">
                 <input id="avgRoomSize" aria-describedby="sizeHint err-avgRoomSize" name="avgRoomSize" type="number" min="1" max="999" step="1" value="30" inputmode="numeric">
                 <span class="suffix" aria-hidden="true">sq.</span>
               </div>
-              <p class="tip" role="tooltip" id="sizeHint">1&ndash;999 squares</p>
+              <p class="info-tip" role="tooltip" id="sizeHint">1&ndash;999 squares</p>
               <p class="error" id="err-avgRoomSize" role="alert"></p>
             </div>
 
             <fieldset class="field pair">
-              <legend>Minimum room size</legend>
+              <legend>Minimum room size<button type="button" class="info" aria-controls="minSizeHint" aria-expanded="false" aria-label="About Minimum room size">i</button></legend>
               <div class="pair-inputs">
                 <div>
                   <label for="minRoomWidth">Width <span class="optional">(across)</span></label>
@@ -227,24 +227,24 @@
                   </div>
                 </div>
               </div>
-              <p class="tip" role="tooltip" id="minSizeHint">Every room is at least 3 wide × 3 long (15×15 ft)</p>
+              <p class="info-tip" role="tooltip" id="minSizeHint">Every room is at least 3 wide × 3 long (15×15 ft)</p>
               <p class="error" id="err-minRoomWidth" role="alert"></p>
               <p class="error" id="err-minRoomLength" role="alert"></p>
             </fieldset>
 
             <div class="field">
-              <label for="sizeVariance">Room size variance</label>
+              <label for="sizeVariance">Room size variance<button type="button" class="info" aria-controls="varianceHint" aria-expanded="false" aria-label="About Room size variance">i</button></label>
               <div class="with-suffix">
                 <input id="sizeVariance" aria-describedby="varianceHint err-sizeVariance" name="sizeVariance" type="number" min="0" max="100" step="1" value="30" inputmode="numeric">
                 <span class="suffix" aria-hidden="true">%</span>
               </div>
-              <p class="tip" role="tooltip" id="varianceHint">Standard deviation, % of the average (0&ndash;100)</p>
+              <p class="info-tip" role="tooltip" id="varianceHint">Standard deviation, % of the average (0&ndash;100)</p>
               <p class="error" id="err-sizeVariance" role="alert"></p>
             </div>
 
 
             <fieldset class="field chip-group" id="roomShapes" aria-describedby="shapesHint err-roomShapes">
-              <legend><span>Room shapes</span> <span class="legend-links"><button type="button" class="link-btn" id="shapesAll">All</button> <button type="button" class="link-btn" id="shapesNone">None</button></span></legend>
+              <legend><span>Room shapes<button type="button" class="info" aria-controls="shapesHint" aria-expanded="false" aria-label="About Room shapes">i</button></span> <span class="legend-links"><button type="button" class="link-btn" id="shapesAll">All</button> <button type="button" class="link-btn" id="shapesNone">None</button></span></legend>
               <div class="chips">
                 <label class="chip"><input type="checkbox" name="roomShape" value="rect" checked><span class="chip-body"><svg viewBox="0 0 16 16" aria-hidden="true"><polygon points="2,3 14,3 14,13 2,13"/></svg>Rectangle</span></label>
                 <label class="chip"><input type="checkbox" name="roomShape" value="chamfer" checked><span class="chip-body"><svg viewBox="0 0 16 16" aria-hidden="true"><polygon points="4,2 12,2 12,4 14,4 14,12 12,12 12,14 4,14 4,12 2,12 2,4 4,4"/></svg>Chamfered</span></label>
@@ -255,7 +255,7 @@
                 <label class="chip"><input type="checkbox" name="roomShape" value="Z"><span class="chip-body"><svg viewBox="0 0 16 16" aria-hidden="true"><polygon points="6,2 14,2 14,8 10,8 10,14 2,14 2,8 6,8"/></svg>Z-shape</span></label>
                 <label class="chip"><input type="checkbox" name="roomShape" value="plus"><span class="chip-body"><svg viewBox="0 0 16 16" aria-hidden="true"><polygon points="6,2 10,2 10,6 14,6 14,10 10,10 10,14 6,14 6,10 2,10 2,6 6,6"/></svg>Plus</span></label>
               </div>
-              <p class="tip" role="tooltip" id="shapesHint">8 of 8 shapes on</p>
+              <p class="info-tip" role="tooltip" id="shapesHint">8 of 8 shapes on</p>
               <p class="error" id="err-roomShapes" role="alert"></p>
               <p class="need-one" id="need-roomShapes" hidden>At least 1 room shape must be selected.</p>
             </fieldset>
@@ -274,67 +274,67 @@
           <div class="blade-body" id="blade-hallways-body">
             <div class="field select-field">
               <label for="connectionTypeSelect">Connections</label>
-              <select id="connectionTypeSelect" name="connectionType" aria-describedby="connectionTypeHint">
+              <span class="info-box"><select id="connectionTypeSelect" name="connectionType" aria-describedby="connectionTypeHint">
                 <option value="hall" selected>Hallways</option>
                 <option value="door">Doorways</option>
-              </select>
-              <p class="tip" role="tooltip" id="connectionTypeHint">How most rooms join up.</p>
+              </select><button type="button" class="info" aria-controls="connectionTypeHint" aria-expanded="false" aria-label="About Connections">i</button></span>
+              <p class="info-tip" role="tooltip" id="connectionTypeHint">How most rooms join up.</p>
             </div>
 
             <div class="field">
-              <label for="connectionRandomness">Connection randomization</label>
+              <label for="connectionRandomness">Connection randomization<button type="button" class="info" aria-controls="randomnessHint" aria-expanded="false" aria-label="About Connection randomization">i</button></label>
               <div class="with-suffix">
                 <input id="connectionRandomness" aria-describedby="randomnessHint err-connectionRandomness" name="connectionRandomness" type="number" min="0" max="100" step="1" value="14" inputmode="numeric">
                 <span class="suffix" aria-hidden="true">%</span>
               </div>
-              <p class="tip" role="tooltip" id="randomnessHint">Chance a connection uses the other type (0&ndash;100)</p>
+              <p class="info-tip" role="tooltip" id="randomnessHint">Chance a connection uses the other type (0&ndash;100)</p>
               <p class="error" id="err-connectionRandomness" role="alert"></p>
             </div>
 
             <div class="field">
-              <label for="hallWidth">Hallway width</label>
+              <label for="hallWidth">Hallway width<button type="button" class="info" aria-controls="hallWidthHint" aria-expanded="false" aria-label="About Hallway width">i</button></label>
               <div class="with-suffix">
                 <input id="hallWidth" aria-describedby="hallWidthHint err-hallWidth" name="hallWidth" type="number" min="1" max="10" step="1" value="2" inputmode="numeric">
                 <span class="suffix" aria-hidden="true">sq.</span>
               </div>
-              <p class="tip" role="tooltip" id="hallWidthHint">Squares across, 1&ndash;10 (hallways drawn by hand are always 1)</p>
+              <p class="info-tip" role="tooltip" id="hallWidthHint">Squares across, 1&ndash;10 (hallways drawn by hand are always 1)</p>
               <p class="error" id="err-hallWidth" role="alert"></p>
             </div>
 
-            <fieldset class="field chip-group" id="hallTypes" aria-describedby="hallTypesHint err-hallTypes">
-              <legend><span>Hallway types</span> <span class="legend-links"><button type="button" class="link-btn" id="hallTypesAll">All</button> <button type="button" class="link-btn" id="hallTypesNone">None</button></span></legend>
+            <fieldset class="field chip-group" id="hallTypes" aria-describedby="hallTypesTip err-hallTypes">
+              <legend><span>Hallway types<button type="button" class="info" aria-controls="hallTypesTip" aria-expanded="false" aria-label="About Hallway types">i</button></span> <span class="legend-links"><button type="button" class="link-btn" id="hallTypesAll">All</button> <button type="button" class="link-btn" id="hallTypesNone">None</button></span></legend>
               <div class="chips">
-                <label class="chip" title="A short straight passage between two rooms, shorter than a Long Straight one"><input type="checkbox" name="hallType" value="short" checked><span class="chip-body"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1" y="5" width="4" height="6"/><rect x="11" y="5" width="4" height="6"/><rect x="5" y="7.2" width="6" height="1.6"/></svg>Short Straight</span></label>
-                <label class="chip" title="A long straight passage with rooms lined up along its sides: it always serves at least 3 rooms"><input type="checkbox" name="hallType" value="spine" checked><span class="chip-body"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1" y="7" width="14" height="2"/><rect x="2" y="2" width="4" height="4"/><rect x="10" y="2" width="4" height="4"/><rect x="6" y="10" width="4" height="4"/></svg>Long Straight</span></label>
-                <label class="chip" title="A winding passage with several bends"><input type="checkbox" name="hallType" value="curly"><span class="chip-body"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 12H5V4H11V12H15" fill="none" stroke="currentColor" stroke-width="2"/></svg>Curly</span></label>
-                <label class="chip" title="Hallways can fork, and rooms can hang off the side of any hallway (not just a spine), so short and curly hallways can serve 3 or more rooms too"><input type="checkbox" name="hallType" value="branching" checked><span class="chip-body"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 8H8M8 3V13M8 3H15M8 13H15" fill="none" stroke="currentColor" stroke-width="2"/></svg>Branching</span></label>
+                <label class="chip"><input type="checkbox" name="hallType" value="short" checked><span class="chip-body"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1" y="5" width="4" height="6"/><rect x="11" y="5" width="4" height="6"/><rect x="5" y="7.2" width="6" height="1.6"/></svg>Short Straight</span></label>
+                <label class="chip"><input type="checkbox" name="hallType" value="spine" checked><span class="chip-body"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1" y="7" width="14" height="2"/><rect x="2" y="2" width="4" height="4"/><rect x="10" y="2" width="4" height="4"/><rect x="6" y="10" width="4" height="4"/></svg>Long Straight</span></label>
+                <label class="chip"><input type="checkbox" name="hallType" value="curly"><span class="chip-body"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 12H5V4H11V12H15" fill="none" stroke="currentColor" stroke-width="2"/></svg>Curly</span></label>
+                <label class="chip"><input type="checkbox" name="hallType" value="branching" checked><span class="chip-body"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 8H8M8 3V13M8 3H15M8 13H15" fill="none" stroke="currentColor" stroke-width="2"/></svg>Branching</span></label>
               </div>
-              <p class="tip" role="tooltip" id="hallTypesHint">4 of 4 types on</p>
+              <div class="info-tip" role="tooltip" id="hallTypesTip"><span id="hallTypesHint">4 of 4 types on</span><ul class="info-list"><li><b>Short Straight:</b> A short straight passage between two rooms, shorter than a Long Straight one</li><li><b>Long Straight:</b> A long straight passage with rooms lined up along its sides: it always serves at least 3 rooms</li><li><b>Curly:</b> A winding passage with several bends</li><li><b>Branching:</b> Hallways can fork, and rooms can hang off the side of any hallway (not just a spine), so short and curly hallways can serve 3 or more rooms too</li></ul></div>
               <p class="error" id="err-hallTypes" role="alert"></p>
               <p class="need-one" id="need-hallTypes" hidden>At least 1 hallway type must be selected.</p>
             </fieldset>
 
             <div class="field select-field" id="hallDoors">
               <label for="hallDoorsSelect">Hallway doors</label>
-              <select id="hallDoorsSelect" name="hallDoors" aria-describedby="hallDoorsHint err-hallDoors">
+              <span class="info-box"><select id="hallDoorsSelect" name="hallDoors" aria-describedby="hallDoorsHint err-hallDoors">
                 <option value="none">None</option>
                 <option value="less">Less</option>
                 <option value="more">More</option>
                 <option value="all" selected>All</option>
-              </select>
-              <p class="tip" role="tooltip" id="hallDoorsHint">About 1 in 3 hallway openings have a door</p>
+              </select><button type="button" class="info" aria-controls="hallDoorsHint" aria-expanded="false" aria-label="About Hallway doors">i</button></span>
+              <p class="info-tip" role="tooltip" id="hallDoorsHint">About 1 in 3 hallway openings have a door</p>
               <p class="error" id="err-hallDoors" role="alert"></p>
             </div>
 
             <div class="field select-field" id="doubleDoors">
               <label for="doubleDoorsSelect">Double doors</label>
-              <select id="doubleDoorsSelect" name="doubleDoors" aria-describedby="doubleDoorsHint err-doubleDoors">
+              <span class="info-box"><select id="doubleDoorsSelect" name="doubleDoors" aria-describedby="doubleDoorsHint err-doubleDoors">
                 <option value="none">None</option>
                 <option value="less" selected>Less</option>
                 <option value="more">More</option>
                 <option value="all">All</option>
-              </select>
-              <p class="tip" role="tooltip" id="doubleDoorsHint">About 1 in 3 doors into wide hallways are double doors</p>
+              </select><button type="button" class="info" aria-controls="doubleDoorsHint" aria-expanded="false" aria-label="About Double doors">i</button></span>
+              <p class="info-tip" role="tooltip" id="doubleDoorsHint">About 1 in 3 doors into wide hallways are double doors</p>
               <p class="error" id="err-doubleDoors" role="alert"></p>
             </div>
           </div>
@@ -355,23 +355,23 @@
             <input type="file" id="rollerFile" accept=".js,text/javascript" hidden>
             <div class="field toggle-field">
               <label class="switch" for="encOn">
-                <span class="switch-title">Encounters in rooms</span>
+                <span class="switch-title">Encounters in rooms<button type="button" class="info" aria-controls="encOnHint" aria-expanded="false" aria-label="About Encounters in rooms">i</button></span>
                 <input type="checkbox" id="encOn" role="switch" aria-describedby="encOnHint">
                 <span class="track" aria-hidden="true"><span class="thumb"></span></span>
                 <span class="switch-state" id="encOnState" aria-hidden="true">Off</span>
               </label>
-              <p class="tip" role="tooltip" id="encOnHint">Each room gets the roller's encounter check. See them under Encounters on the map, where Reroll and Reroll all roll rooms with these settings.</p>
+              <p class="info-tip" role="tooltip" id="encOnHint">Each room gets the roller's encounter check. See them under Encounters on the map, where Reroll and Reroll all roll rooms with these settings.</p>
             </div>
             <div class="encounter-settings" id="encounterSettings">
               <div class="field">
-                <label for="encParty">Party levels</label>
+                <label for="encParty">Party levels<button type="button" class="info" aria-controls="encPartyHint" aria-expanded="false" aria-label="About Party levels">i</button></label>
                 <input id="encParty" type="text" value="3, 3, 3, 3" aria-describedby="encPartyHint" autocomplete="off">
-                <p class="tip" role="tooltip" id="encPartyHint">One level per character, like 3, 3, 4 (up to 12)</p>
+                <p class="info-tip" role="tooltip" id="encPartyHint">One level per character, like 3, 3, 4 (up to 12)</p>
               </div>
               <fieldset class="field chip-group" id="encDiffGroup" aria-describedby="encDiffHint">
-                <legend><span>Difficulty</span><span class="legend-links"><button type="button" class="link-btn" id="encDiffAll">All</button> <button type="button" class="link-btn" id="encDiffNone">None</button></span></legend>
+                <legend><span>Difficulty<button type="button" class="info" aria-controls="encDiffHint" aria-expanded="false" aria-label="About Difficulty">i</button></span><span class="legend-links"><button type="button" class="link-btn" id="encDiffAll">All</button> <button type="button" class="link-btn" id="encDiffNone">None</button></span></legend>
                 <div class="chips" id="encDiffs"></div>
-                <p class="tip" role="tooltip" id="encDiffHint">Each room picks one of the difficulties that are on</p>
+                <p class="info-tip" role="tooltip" id="encDiffHint">Each room picks one of the difficulties that are on</p>
                 <p class="need-one" id="need-encDiffs" hidden>At least 1 difficulty must be selected.</p>
               </fieldset>
               <div class="field select-field">
@@ -379,15 +379,15 @@
                 <select id="encChance"></select>
               </div>
               <fieldset class="field chip-group" id="encEnvGroup" aria-describedby="encEnvHint">
-                <legend><span>Habitats <span class="optional" id="encEnvCount"></span></span><span class="legend-links"><button type="button" class="link-btn" id="encEnvAll">All</button> <button type="button" class="link-btn" id="encEnvNone">None</button></span></legend>
+                <legend><span>Habitats <button type="button" class="info" aria-controls="encEnvHint" aria-expanded="false" aria-label="About Habitats">i</button><span class="optional" id="encEnvCount"></span></span><span class="legend-links"><button type="button" class="link-btn" id="encEnvAll">All</button> <button type="button" class="link-btn" id="encEnvNone">None</button></span></legend>
                 <div class="chips" id="encEnvs"></div>
-                <p class="tip" role="tooltip" id="encEnvHint">Where the creatures live: rooms roll creatures from any habitat that is on</p>
+                <p class="info-tip" role="tooltip" id="encEnvHint">Where the creatures live: rooms roll creatures from any habitat that is on</p>
                 <p class="need-one" id="need-encEnvs" hidden>At least 1 habitat must be selected.</p>
               </fieldset>
               <fieldset class="field chip-group" id="encTypesGroup" aria-describedby="encTypesHint">
-                <legend><span>Creature types <span class="optional" id="encTypesCount"></span></span><span class="legend-links"><button type="button" class="link-btn" id="encTypesAll">All</button> <button type="button" class="link-btn" id="encTypesNone">None</button></span></legend>
+                <legend><span>Creature types <button type="button" class="info" aria-controls="encTypesHint" aria-expanded="false" aria-label="About Creature types">i</button><span class="optional" id="encTypesCount"></span></span><span class="legend-links"><button type="button" class="link-btn" id="encTypesAll">All</button> <button type="button" class="link-btn" id="encTypesNone">None</button></span></legend>
                 <div class="chips" id="encTypes"></div>
-                <p class="tip" role="tooltip" id="encTypesHint">Rooms roll only creatures of the types that are on</p>
+                <p class="info-tip" role="tooltip" id="encTypesHint">Rooms roll only creatures of the types that are on</p>
                 <p class="need-one" id="need-encTypes" hidden>At least 1 creature type must be selected.</p>
               </fieldset>
               <p class="hint encounter-note" id="encNote" role="status" aria-live="polite"></p>
@@ -429,11 +429,11 @@
               <!-- a dungeon of several levels: what the picture and the printout hold (shown by app.js) -->
               <div class="field select-field export-scope" id="exportScope" hidden>
                 <label for="exportScopeSelect">Picture and printout hold</label>
-                <select id="exportScopeSelect" name="exportScope" aria-describedby="exportScopeHint">
+                <span class="info-box"><select id="exportScopeSelect" name="exportScope" aria-describedby="exportScopeHint">
                   <option value="all" selected>All levels</option>
                   <option value="this">This level</option>
-                </select>
-                <p class="tip" role="tooltip" id="exportScopeHint">All levels: one picture, one printed page each. This level: only the level on the map.</p>
+                </select><button type="button" class="info" aria-controls="exportScopeHint" aria-expanded="false" aria-label="About Picture and printout hold">i</button></span>
+                <p class="info-tip" role="tooltip" id="exportScopeHint">All levels: one picture, one printed page each. This level: only the level on the map.</p>
               </div>
               <input type="text" id="shareUrl" readonly hidden aria-label="Link to this dungeon">
               <p class="hint" id="exportStatus" role="status" aria-live="polite"></p>
@@ -457,16 +457,14 @@
           </h2>
           <div class="blade-body" id="blade-display-body">
             <fieldset class="field segmented">
-              <legend>Label position</legend>
+              <legend>Label position<button type="button" class="info" aria-controls="labelPositionHint" aria-expanded="false" aria-label="About Label position">i</button></legend>
               <div class="seg-options">
-                <!-- the helper text is a tooltip on each button (a "tip" after its label), shown on hover or keyboard focus -->
-                <input type="radio" id="labels-inside" name="labelPosition" value="inside" checked aria-describedby="tip-labels-inside">
+                <input type="radio" id="labels-inside" name="labelPosition" value="inside" checked aria-describedby="labelPositionHint">
                 <label for="labels-inside">Inside</label>
-                <span class="tip" id="tip-labels-inside" role="tooltip">Room numbers sit in the middle of each room</span>
-                <input type="radio" id="labels-outside" name="labelPosition" value="outside" aria-describedby="tip-labels-outside">
+                <input type="radio" id="labels-outside" name="labelPosition" value="outside" aria-describedby="labelPositionHint">
                 <label for="labels-outside">Outside</label>
-                <span class="tip tip-end" id="tip-labels-outside" role="tooltip">Room numbers sit just outside each room's wall, clear of the other rooms</span>
               </div>
+              <p class="info-tip" role="tooltip" id="labelPositionHint"><b>Inside:</b> room numbers sit in the middle of each room. <b>Outside:</b> just outside each room's wall, clear of the other rooms.</p>
             </fieldset>
 
             <div class="field toggle-field">

@@ -273,46 +273,7 @@ input[aria-invalid='true'] { border-color: var(--heading); box-shadow: inset 0 0
   background: var(--fill);
   font-weight: 600;
 }
-/* Helper text as a tooltip: a ".tip" (role="tooltip") that its control points to with aria-describedby. It is not in the layout
-   at all until it shows: on hover (after a short pause) or keyboard focus, under its control. For a field (".field") the tip
-   is the last thing in it and shows when the mouse is over the field (its label, its box) or a control in it has the keyboard
-   focus; it does not show over an error (the error says what is wrong). Where a control is a choice of buttons, each button has
-   its own tip, just after its label (see Label position); ".tip-end" lines such a tip up with the right edge instead of the left. */
-.tip {
-  display: none;
-  position: absolute;
-  z-index: 20;
-  top: calc(100% + 6px);
-  left: 0;
-  width: max-content;
-  max-width: 100%;
-  padding: 8px 10px;
-  font-size: 14.5px;
-  font-weight: 400;
-  line-height: 1.3;
-  text-align: left;
-  color: var(--ink);
-  background: var(--paper);
-  border: 1px solid var(--gold);
-  pointer-events: none;
-}
-.tip-end { left: auto; right: 0; }
-/* On a computer a tip is to the right of its field, not under it, so it never covers the next field down. The columns clip anything that
-   sticks out of them, so the tip is fixed to the window and src/app.js puts it at --tip-x, --tip-y (the right of the field; under it when
-   there is no room at the right). On a phone there is no room at the side: it stays under the field. */
-@media (min-width: 761px) {
-  .tip, .tip-end { position: fixed; top: var(--tip-y, 0); left: var(--tip-x, 0); right: auto; margin: 0; max-width: 280px; }
-}
-.seg-options label:hover + .tip,
-.seg-options input:focus-visible + label + .tip,
-.field:hover > .tip,
-.field:has(:focus-visible) > .tip {
-  display: block;
-  animation: tipIn 0.12s ease 0.3s backwards; /* (invisible for the first 0.3s, so passing the mouse across does not flash them) */
-}
-.field.invalid > .tip,
-.field:has([aria-invalid='true']) > .tip { display: none; }
-@keyframes tipIn { from { opacity: 0; } to { opacity: 1; } }
+/* Helper text: each field's tip shows only from its inset "i" (.info and .info-tip in aeldara.css) */
 /* four options in a row (none / less / more / all), or three (compact / normal / spread) */
 .seg-options input:focus-visible + label { outline: 2px solid var(--focus); outline-offset: 2px; }
 
@@ -824,7 +785,6 @@ input[aria-invalid='true'] { border-color: var(--heading); box-shadow: inset 0 0
 @media (prefers-reduced-motion: reduce) {
   .switch .track, .switch .thumb, .chip-body, .blade, .blade-body, .blade.collapsed .blade-body { transition: none; }
   .blade-toggle, .blade.collapsed .blade-toggle { animation: none; }
-  .tip { animation: none !important; }
 }
 
 @media (max-width: 760px) {

@@ -105,11 +105,84 @@
     applyTheme(currentTheme());
   }
 
-  root.Aeldara = { THEMES, DEFAULT_THEME, THEME_KEY, savedTheme, saveTheme, applyTheme, currentTheme, toolHref };
+  // ---- "i" tips (see aeldara.css): one open at a time, beside its "i", kept inside the window -----------------------------------
+  let openInfo = null; // the "i" whose tip is showing
+  let pinnedInfo = false; // opened by a click or tap (stays until closed), not by hover or focus
+  const tipFor = (btn) => document.getElementById(btn.getAttribute('aria-controls'));
+  const infoAt = (el) => (el instanceof Element ? el.closest('button.info') : null);
+  function placeInfo() {
+    const tip = openInfo && tipFor(openInfo);
+    if (!tip) return;
+    const b = openInfo.getBoundingClientRect();
+    const w = tip.offsetWidth;
+    const h = tip.offsetHeight;
+    const x = Math.max(8, Math.min(b.left - 4, window.innerWidth - 8 - w));
+    let y = b.bottom + 8;
+    if (y + h > window.innerHeight - 8) y = Math.max(8, b.top - 8 - h);
+    tip.style.left = `${x}px`;
+    tip.style.top = `${y}px`;
+  }
+  function showInfo(btn, pin) {
+    if (openInfo && openInfo !== btn) hideInfo();
+    const tip = tipFor(btn);
+    if (!tip) return;
+    openInfo = btn;
+    pinnedInfo = pin;
+    btn.setAttribute('aria-expanded', 'true');
+    tip.classList.add('open');
+    placeInfo();
+  }
+  function hideInfo() {
+    if (!openInfo) return;
+    const tip = tipFor(openInfo);
+    if (tip) tip.classList.remove('open');
+    openInfo.setAttribute('aria-expanded', 'false');
+    openInfo = null;
+    pinnedInfo = false;
+  }
+  function wireInfo() {
+    document.addEventListener('pointerover', (e) => {
+      const btn = infoAt(e.target);
+      if (btn && e.pointerType === 'mouse' && btn !== openInfo) showInfo(btn, false);
+    });
+    document.addEventListener('pointerout', (e) => {
+      const btn = infoAt(e.target);
+      if (btn && btn === openInfo && !pinnedInfo && e.pointerType === 'mouse' && !btn.contains(e.relatedTarget)) hideInfo();
+    });
+    // a click on an "i" opens (or closes) its tip and nothing else: not the label, switch or fold it sits in
+    document.addEventListener('click', (e) => {
+      const btn = infoAt(e.target);
+      if (btn) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (btn === openInfo && pinnedInfo) hideInfo();
+        else showInfo(btn, true);
+      } else if (openInfo && !tipFor(openInfo).contains(e.target)) hideInfo();
+    }, true);
+    for (const type of ['mousedown', 'pointerdown']) document.addEventListener(type, (e) => { if (infoAt(e.target)) e.stopPropagation(); }, true);
+    document.addEventListener('focusin', (e) => {
+      const btn = infoAt(e.target);
+      if (btn && btn.matches(':focus-visible')) showInfo(btn, false);
+    });
+    document.addEventListener('focusout', (e) => {
+      if (infoAt(e.target) === openInfo && !pinnedInfo) hideInfo();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && openInfo) {
+        hideInfo();
+        e.stopPropagation();
+      }
+    }, true);
+    document.addEventListener('scroll', placeInfo, true);
+    window.addEventListener('resize', placeInfo);
+  }
+
+  root.Aeldara = { THEMES, DEFAULT_THEME, THEME_KEY, savedTheme, saveTheme, applyTheme, currentTheme, toolHref, showInfo, hideInfo, placeInfo };
 
   if (typeof document !== 'undefined') {
     document.documentElement.setAttribute('data-theme', savedTheme());
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wireBar);
     else wireBar();
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function' && typeof document.addEventListener === 'function') wireInfo();
   }
 })();

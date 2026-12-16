@@ -174,3 +174,69 @@
   .suite-theme button { padding: 0 8px; font-size: 14px; }
 }
 @media print { .suite-bar { display: none; } }
+
+/* ---- "i" tips: help text that shows only from a small inset "i" ------------------------------------------------------------
+   <button type="button" class="info" aria-controls="T" aria-describedby="T" aria-label="About ...">i</button> beside a label,
+   and <span class="info-tip" id="T" role="tooltip">...</span> anywhere in the page (aeldara.js shows it). Hover or keyboard
+   focus shows it, a click or tap keeps it open, Esc or a click elsewhere closes it. In a dropdown, wrap the select in
+   <span class="info-box"> with the button after it: the "i" sits inside the box, left of the arrow. */
+button.info {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  min-width: 0;
+  min-height: 0;
+  margin: 0 0 0 6px;
+  padding: 0;
+  font-family: var(--font-text);
+  font-size: 11px;
+  font-weight: 400;
+  font-style: normal;
+  font-variant: normal;
+  letter-spacing: 0;
+  line-height: 1;
+  text-transform: none;
+  color: var(--heading);
+  background: transparent;
+  border: 1px solid var(--gold);
+  border-radius: 0;
+  vertical-align: 1px;
+  cursor: help;
+}
+button.info::before { content: ''; position: absolute; inset: -12px; } /* (a finger-sized target round the small box) */
+button.info:hover, button.info[aria-expanded='true'] { color: var(--on-fill); background: var(--fill); border-color: var(--fill); }
+button.info:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.info-tip {
+  position: fixed;
+  z-index: 60;
+  display: none;
+  top: 0;
+  left: 0;
+  width: max-content;
+  max-width: min(300px, calc(100vw - 16px));
+  margin: 0;
+  padding: 8px 10px;
+  font-family: var(--font-text);
+  font-size: 14.5px;
+  font-weight: 400;
+  font-style: normal;
+  font-variant: normal;
+  line-height: 1.35;
+  letter-spacing: 0;
+  text-align: left;
+  text-transform: none;
+  white-space: normal;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--gold);
+}
+.info-tip.open { display: block; }
+.info-tip b { color: var(--heading); font-weight: 600; }
+.info-tip .info-list { display: block; margin: 6px 0 0; padding: 0; list-style: none; }
+.info-tip .info-list li { margin: 3px 0 0; }
+.info-box { position: relative; display: block; }
+.info-box select { padding-right: 64px; }
+.info-box button.info { position: absolute; top: 50%; right: 38px; margin: -8px 0 0; }
