@@ -165,8 +165,8 @@
     const boxes = shapeBoxes();
     const on = boxes.filter((box) => box.checked).length;
     $('shapesHint').textContent = on === 0 ? 'Switch on at least one shape' : `${on} of ${boxes.length} shapes on`;
-    $('shapesAll').hidden = on === boxes.length;
     if (on > 0) showGroupError('roomShapes', '');
+    updateGuard();
   }
 
   /** Whether the current connection settings can build hallways at all (a blank or bad randomization counts as yes). */
@@ -250,9 +250,10 @@
       text = `${on.length} of ${boxes.length} types on` + (notes.length > 0 ? ` · ${notes.join(' · ')}` : '');
     }
     $('hallTypesHint').textContent = text;
-    $('hallTypesAll').hidden = on.length === boxes.length;
     if (starts || !possible) showGroupError('hallTypes', '');
+    updateGuard();
   }
+
 
   /** The field's value as a whole number within [lo, hi], or null if it is blank or out of range. */
   function whole(id, lo, hi) {
@@ -383,6 +384,7 @@
       : 'Off: rooms take any size and shape.';
     $('tileSizes').hidden = !tile;
     if (sizes.length) showGroupError('tileSizes', '');
+    updateGuard();
     $('buildingState').textContent = building ? 'On' : 'Off';
     $('buildingHint').textContent = building
       ? 'Laid out like architecture: a neat outline cut into rooms that share walls.'
@@ -443,7 +445,34 @@
   }
 
   const generateButtons = [$('generate'), $('generateRandom')];
-  const generateLabels = generateButtons.map((b) => b.textContent);
+  const generateLabels = generateButtons.map((b) => b.querySelector('.btn-label').textContent);
+  const generateTitles = generateButtons.map((b) => b.title);
+
+  // ---- none-selected guard ------------------------------------------------------------
+  // A chip group with nothing on (room shapes, hallway types, room tiles) can't build anything: the Generate buttons are
+  // greyed out with a warning mark and a tooltip, and the group says what is missing (as in the Encounter Roller).
+  // A group that is locked or not used (tile mode, building mode, no hallways) doesn't count.
+  let generating = false;
+  function missingChoices() {
+    const tile = $('tileMode').checked;
+    const building = $('building').checked;
+    const none = (boxes) => !boxes.some((box) => box.checked && !box.disabled);
+    const missing = [];
+    if (tile && none(tileSizeBoxes())) missing.push(['tileSizes', 'At least 1 room tile must be selected.']);
+    if (!tile && !building && none(shapeBoxes())) missing.push(['roomShapes', 'At least 1 room shape must be selected.']);
+    if (!building && hallwaysPossible() && !hallBoxes().some((box) => box.checked)) missing.push(['hallTypes', 'At least 1 hallway type must be selected.']);
+    return missing;
+  }
+  function updateGuard() {
+    const missing = missingChoices();
+    for (const id of ['roomShapes', 'hallTypes', 'tileSizes']) $('need-' + id).hidden = !missing.some(([m]) => m === id);
+    const blocked = missing.length > 0;
+    generateButtons.forEach((b, i) => {
+      b.classList.toggle('blocked', blocked);
+      b.title = blocked ? missing[0][1] : generateTitles[i];
+      if (!generating) b.disabled = blocked;
+    });
+  }
 
   // ---- edit mode ---------------------------------------------------------------------
   // The Edit button on the map lets a click on a door change it (door, locked, secret, none), and lets
@@ -1532,13 +1561,14 @@
     const fillBlankSeed = fillSeed && !randomSeed && check.params.seed === null;
 
     const clicked = randomSeed ? $('generateRandom') : $('generate');
+    generating = true;
     for (const b of generateButtons) b.disabled = true;
     // The busy look (a dimmed bar, "Generating…" on the button pressed) is only for a build big enough to be seen taking a
     // while: on a small one it would be on screen for a few milliseconds, and flash. The buttons keep their width either way.
     const slow = (check.params.roomCount || 0) * (check.params.levels || 1) >= 80;
     if (slow) {
       for (const b of generateButtons) b.style.minWidth = `${b.offsetWidth}px`;
-      clicked.textContent = 'Generating…';
+      clicked.querySelector('.btn-label').textContent = 'Generating…';
       $('mapActions').classList.add('busy');
     }
     // let the browser paint the busy state before the (synchronous) generation runs
@@ -1569,11 +1599,12 @@
         console.error(err);
         $('summary').innerHTML = `<p class="fail">Could not generate a dungeon: ${escapeHtml(err.message)}</p>`;
       } finally {
+        generating = false;
         generateButtons.forEach((b, i) => {
-          b.disabled = false;
-          b.textContent = generateLabels[i];
+          b.querySelector('.btn-label').textContent = generateLabels[i];
           b.style.minWidth = '';
         });
+        updateGuard();
         $('mapActions').classList.remove('busy');
       }
     }, slow ? 20 : 0);
@@ -1581,9 +1612,10 @@
 
   $('params').addEventListener('submit', (e) => {
     e.preventDefault();
+    if (missingChoices().length) return;
     ifEditsDiscarded(() => generate({ fillSeed: true }));
   });
-  $('generateRandom').addEventListener('click', () => ifEditsDiscarded(() => generate({ randomSeed: true })));
+  $('generateRandom').addEventListener('click', () => !missingChoices().length && ifEditsDiscarded(() => generate({ randomSeed: true })));
   for (const f of ['avgRoomSize', 'minRoomWidth', 'minRoomLength', 'sizeVariance', 'connectionRandomness', 'levels', 'levelStairs']) $(f).addEventListener('input', updateHints);
   $('connectionTypeSelect').addEventListener('change', updateRandomnessHint);
 
@@ -1602,11 +1634,20 @@
   $('circulationSelect').addEventListener('change', updateModes);
 
   for (const box of shapeBoxes()) box.addEventListener('change', updateShapesHint);
-  $('shapesAll').addEventListener('click', () => {
-    for (const box of shapeBoxes()) box.checked = true;
-    updateShapesHint();
-    saveSettings();
-  });
+  for (const [id, on] of [['shapesAll', true], ['shapesNone', false]]) {
+    $(id).addEventListener('click', () => {
+      for (const box of shapeBoxes()) box.checked = on;
+      updateShapesHint();
+      saveSettings();
+    });
+  }
+  for (const [id, on] of [['tileSizesAll', true], ['tileSizesNone', false]]) {
+    $(id).addEventListener('click', () => {
+      for (const box of tileSizeBoxes()) if (!box.disabled) box.checked = on;
+      updateModes();
+      saveSettings();
+    });
+  }
 
   $('hallDoorsSelect').addEventListener('change', updateDoorsHint);
   $('doubleDoorsSelect').addEventListener('change', updateDoubleDoors);
@@ -1614,11 +1655,13 @@
   $('spacingSelect').addEventListener('change', updateSpacingHint);
   $('layoutSelect').addEventListener('change', updateLayoutHint);
   for (const box of hallBoxes()) box.addEventListener('change', updateHallTypesHint);
-  $('hallTypesAll').addEventListener('click', () => {
-    for (const box of hallBoxes()) box.checked = true;
-    updateHallTypesHint();
-    saveSettings();
-  });
+  for (const [id, on] of [['hallTypesAll', true], ['hallTypesNone', false]]) {
+    $(id).addEventListener('click', () => {
+      for (const box of hallBoxes()) box.checked = on;
+      updateHallTypesHint();
+      saveSettings();
+    });
+  }
 
   // Label position is about drawing, not building: it takes effect at once, with no new dungeon
   function updateLabelPosition() {

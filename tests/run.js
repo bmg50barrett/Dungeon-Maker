@@ -1308,8 +1308,9 @@ console.log('== remembered settings');
   if (!/function settingsText\(\) \{[^}]*delete params\.seed;/.test(app)) fail('settings', 'the seed must not be kept');
   if (!/function restoreSettings\(\) \{[\s\S]*?delete kept\.form\.seed;/.test(app)) fail('settings', 'a kept seed must never be restored');
   if (!/\$\('params'\)\.addEventListener\('input', saveSettings\);/.test(app) || !/\$\('params'\)\.addEventListener\('change', saveSettings\);/.test(app)) fail('settings', 'changes in the form are not all kept');
-  for (const id of ['shapesAll', 'hallTypesAll', 'resetColors']) {
-    const at = app.indexOf(`$('${id}').addEventListener('click'`);
+  for (const id of ['shapesAll', 'shapesNone', 'hallTypesAll', 'hallTypesNone', 'tileSizesAll', 'tileSizesNone', 'resetColors']) {
+    let at = app.indexOf(`$('${id}').addEventListener('click'`);
+    if (at < 0) at = Math.max(app.indexOf(`['${id}', true]`), app.indexOf(`['${id}', false]`)); // (All / None links wired up in one loop)
     if (at < 0 || !app.slice(at, app.indexOf('\n  });', at)).includes('saveSettings();')) fail('settings', `#${id} changes the form without events, so it must keep the settings itself`);
   }
   const linkFn = app.slice(app.indexOf('function openLink()'), app.indexOf('\n  }\n', app.indexOf('function openLink()')));
@@ -2230,7 +2231,15 @@ console.log('== page layout');
   // a blank seed box is filled in with the seed used by Generate Dungeon; the random button always shows its new seed (the page cannot be run here, so this reads the source)
   const submitHandler = (appJs.match(/\$\('params'\)\.addEventListener\('submit',[\s\S]*?\n  \}\);/) || [''])[0];
   if (!/generate\(\{\s*fillSeed:\s*true\s*\}\)/.test(submitHandler)) fail('layout', 'Generate Dungeon (the form submit) should fill a blank seed box');
-  if (!/\$\('generateRandom'\)\.addEventListener\('click', \(\) => ifEditsDiscarded\(\(\) => generate\(\{ randomSeed: true \}\)\)\)/.test(appJs)) fail('layout', 'Random Dungeon should ask for a random seed (after the edits warning)');
+  // a chip group with nothing on greys out both Generate buttons, with the Encounter Roller's warning mark and wording
+  for (const [grp, word] of [['roomShapes', 'room shape'], ['hallTypes', 'hallway type'], ['tileSizes', 'room tile']]) {
+    if (!html.includes(`id="need-${grp}" hidden>At least 1 ${word} must be selected.</p>`)) fail('layout', `${grp} needs its "At least 1 ${word} must be selected." note`);
+    if (!appJs.includes(`'At least 1 ${word} must be selected.'`)) fail('layout', `the Generate tooltip should say "At least 1 ${word} must be selected."`);
+  }
+  for (const id of ['generate', 'generateRandom']) if (!new RegExp(`id="${id}"[^>]*><svg class="warn-mark"`).test(html)) fail('layout', `#${id} needs the warning mark`);
+  for (const id of ['shapesAll', 'shapesNone', 'hallTypesAll', 'hallTypesNone', 'tileSizesAll', 'tileSizesNone']) if (!html.includes(`id="${id}"`)) fail('layout', `#${id} link is missing`);
+  if (/\$\('(shapesAll|hallTypesAll)'\)\.hidden/.test(appJs)) fail('layout', 'the All links stay shown when everything is on');
+  if (!/\$\('generateRandom'\)\.addEventListener\('click', \(\) => !missingChoices\(\)\.length && ifEditsDiscarded\(\(\) => generate\(\{ randomSeed: true \}\)\)\)/.test(appJs)) fail('layout', 'Random Dungeon should ask for a random seed (after the edits warning)');
   if (!/if \(!openLink\(\)\) \{\s*restoreSettings\(\);\s*if \(!restoreDungeon\(\)\) generate\(\);\s*\}/.test(appJs)) fail('layout', 'the first dungeon (page opening) should not fill the seed box, and kept settings and a kept dungeon come after a link');
   if (!/fillSeed && !randomSeed && check\.params\.seed === null/.test(appJs)) fail('layout', 'only a blank seed should be filled in, never one that was typed');
   if (!/if \(randomSeed \|\| \(fillBlankSeed && \$\('seed'\)\.value\.trim\(\) === ''\)\) \$\('seed'\)\.value = dungeon\.seed/.test(appJs)) fail('layout', 'the seed box should get the seed the dungeon was built from (always for the random button, only if blank otherwise)');
@@ -4274,7 +4283,7 @@ console.log('== edit mode');
   if (!/@media \(max-width: 760px\)[^]*?\.toolbar-row,\s*\.edit-tools\s*\{\s*flex-flow:\s*row wrap/.test(css)) fail('edit', 'on a narrow screen the toolbar should be a wrapping row above the map');
   // every way of building a new dungeon asks first (the first one, at page load, has nothing to lose)
   if (!/\$\('params'\)\.addEventListener\('submit',[^]*?ifEditsDiscarded\(\(\) => generate\(\{ fillSeed: true \}\)\)/.test(app)) fail('edit', 'Generate Dungeon does not ask before losing edits');
-  if (!/\$\('generateRandom'\)\.addEventListener\('click', \(\) => ifEditsDiscarded\(/.test(app)) fail('edit', 'Random Dungeon does not ask before losing edits');
+  if (!/\$\('generateRandom'\)\.addEventListener\('click', \(\) => !missingChoices\(\)\.length && ifEditsDiscarded\(/.test(app)) fail('edit', 'Random Dungeon does not ask before losing edits');
   if (!/\$\('resetSettings'\)\.addEventListener\('click', \(\) =>\s*ifEditsDiscarded\(/.test(app)) fail('edit', 'Reset all does not ask before losing edits');
   if (!/addEventListener\('hashchange', \(\) => ifEditsDiscarded\(openLink, dropLinkFromAddress\)\)/.test(app)) fail('edit', 'opening a link does not ask before losing edits');
   const calls = (app.match(/\bgenerate\(/g) || []).length;

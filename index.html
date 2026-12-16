@@ -180,7 +180,7 @@
             </div>
 
             <fieldset class="field chip-group" id="tileSizes" aria-describedby="tileSizesHint err-tileSizes" hidden>
-              <legend>Room tiles</legend>
+              <legend><span>Room tiles</span> <span class="legend-links"><button type="button" class="link-btn" id="tileSizesAll">All</button> <button type="button" class="link-btn" id="tileSizesNone">None</button></span></legend>
               <div class="chips">
                 <label class="chip"><input type="checkbox" name="tileSize" value="4x4" checked><span class="chip-body">4x4</span></label>
                 <label class="chip"><input type="checkbox" name="tileSize" value="4x5"><span class="chip-body">4x5</span></label>
@@ -195,6 +195,7 @@
               </div>
               <p class="tip" role="tooltip" id="tileSizesHint">The printed room tiles to build from. Long rooms are turned either way.</p>
               <p class="error" id="err-tileSizes" role="alert"></p>
+              <p class="need-one" id="need-tileSizes" hidden>At least 1 room tile must be selected.</p>
             </fieldset>
 
             <div class="field">
@@ -243,7 +244,7 @@
 
 
             <fieldset class="field chip-group" id="roomShapes" aria-describedby="shapesHint err-roomShapes">
-              <legend>Room shapes <button type="button" class="link-btn" id="shapesAll">All</button></legend>
+              <legend><span>Room shapes</span> <span class="legend-links"><button type="button" class="link-btn" id="shapesAll">All</button> <button type="button" class="link-btn" id="shapesNone">None</button></span></legend>
               <div class="chips">
                 <label class="chip"><input type="checkbox" name="roomShape" value="rect" checked><span class="chip-body"><svg viewBox="0 0 16 16" aria-hidden="true"><polygon points="2,3 14,3 14,13 2,13"/></svg>Rectangle</span></label>
                 <label class="chip"><input type="checkbox" name="roomShape" value="chamfer" checked><span class="chip-body"><svg viewBox="0 0 16 16" aria-hidden="true"><polygon points="4,2 12,2 12,4 14,4 14,12 12,12 12,14 4,14 4,12 2,12 2,4 4,4"/></svg>Chamfered</span></label>
@@ -256,6 +257,7 @@
               </div>
               <p class="tip" role="tooltip" id="shapesHint">8 of 8 shapes on</p>
               <p class="error" id="err-roomShapes" role="alert"></p>
+              <p class="need-one" id="need-roomShapes" hidden>At least 1 room shape must be selected.</p>
             </fieldset>
           </div>
         </section>
@@ -300,7 +302,7 @@
             </div>
 
             <fieldset class="field chip-group" id="hallTypes" aria-describedby="hallTypesHint err-hallTypes">
-              <legend>Hallway types <button type="button" class="link-btn" id="hallTypesAll">All</button></legend>
+              <legend><span>Hallway types</span> <span class="legend-links"><button type="button" class="link-btn" id="hallTypesAll">All</button> <button type="button" class="link-btn" id="hallTypesNone">None</button></span></legend>
               <div class="chips">
                 <label class="chip" title="A short straight passage between two rooms, shorter than a Long Straight one"><input type="checkbox" name="hallType" value="short" checked><span class="chip-body"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1" y="5" width="4" height="6"/><rect x="11" y="5" width="4" height="6"/><rect x="5" y="7.2" width="6" height="1.6"/></svg>Short Straight</span></label>
                 <label class="chip" title="A long straight passage with rooms lined up along its sides: it always serves at least 3 rooms"><input type="checkbox" name="hallType" value="spine" checked><span class="chip-body"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1" y="7" width="14" height="2"/><rect x="2" y="2" width="4" height="4"/><rect x="10" y="2" width="4" height="4"/><rect x="6" y="10" width="4" height="4"/></svg>Long Straight</span></label>
@@ -309,6 +311,7 @@
               </div>
               <p class="tip" role="tooltip" id="hallTypesHint">4 of 4 types on</p>
               <p class="error" id="err-hallTypes" role="alert"></p>
+              <p class="need-one" id="need-hallTypes" hidden>At least 1 hallway type must be selected.</p>
             </fieldset>
 
             <div class="field select-field" id="hallDoors">
@@ -503,8 +506,8 @@
         <!-- the buttons that build a dungeon (Generate Dungeon is the form's submit button, though it sits outside the form); the last, the main one, is filled -->
         <div class="map-actions" id="mapActions">
           <button type="button" id="regenLevel" title="Build the level on the map again, from other random numbers; the other levels stay as they are, and stairs are kept where they still fit" hidden>Generate Level</button>
-          <button type="submit" form="params" id="generate">Generate Dungeon</button>
-          <button type="button" id="generateRandom" title="Ignores the seed field, builds a new random dungeon and puts its seed in the field">Random Dungeon</button>
+          <button type="submit" form="params" id="generate"><svg class="warn-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 23 21H1Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 9v5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="17.5" r="1.3" fill="currentColor"/></svg><span class="btn-label">Generate Dungeon</span></button>
+          <button type="button" id="generateRandom" title="Ignores the seed field, builds a new random dungeon and puts its seed in the field"><svg class="warn-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 23 21H1Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 9v5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="17.5" r="1.3" fill="currentColor"/></svg><span class="btn-label">Random Dungeon</span></button>
         </div>
       </header>
       <!-- a dungeon of several levels: one button for each floor, and one for all of them side by side (shown by app.js; the bar is hidden while there are none) -->
