@@ -449,6 +449,15 @@ input[aria-invalid='true'] { border-color: var(--heading); box-shadow: inset 0 0
 .map-actions #regenLevel:hover { background: var(--tint); }
 .map-actions #regenLevel:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .map-actions #regenLevel[hidden] { display: none; }
+/* Share, at the left of the build buttons: a square wine outline holding only the share mark */
+.map-actions #shareButton {
+  display: flex; align-items: center; justify-content: center; align-self: center; flex: none;
+  width: var(--tap); height: var(--tap); margin: 0; padding: 0; cursor: pointer;
+  color: var(--heading); background: transparent; border: 1px solid var(--wine);
+}
+.map-actions #shareButton:hover { background: var(--tint); }
+.map-actions #shareButton:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.map-actions #shareButton svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
 .all-levels {
   position: absolute; inset: 0; overflow: auto; z-index: 3; padding: 12px; background: var(--map-bg);
   display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; align-content: start;

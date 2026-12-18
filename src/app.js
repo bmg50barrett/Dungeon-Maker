@@ -2121,6 +2121,15 @@
   $('tileDoubleSided').addEventListener('change', () => DM.current && renderTileList());
   $('tileCopy').addEventListener('click', copyTileList);
   $('copyLink').addEventListener('click', copyLink);
+  // Share, beside the build buttons: copy the link, and open Export so the copy is confirmed where the other ways out are
+  $('shareButton').addEventListener('click', () => {
+    const exportBlade = document.querySelector('.blade[data-blade="export"]');
+    if (exportBlade.classList.contains('collapsed')) {
+      setBlade(exportBlade, true);
+      saveBlades();
+    }
+    copyLink();
+  });
   $('printMap').addEventListener('click', printMap);
   // the link box sits inside the form: Enter there should not build a new dungeon
   $('shareUrl').addEventListener('keydown', (e) => {

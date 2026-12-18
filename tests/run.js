@@ -1252,6 +1252,11 @@ console.log('== share and export');
   for (const id of ['copyLink', 'downloadPng', 'downloadJson', 'printMap']) {
     if (!new RegExp(`<button[^>]*type="button"[^>]*id="${id}"`).test(generateColumn)) fail('share', `#${id} should be a type="button" (the page is one form: a submit button would generate a new dungeon)`);
   }
+  // the Share button: icon only, a type="button" just left of Generate Dungeon, copying the link and opening Export
+  const mapActions = html.slice(html.indexOf('id="mapActions"'), html.indexOf('id="blockedTip"'));
+  if (!/<button[^>]*type="button"[^>]*id="shareButton"[^>]*aria-label="[^"]+"[^>]*><svg[^]*?<\/svg><\/button>/.test(mapActions)) fail('share', '#shareButton should be an icon-only type="button" with an aria-label, among the build buttons');
+  if (!(mapActions.indexOf('id="shareButton"') >= 0 && mapActions.indexOf('id="shareButton"') < mapActions.indexOf('id="generate"'))) fail('share', '#shareButton should sit left of Generate Dungeon');
+  if (!/\$\('shareButton'\)\.addEventListener\('click'[^]*?data-blade="export"[^]*?setBlade\(exportBlade, true\)[^]*?copyLink\(\)/.test(appJs)) fail('share', '#shareButton should open the Export column and copy the link');
   if (html.indexOf('id="printImage"') < html.indexOf('<main class="stage">')) fail('share', 'the print picture should be inside the map area');
   if (blade('display').includes('id="copyLink"')) fail('share', 'the share buttons are in the display column');
   const printCss = css.slice(css.indexOf('@media print'));
