@@ -1257,6 +1257,7 @@ console.log('== share and export');
   if (!/<button[^>]*type="button"[^>]*id="shareButton"[^>]*aria-label="[^"]+"[^>]*><svg[^]*?<\/svg><\/button>/.test(mapActions)) fail('share', '#shareButton should be an icon-only type="button" with an aria-label, among the build buttons');
   if (!(mapActions.indexOf('id="shareButton"') >= 0 && mapActions.indexOf('id="shareButton"') < mapActions.indexOf('id="generate"'))) fail('share', '#shareButton should sit left of Generate Dungeon');
   if (!/\$\('shareButton'\)\.addEventListener\('click'[^]*?data-blade="export"[^]*?setBlade\(exportBlade, true\)[^]*?copyLink\(\)/.test(appJs)) fail('share', '#shareButton should open the Export column and copy the link');
+  if (!/id="shareToast"[^>]*>Link has been copied to the clipboard</.test(html) || !/\.share-toast\.fading\s*\{[^}]*animation:[^;]*\b1s\b/.test(css) || !appJs.includes('showShareToast()')) fail('share', 'Share should show "Link has been copied to the clipboard", fading over a second');
   if (html.indexOf('id="printImage"') < html.indexOf('<main class="stage">')) fail('share', 'the print picture should be inside the map area');
   if (blade('display').includes('id="copyLink"')) fail('share', 'the share buttons are in the display column');
   const printCss = css.slice(css.indexOf('@media print'));

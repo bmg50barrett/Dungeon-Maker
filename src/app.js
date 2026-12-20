@@ -2050,6 +2050,7 @@
     // a link holds the settings, not the edits: the dungeon it rebuilds has the doors the generator made
     const copiedText = editsMade() ? 'Link copied. It brings back this dungeon without your edits to its doors and hallways, or the room names you typed: save the picture or the data to keep those.' : 'Link copied. Opening it brings back this dungeon.';
     setExportStatus(copied ? copiedText : 'Copy the link from the box above.');
+    return copied;
   }
 
   // Print: the whole map is drawn into a picture, which is the only thing on the printed page
@@ -2128,7 +2129,20 @@
       setBlade(exportBlade, true);
       saveBlades();
     }
-    copyLink();
+    copyLink().then((copied) => copied && showShareToast());
+  });
+
+  /** "Link has been copied to the clipboard" in the middle of the page, fading away over a second. */
+  function showShareToast() {
+    const toast = $('shareToast');
+    toast.classList.remove('fading');
+    toast.hidden = false;
+    void toast.offsetWidth; // restart the fade when Share is pressed again before it ends
+    toast.classList.add('fading');
+  }
+  $('shareToast').addEventListener('animationend', (e) => {
+    e.target.hidden = true;
+    e.target.classList.remove('fading');
   });
   $('printMap').addEventListener('click', printMap);
   // the link box sits inside the form: Enter there should not build a new dungeon
