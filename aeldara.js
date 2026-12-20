@@ -179,7 +179,36 @@
     window.addEventListener('resize', placeInfo);
   }
 
-  root.Aeldara = { THEMES, DEFAULT_THEME, THEME_KEY, savedTheme, saveTheme, applyTheme, currentTheme, toolHref, showInfo, hideInfo, placeInfo };
+  /**
+   * Fade a freshly made output in, one section after another (aeldara.css .rv-in). The container's children are grouped into
+   * sections: each heading (h2/h3) starts one and takes the lists and text under it; .controls and .gaps boxes are their own;
+   * anything before the first heading is a section each. Call it when the whole output is new, not after one part is rerolled.
+   */
+  function reveal(container, { step = 300, total = 3000 } = {}) {
+    if (!container) return;
+    const kids = [...container.children];
+    const sections = [];
+    let inHeading = false;
+    for (const el of kids) {
+      const heading = /^H[23]$/.test(el.tagName);
+      const own = el.matches('.controls, .gaps');
+      if (heading || own || !inHeading || !sections.length) sections.push([el]);
+      else sections[sections.length - 1].push(el);
+      if (heading) inHeading = true;
+      if (own) inHeading = false;
+    }
+    const gap = Math.min(step, total / Math.max(1, sections.length));
+    sections.forEach((els, i) => {
+      for (const el of els) {
+        el.classList.remove('rv-in');
+        void el.offsetWidth; // (restart the animation)
+        el.style.animationDelay = `${Math.round(i * gap)}ms`;
+        el.classList.add('rv-in');
+      }
+    });
+  }
+
+  root.Aeldara = { THEMES, DEFAULT_THEME, THEME_KEY, savedTheme, saveTheme, applyTheme, currentTheme, toolHref, showInfo, hideInfo, placeInfo, reveal };
 
   if (typeof document !== 'undefined') {
     document.documentElement.setAttribute('data-theme', savedTheme());

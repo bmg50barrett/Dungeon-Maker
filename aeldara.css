@@ -248,3 +248,9 @@ button.info:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px
 .info-box { position: relative; display: block; }
 .info-box select { padding-right: 64px; }
 .info-box button.info { position: absolute; top: 50%; right: 38px; margin: -8px 0 0; }
+
+/* ---- the output fades in, a section at a time (as the Encounter Roller's steps do): Aeldara.reveal(container) ---------------- */
+.rv-in { animation: rvIn 0.4s ease both; }
+@keyframes rvIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .rv-in { animation: none; } }
+@media print { .rv-in { animation: none; } }
