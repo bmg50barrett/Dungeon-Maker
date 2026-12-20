@@ -869,7 +869,7 @@ console.log('== colors');
   for (const [key, want] of Object.entries(original)) if (!base[key] || !same(base[key], want)) fail('colors', `default ${key} is ${base[key]}, the brand's parchment map uses ${want}`);
   for (const key of Object.keys(base)) if (!(key in original)) fail('colors', `theme has ${key}, which the renderer did not have before`);
   // the ready-made colors are all the brand's own: paper, ink, wine and gold, and the tints between them
-  const brand = new Set(['#f4ecd9', '#ffffff', '#e9dcbf', '#1f1814', '#fbf7ec', '#efe4cb', '#3d2d22', '#e2d2ae', '#d4c3a3', '#30261f', '#2a211b', '#000000', '#5b4a3a', '#a89276', '#7d6a55', '#c2b29a', '#b0843a', '#80602a', '#6b1f1a', '#b5503f', '#d98f80']);
+  const brand = new Set(['#f4ecd9', '#ffffff', '#e9dcbf', '#1a1614', '#fbf7ec', '#efe4cb', '#3d2d22', '#e2d2ae', '#d4c3a3', '#30261f', '#2a211b', '#000000', '#5b4a3a', '#a89276', '#7d6a55', '#c2b29a', '#b0843a', '#80602a', '#6b1f1a', '#b5503f', '#d98f80']);
   for (const cat of cats) for (const p of cat.presets) if (!brand.has(p.hex)) fail('colors', `${cat.id}/${p.name} is ${p.hex}, which is not one of the brand's colors`);
 
   // the categories the page asks for, each with 3 or 4 ready-made colors and the original first
@@ -2404,7 +2404,7 @@ console.log('== brand style (Duckweed’s Aeldara)');
   const prop = (block, name) => ((block[0].match(new RegExp(`--${name}:\\s*([^;]+);`)) || [])[1] || '').trim().toLowerCase();
   const PARCHMENT = { paper: '#f4ecd9', ink: '#2a211b', wine: '#6b1f1a', gold: '#b0843a', tint: '#e9dcbf', tint2: '#efe4cb', muted: '#5b4a3a', 'write-in': '#a89276', heading: '#6b1f1a', fill: '#6b1f1a', 'on-fill': '#f4ecd9' };
   // Lamplight: leather and gilt (gilt headings, deep wine fills with bone text, gold lines)
-  const DARK = { paper: '#1f1814', stock: '#1c1612', ink: '#ede2c9', wine: '#b8904a', gold: '#b8904a', tint: '#2a211a', tint2: '#34281f', muted: '#b9a78c', heading: '#d7b26c', 'write-in': '#7d6a55', fill: '#7d2a22', 'on-fill': '#f3e6cc' };
+  const DARK = { paper: '#1a1614', stock: '#171412', ink: '#ede2c9', wine: '#b8904a', gold: '#b8904a', tint: '#231e1a', tint2: '#2b2520', muted: '#b9a78c', heading: '#d7b26c', 'write-in': '#7d6a55', fill: '#7d2a22', 'on-fill': '#f3e6cc' };
   for (const [name, want] of Object.entries(PARCHMENT)) if (parchmentBlock && prop(parchmentBlock, name) !== want) fail('brand', `Parchment --${name} is "${prop(parchmentBlock, name)}", the brand has ${want}`);
   for (const [name, want] of Object.entries(DARK)) if (darkBlock && prop(darkBlock, name) !== want) fail('brand', `Dark --${name} is "${prop(darkBlock, name)}", the brand has ${want}`);
   if (parchmentBlock && prop(parchmentBlock, 'stock') !== PARCHMENT.paper) fail('brand', 'the Parchment page ground should be paper');
@@ -2514,7 +2514,7 @@ console.log('== brand style (Duckweed’s Aeldara)');
   if (!/document\.addEventListener\('aeldara:theme', \(e\) => followTheme\(e\.detail\.theme\)\)/.test(appJs)) fail('brand', 'the map should follow a change of theme');
   if (JSON.stringify(DM.themeColors('parchment')) !== JSON.stringify(DM.defaultColors())) fail('brand', 'Parchment should draw the map in the usual colors');
   const night = DM.themeColors('dark');
-  if (night.background !== '#1f1814' || night.rooms !== '#3d2d22' || night.hallways !== '#30261f' || night.lines !== '#efe4cb') fail('brand', `Lamplight's map is ${JSON.stringify(night)}`);
+  if (night.background !== '#1a1614' || night.rooms !== '#3d2d22' || night.hallways !== '#30261f' || night.lines !== '#efe4cb') fail('brand', `Lamplight's map is ${JSON.stringify(night)}`);
   for (const [id, hex] of Object.entries(night)) if (!DM.COLOR_CATEGORIES.find((c) => c.id === id).presets.some((p) => p.hex === hex)) fail('brand', `Lamplight's ${id} ${hex} is not one of the ready-made swatches`);
   if (!DM.isThemeColors(night, 'dark') || DM.isThemeColors({ ...night, doors: '#123456' }, 'dark') || DM.isThemeColors(night, 'parchment')) fail('brand', 'isThemeColors should match a set exactly');
 

@@ -83,14 +83,14 @@
 [data-theme='dark'] {
   color-scheme: dark;
   --locked: color-mix(in srgb, var(--fill) 45%, transparent);
-  --paper: #1f1814;
-  --stock: #1c1612;
-  --sheet: #1f1814;
+  --paper: #1a1614;
+  --stock: #171412;
+  --sheet: #1a1614;
   --ink: #ede2c9;
   --wine: #b8904a; /* the line accent turns to gold: true wine vanishes on dark */
   --gold: #b8904a;
-  --tint: #2a211a;
-  --tint2: #34281f;
+  --tint: #231e1a;
+  --tint2: #2b2520;
   --muted: #b9a78c;
   --heading: #d7b26c; /* gilt */
   --alert: #e39a86;

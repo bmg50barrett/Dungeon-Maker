@@ -62,7 +62,7 @@
         { name: 'Ivory', hex: '#fbf7ec' }, // the off-white inside the other tools' frames (--sheet in aeldara.css)
         { name: 'Parchment', hex: '#f4ecd9' },
         { name: 'White', hex: '#ffffff' },
-        { name: 'Night', hex: '#1f1814' },
+        { name: 'Night', hex: '#1a1614' },
       ],
       derive: (hex) => ({ background: hex }),
     },
@@ -153,7 +153,7 @@
   /** The ready-made map colours that go with each page theme; anything else gets the usual (Parchment) set. */
   const THEME_COLORS = {
     dark: {
-      background: '#1f1814', // Night
+      background: '#1a1614', // Night
       rooms: '#3d2d22', // Umber
       hallways: '#30261f', // Soot
       lines: '#efe4cb', // Bone
@@ -163,7 +163,7 @@
     },
   };
 
-  /** The map colours for this page theme ('parchment' or 'dark'): { background: '#1f1814', ... }. */
+  /** The map colours for this page theme ('parchment' or 'dark'): { background: '#1a1614', ... }. */
   function themeColors(name) {
     return { ...defaultColors(), ...(THEME_COLORS[name] || {}) };
   }
