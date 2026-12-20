@@ -124,7 +124,7 @@
   border-radius: 0; /* square, always */
 }
 
-/* ---- the top bar: the house name, the three tools, and the theme ------------------ */
+/* ---- the top bar: the house name, the tools, and the theme ------------------------- */
 
 .suite-bar {
   display: flex;
@@ -138,7 +138,8 @@
   border-bottom: var(--stroke-section) solid var(--gold);
 }
 .suite-name { font-family: var(--font-display); font-size: 22px; color: var(--heading); white-space: nowrap; }
-.suite-nav { display: flex; gap: 24px; flex: 1; min-width: 0; }
+.suite-nav { display: flex; gap: 24px; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; } /* (scrolls sideways when the tools don't fit) */
+.suite-nav::-webkit-scrollbar { display: none; }
 .suite-nav a {
   padding: 6px 0;
   font-size: 18px;
@@ -165,11 +166,18 @@
 .suite-theme button:hover { background: var(--tint); }
 .suite-theme button[aria-pressed='true'] { color: var(--on-fill); background: var(--fill); border-color: var(--fill); }
 .suite-bar :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+@media (max-width: 1180px) {
+  /* a narrower window: the tools closer together and a little smaller, so they still fit beside the name and the theme */
+  .suite-bar { gap: 20px; }
+  .suite-nav { gap: 16px; }
+  .suite-nav a { font-size: 16px; }
+  .suite-theme button { padding: 0 10px; font-size: 15px; }
+}
 @media (max-width: 760px) {
   /* on a phone the bar wraps: the house name and the theme on one line, the tools under them */
   .suite-bar { flex-wrap: wrap; height: auto; min-height: var(--suite-bar); gap: 6px 14px; padding: 8px 12px; }
   .suite-name { flex: 1; font-size: 17px; }
-  .suite-nav { order: 3; flex-basis: 100%; gap: 16px; }
+  .suite-nav { order: 3; flex-basis: 100%; flex-wrap: wrap; gap: 0 16px; overflow: visible; }
   .suite-nav a { font-size: 16px; }
   .suite-theme button { padding: 0 8px; font-size: 14px; }
 }
