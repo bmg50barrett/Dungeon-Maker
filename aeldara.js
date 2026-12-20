@@ -180,22 +180,18 @@
   }
 
   /**
-   * Fade a freshly made output in, one section after another (aeldara.css .rv-in). The container's children are grouped into
-   * sections: each heading (h2/h3) starts one and takes the lists and text under it; .controls and .gaps boxes are their own;
-   * anything before the first heading is a section each. Call it when the whole output is new, not after one part is rerolled.
+   * Fade a freshly made output in, one whole section after another (aeldara.css .rv-in): a section's title, subtitle and
+   * details come in together. The container's children are grouped into sections: everything before the first h3 (the
+   * output's own title and what is under it) is the first; each h3 starts one and takes the lists and text under it; .controls
+   * and .gaps boxes are their own. Call it when the whole output is new, not after one part is rerolled.
    */
   function reveal(container, { step = 300, total = 3000 } = {}) {
     if (!container) return;
     const kids = [...container.children];
     const sections = [];
-    let inHeading = false;
     for (const el of kids) {
-      const heading = /^H[23]$/.test(el.tagName);
-      const own = el.matches('.controls, .gaps');
-      if (heading || own || !inHeading || !sections.length) sections.push([el]);
+      if (!sections.length || el.tagName === 'H3' || el.matches('.controls, .gaps') || sections[sections.length - 1][0].matches('.controls, .gaps')) sections.push([el]);
       else sections[sections.length - 1].push(el);
-      if (heading) inHeading = true;
-      if (own) inHeading = false;
     }
     const gap = Math.min(step, total / Math.max(1, sections.length));
     sections.forEach((els, i) => {
