@@ -79,6 +79,7 @@
     drafter: { repo: 'Dungeon-Maker', page: 'index.html', web: 'https://dungeon.duckweed.dev/' },
     roller: { repo: 'duckweeds-encounter-roller', page: 'dist/index.html', web: 'https://encounter.duckweed.dev/dist/' },
     loot: { repo: 'Loot-Generator', page: 'index.html', web: 'https://loot.duckweed.dev/' },
+    puzzle: { repo: 'puzzle-generator', page: 'index.html', web: 'https://puzzle.duckweed.dev/' },
     town: { repo: 'town-builder', page: 'index.html', web: 'https://town.duckweed.dev/' },
   };
 
