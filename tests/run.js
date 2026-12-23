@@ -2499,7 +2499,7 @@ console.log('== brand style (Duckweed’s Aeldara)');
   const bar = (html.match(/<header class="suite-bar">[\s\S]*?<\/header>/) || [''])[0];
   if (!bar.includes("Duckweed's D&amp;D Tools")) fail('brand', "the top bar should carry the house name, Duckweed's D&D Tools");
   const tools = [...bar.matchAll(/<a data-tool="(\w+)"[^>]*>([^<]+)<\/a>/g)].map((m) => `${m[1]}:${m[2]}`);
-  if (tools.join() !== 'drafter:Dungeon Drafter,roller:Encounter Roller,loot:Loot Generator,puzzle:Puzzle Maker (WIP),town:Town Builder') fail('brand', `the top bar links ${tools}`);
+  if (tools.join() !== 'drafter:Dungeon Drafter,roller:Encounter Roller,loot:Loot Generator,puzzle:Puzzle Maker (WIP),town:Town Builder,map:Map Maker (WIP)') fail('brand', `the top bar links ${tools}`);
   if (!/<a data-tool="drafter"[^>]*aria-current="page"/.test(bar)) fail('brand', 'the top bar should mark Dungeon Drafter as the page you are on');
   const choices = [...bar.matchAll(/<button type="button" data-theme-choice="(\w+)"[^>]*>([^<]+)<\/button>/g)].map((m) => `${m[1]}:${m[2]}`);
   if (choices.join() !== 'parchment:Parchment,dark:Lamplight') fail('brand', `the top bar offers themes ${choices}`);
@@ -2560,6 +2560,7 @@ console.log('== brand style (Duckweed’s Aeldara)');
     const A = globalThis.Aeldara;
     if (A.toolHref('loot', 'https://dungeon.duckweed.dev/') !== 'https://loot.duckweed.dev/') fail('brand', 'on the web, the Loot Generator link should go to its site');
     if (A.toolHref('town', 'https://dungeon.duckweed.dev/') !== 'https://town.duckweed.dev/') fail('brand', 'on the web, the Town Builder link should go to its site');
+    if (A.toolHref('map', 'https://dungeon.duckweed.dev/') !== 'https://map.duckweed.dev/') fail('brand', 'on the web, the Map Maker link should go to its site');
     if (A.toolHref('roller', 'file:///C:/code/Dungeon-Maker/index.html#x') !== 'file:///C:/code/duckweeds-encounter-roller/dist/index.html') fail('brand', 'opened as a file, the Roller link should go to the sibling folder');
     if (A.toolHref('drafter', 'file:///home/me/Downloads/index.html') !== 'https://dungeon.duckweed.dev/') fail('brand', 'a file outside the repos should link to the web');
     // each tool has its own address under duckweed.dev, so the theme is also shared in a cookie for the whole domain
