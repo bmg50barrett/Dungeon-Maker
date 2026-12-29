@@ -17,8 +17,9 @@ and `aeldara.js` (the theme and the top bar's buttons). This repo holds the orig
 identical copies, and their tests fail if a copy drifts. `styles.css` holds this page's own rules and writes no
 colors of its own.
 
-- **The top bar** across every tool: the house name (Duckweed's D&D Tools), links to the three tools (the one you are
-  in is underlined in gold), and the theme. Opened as a file from a folder that holds the three repos side by side,
+- **The top bar** across every tool: the house name (Duckweed's D&D Tools), links to all the tools (the one you are
+  in is underlined in gold), and the theme. On a narrower window the tools go on a line of their own. The Trap Generator
+  and Critical Tables are linked, but do not have the bar or the house style themselves. Opened as a file from a folder that holds the repos side by side,
   the links go to the sibling folders; otherwise to the GitHub Pages sites.
 - **Two themes**, chosen in the top bar: **Parchment** (the default) and **Lamplight**, for a dim room: leather and
   gilt. Parchment: paper `#f4ecd9`, ink `#2a211b`, wine `#6b1f1a`, gold `#b0843a`, tint `#e9dcbf`, tint 2 `#efe4cb`,
