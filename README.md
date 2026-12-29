@@ -560,6 +560,9 @@ legend and the picture's key).
   picks its own creatures, so the chips are locked, greyed like the inputs Tile mode takes over). Changing a setting does not roll anything: pick the settings, then press
   **Reroll** on a room or **Reroll all** in the Encounters panel to roll with them (switching encounters on rolls a dungeon
   that has none yet). Until then the column and the panel say the settings are not rolled yet. The map never changes.
+- **Sources** (folded, at the foot of the settings): the source books creatures come from, from the roller's own list, with All, None,
+  Default (the core books the roller starts with), 5e and 5.5e. It is this page's own choice, kept with its settings and in
+  share links; a link that names none uses the default books, as links always have.
 - When the settings can't make an encounter (for example the Crypt theme with only Fiend creatures for a level 3 party),
   the column warns as soon as they are picked, from 24 trial rolls, before any room is rolled.
 - A room whose roll fits nothing in the budget, or only a crowd of more than 20 small creatures, has its 2d6 rolled again
@@ -586,8 +589,8 @@ legend and the picture's key).
 
 The link keys are `enc=1` (on), then only what is not the starting value: `encp` (party, like `5-5-5-4`), `encd`
 (`l`, `m`, `h`), `enca` (`w`, `d`, `t`, `c`), `encz` (zone) and `encg` (gang) (only in links from before the Faction zone choice was taken out: rooms are now rolled as in a neutral zone, and those links still bring back the rolls they made), `enct` (table), `ency` (creature types, by
-commas, only with `enct=random`), `encv` (environment), `ench=0` (rolled without the Encounter Roller's filled-in habitats: links from before link version 5 open that way, so their rooms roll as they did; a room's own code says `h0`) or `ench=1` (`h1`: rolled as link version 5 did, before the creatures of a group had to share a habitat that is on, and before beasts, oozes and plants stopped carrying coins; changing a setting in the column rolls by today's rules), `encs` (rooms rolled with other settings than the dungeon's: `level-id~code` by commas, the code
-like `p5-5.dh.tcrypt.yundead`: p party, d difficulty, a chance, z zone, g gang, t table, y types by `_`, v environment) and
+commas, only with `enct=random`), `encv` (environment), `encb` (source books, as the roller's seed codes write a set of them; none is the roller's starting four), `ench=0` (rolled without the Encounter Roller's filled-in habitats: links from before link version 5 open that way, so their rooms roll as they did; a room's own code says `h0`) or `ench=1` (`h1`: rolled as link version 5 did, before the creatures of a group had to share a habitat that is on, and before beasts, oozes and plants stopped carrying coins; changing a setting in the column rolls by today's rules), `encs` (rooms rolled with other settings than the dungeon's: `level-id~code` by commas, the code
+like `p5-5.dh.tcrypt.yundead`: p party, d difficulty, a chance, z zone, g gang, t table, y types by `_`, v environment, b source books) and
 `encr` (rerolls, `level-id.count` by commas,
 where `id` is the room's id in the data, not its number). Pages from before encounters ignore them.
 

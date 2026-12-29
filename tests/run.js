@@ -4938,6 +4938,16 @@ console.log('== statistics');
     const back5 = DM.decodeShare(again).encounters;
     if (!/ench=0/.test(again) || back5.settings.habitats !== false || back5.rooms['1-2'].habitats !== false) fail('encounters', `rolled-without-habitats settings should survive a new link: ${again}`);
   }
+  // source books: only named when they are not the usual ones, so every older link keeps to those
+  {
+    const s = { on: true, books: '2j' };
+    const text = DM.encodeShare({ params: { seed: 5 }, encounters: { settings: s, rooms: { '1-2': { on: true, books: 'f1' } } } });
+    const back = DM.decodeShare(text).encounters;
+    if (!/&encb=2j(&|$)/.test(text) || back.settings.books !== '2j' || back.rooms['1-2'].books !== 'f1') fail('encounters', `source books in a link: ${text} ${JSON.stringify(back)}`);
+    if (DM.decodeShare('v=6&seed=5&enc=1').encounters.settings.books !== '' || /encb/.test(DM.encodeShare({ params: { seed: 5 }, encounters: { settings: { on: true } } }))) fail('encounters', 'a link that names no books should mean the usual ones');
+    for (const bad of ['0', 'A', '<b>', 'x'.repeat(20), 5, null]) if (DM.cleanEncounterSettings({ books: bad }).books !== '') fail('encounters', `books ${bad} should not be taken`);
+    if (DM.sameEncounterSettings(s, { on: true })) fail('encounters', 'other books are other settings');
+  }
   const junk = DM.decodeShare('v=2&seed=5&enc=1&encp=0-99&encd=x&enca=q&encz=Bad Zone&encr=1-1.x,zz').encounters;
   if (!junk || JSON.stringify(junk.settings) !== JSON.stringify({ ...DM.encounterDefaults(), on: true, difficulty: 'moderate', table: 'coville', habitats: false }) || Object.keys(junk.rerolls).length) fail('encounters', `bad values in a link should fall back: ${JSON.stringify(junk)}`);
   const themed = DM.encodeShare({ params: { seed: 5 }, encounters: { settings: { on: true, difficulty: 'moderate', table: 'random', types: ['undead', 'ooze'] } } });
@@ -5066,6 +5076,19 @@ console.log('== statistics');
   const real = [process.env.ENCOUNTER_ROLLER, path.join(__dirname, '..', '..', 'duckweeds-encounter-roller', 'dist', 'encounters.js')].find((f) => f && fs.existsSync(f));
   if (real) {
     const E = require(path.resolve(real));
+    {
+      // the books setting is the roller's own code for a set of books, and rooms draw from those
+      const some = ['ToB1', 'MM 2024'];
+      const code = DM.encounterBooksCode(E, some);
+      const usual = E.BOOKS.filter((b) => b[2]).map((b) => b[0]);
+      if (DM.encounterBooks(E, code).slice().sort().join() !== some.slice().sort().join()) fail('real roller', `books ${code} read back as ${DM.encounterBooks(E, code)}`);
+      if (DM.encounterBooksCode(E, usual.slice().reverse()) !== '' || DM.encounterBooks(E, '').join() !== usual.join() || DM.encounterBooks(E, 'zzzz!').join() !== usual.join()) fail('real roller', 'the usual books should need no code');
+      const bd = DM.generateDungeon({ ...DM.formDefaults(), seed: 'books', roomCount: 30 });
+      DM.rollEncounters(E, bd, { settings: { on: true, chance: 'certain', books: DM.encounterBooksCode(E, ['ToB1']) } });
+      const from = new Set(DM.allRooms(bd).filter((r) => r.encounter.ok).flatMap((r) => r.encounter.code.split('.')[4]));
+      const names = DM.allRooms(bd).flatMap((r) => r.encounter.creatures || []).map((c) => E.byName.get(c.name.toLowerCase()).book);
+      if (from.size !== 1 || !names.length || names.some((b) => b !== 'ToB1')) fail('real roller', `rooms with only Tome of Beasts on drew from ${[...new Set(names)]}`);
+    }
     const d = DM.generateDungeon({ roomCount: 20, avgRoomSize: 30, sizeVariance: 30, entrances: 1, connectionType: 'hall', levels: 2, seed: 'real-roller' });
     DM.rollEncounters(E, d, { settings: { ...on, chance: 'certain', zone: 'neutral' } });
     const list = DM.encounterList(d);

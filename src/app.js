@@ -517,7 +517,7 @@
       DM.current = kept.dungeon;
       if (kept.dungeon.encounters) {
         encSettings = DM.cleanEncounterSettings(kept.dungeon.encounters.settings);
-        encNone = { diffs: false, envs: false, types: false };
+        encNone = { diffs: false, envs: false, types: false, books: false };
       }
       showEncounterSettings();
       editsAsBuilt = kept.asBuilt;
@@ -717,7 +717,7 @@
   let rollerProblem = ''; // why the last try to load it failed
   let rollerByHand = false; // the roller in use is a copy picked with Load encounters.js, which does not get updates
   let encSettings = DM.encounterDefaults(); // what the Encounters column is set to (used when rooms are rolled)
-  let encNone = { diffs: false, envs: false, types: false }; // chip groups with nothing on (encSettings keeps the last choice)
+  let encNone = { diffs: false, envs: false, types: false, books: false }; // chip groups with nothing on (encSettings keeps the last choice)
   let pendingEncounters = null; // the encounters a link names ({ settings, rerolls, rooms }), for the dungeon it is about to build
   let linkShortBends = false; // the link being opened is from before short hallways were straight (see generate)
 
@@ -900,7 +900,25 @@
     const count = (id, on, all) => ($(id).textContent = on > 0 && on < all ? `(${on} of ${all})` : '');
     count('encEnvCount', encNone.envs ? 0 : envOn ? envOn.length : envs.length, envs.length);
     count('encTypesCount', encNone.types ? 0 : typesOn ? typesOn.length : types.length, types.length);
+    // (the books are only known once the roller is here)
+    const books = roller && roller.BOOKS ? bookList() : [];
+    $('encSources').hidden = !books.length;
+    const booksOn = books.length && !encNone.books ? DM.encounterBooks(roller, encSettings.books) : [];
+    chips('encBooks', books.map((b) => [b.key, b.name]), (v) => booksOn.includes(v));
+    [...$('encBooks').querySelectorAll('.chip-body')].forEach((el, i) => {
+      const n = document.createElement('small');
+      n.textContent = books[i].count;
+      n.title = `${books[i].count} creatures`;
+      el.append(n);
+    });
+    $('encBooksCount').textContent = `(${books.filter((b) => booksOn.includes(b.key)).length} of ${books.length})`;
     updateEncounterGuard();
+  }
+  /** The roller's source books that have creatures: { key, name, count, usual (on to start), edition (5e or 5.5e) }. */
+  function bookList() {
+    const counts = {};
+    for (const m of roller.catalog) counts[m.book] = (counts[m.book] || 0) + 1;
+    return roller.BOOKS.filter(([key]) => counts[key]).map(([key, name, usual]) => ({ key, name, usual: !!usual, count: counts[key], edition: (/\((5(?:\.5)?e)\)$/.exec(name) || [])[1] }));
   }
   /** What the Encounters column is missing to roll (none on in a chip group), as [group id, message] pairs. */
   function encounterMissing() {
@@ -909,11 +927,12 @@
     if (encNone.diffs) missing.push(['encDiffs', 'At least 1 difficulty must be selected.', 'No difficulties are selected in Encounters.']);
     if (encNone.envs) missing.push(['encEnvs', 'At least 1 habitat must be selected.', 'No habitats are selected in Encounters.']);
     if (encNone.types) missing.push(['encTypes', 'At least 1 creature type must be selected.', 'No creature types are selected in Encounters.']);
+    if (encNone.books) missing.push(['encBooks', 'At least 1 source must be selected.', 'No sources are selected in Encounters.']);
     return missing;
   }
   function updateEncounterGuard() {
     const missing = encounterMissing();
-    for (const id of ['encDiffs', 'encEnvs', 'encTypes']) $('need-' + id).hidden = !missing.some(([m]) => m === id);
+    for (const id of ['encDiffs', 'encEnvs', 'encTypes', 'encBooks']) $('need-' + id).hidden = !missing.some(([m]) => m === id);
     if (typeof updateGuard === 'function') updateGuard();
     if (typeof showEncounterCount === 'function' && $('encounterList')) showEncounterCount();
   }
@@ -962,7 +981,7 @@
       const { tries, fits } = trialResult;
       const warn = document.createElement('span');
       warn.className = 'warn';
-      if (fits === 0) warn.textContent = 'Nothing fits these settings: no creature of these types, in these habitats, makes an encounter for this party. Switch on more creature types or habitats. ';
+      if (fits === 0) warn.textContent = 'Nothing fits these settings: no creature of these types, in these habitats and sources, makes an encounter for this party. Switch on more creature types, habitats or sources. ';
       else if (fits < tries / 4) warn.textContent = `Few rooms will get creatures with these settings (${fits} of ${tries} trial rolls found something). `;
       if (warn.textContent) note.append(warn);
     }
@@ -1000,7 +1019,9 @@
     const diffs = picked('encDiffs');
     const envs = picked('encEnvs');
     const types = picked('encTypes');
-    encNone = { diffs: diffs.none, envs: envs.none, types: types.none };
+    const books = picked('encBooks');
+    const noBooks = books.none && !books.all; // (all and none at once: there are no chips, because the roller is not here yet)
+    encNone = { diffs: diffs.none, envs: envs.none, types: types.none, books: noBooks };
     // (no faction zone: rooms are rolled as in a neutral one. A zone from an older link stays with the rolls it made, not new
     // ones, and so do the older habitat rules of an older link. No theme either: rooms are rolled on the roller's Random encounter table, as in its Single encounter mode. A table
     // from an older link stays until a setting here is changed)
@@ -1010,6 +1031,7 @@
       difficulty: diffs.none ? encSettings.difficulty : diffs.on.join('+'),
       env: envs.none ? encSettings.env : envs.all ? '' : envs.on.join('+'),
       types: types.none ? encSettings.types : types.all ? [] : types.on,
+      books: books.none ? encSettings.books : DM.encounterBooksCode(roller, books.on),
     });
     const d = DM.current;
     const switched = !!(d && (encSettings.on ? !d.encounters : d.encounters));
@@ -1029,6 +1051,15 @@
         readEncounterSettings();
       });
     }
+  }
+  // the links over Sources: Default is the books the roller starts with, and 5e and 5.5e are the books of that edition only
+  for (const b of $('encSources').querySelectorAll('[data-books]')) {
+    b.addEventListener('click', () => {
+      const pick = b.dataset.books;
+      const on = bookList().filter((x) => (pick === 'default' ? x.usual : pick === 'all' || x.edition === pick)).map((x) => x.key);
+      for (const box of $('encBooks').querySelectorAll('input')) box.checked = on.includes(box.value);
+      readEncounterSettings();
+    });
   }
   $('encParty').addEventListener('change', readEncounterSettings);
   // (the column is in the form: Enter in the party box takes the levels, and does not build a new dungeon)
@@ -2264,7 +2295,7 @@
     applyDisplay(link.display);
     // a link without encounters has them off, like any setting it leaves out
     encSettings = link.encounters ? link.encounters.settings : DM.encounterDefaults();
-    encNone = { diffs: false, envs: false, types: false };
+    encNone = { diffs: false, envs: false, types: false, books: false };
     pendingEncounters = link.encounters || null;
     linkShortBends = link.form.shortBends === true;
     showEncounterSettings();
@@ -2324,7 +2355,7 @@
     applyDisplay(kept.display);
     // (the table and the habitat rules of an older link are for its own rooms, not for what this page rolls from now on)
     encSettings = kept.encounters ? { ...kept.encounters.settings, table: DM.ENCOUNTER_SHAPES_TABLE, habitats: DM.encounterDefaults().habitats } : DM.encounterDefaults();
-    encNone = { diffs: false, envs: false, types: false };
+    encNone = { diffs: false, envs: false, types: false, books: false };
     showEncounterSettings();
     return true;
   }
@@ -2341,7 +2372,7 @@
       applyForm({ ...factoryForm, roomShapes: factoryForm.roomShapes.slice(), hallTypes: factoryForm.hallTypes.slice() });
       applyDisplay(factoryDisplay);
       encSettings = DM.encounterDefaults();
-      encNone = { diffs: false, envs: false, types: false };
+      encNone = { diffs: false, envs: false, types: false, books: false };
       showEncounterSettings();
       $('exportLegend').checked = true;
       showSwitchState('exportLegend');

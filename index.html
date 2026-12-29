@@ -393,6 +393,12 @@
                 <p class="info-tip" role="tooltip" id="encTypesHint">Rooms roll only creatures of the types that are on</p>
                 <p class="need-one" id="need-encTypes" hidden>At least 1 creature type must be selected.</p>
               </fieldset>
+              <details class="sources" id="encSources" hidden>
+                <summary>Sources <span class="optional" id="encBooksCount"></span></summary>
+                <div class="legend-links"><button type="button" class="link-btn" data-books="all">All</button><button type="button" class="link-btn" data-books="none">None</button><button type="button" class="link-btn" data-books="default">Default</button><button type="button" class="link-btn" data-books="5e">5e</button><button type="button" class="link-btn" data-books="5.5e">5.5e</button></div>
+                <div class="chips" id="encBooks"></div>
+              </details>
+              <p class="need-one" id="need-encBooks" hidden>At least 1 source must be selected.</p>
               <p class="hint encounter-note" id="encNote" role="status" aria-live="polite"></p>
             </div>
           </div>

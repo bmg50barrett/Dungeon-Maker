@@ -87,6 +87,7 @@ const ENCOUNTERS = {
     table: { type: 'string', description: "The roller's 2d6 table: shapes (Random encounter: group shapes such as a pack, rivals, or predator and prey, from any creature the types and env leave; the default, as in the roller's Single encounter mode), random (Random monsters), or a theme that picks its own creatures: wilds (Wilderness), crypt, underdark, hideout (bandit hideout), temple (fiendish temple), lair (monster lair) or vault (arcane vault)." },
     env: { type: 'string', description: 'The habitat the creatures live in: arctic, coastal, desert, forest, grassland, hill, mountain, planar, swamp, underdark, underwater or urban, or several joined by +, such as "forest+hill" (any of them) (default: any).' },
     types: { type: 'array', items: { type: 'string' }, maxItems: 20, description: 'With table shapes or random only: keep the creatures to these types, such as ["undead", "ooze"] (default: every type). A theme picks its own creatures, and types are not used.' },
+    books: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 40, description: "The source books creatures come from, by the roller's keys, such as [\"MM 2024\", \"ToB1\"] (default: the core books the roller starts with). Named rosters, as in some themes, are not limited to them." },
   },
   additionalProperties: false,
 };
@@ -98,6 +99,7 @@ function readEncounters(v) {
   const dm = load();
   const s = dm.cleanEncounterSettings({ ...v, on: true });
   for (const k of Object.keys(v)) {
+    if (k === 'books') continue; // (checked below: the roller has the list)
     const list = k === 'party' || k === 'types';
     if (k === 'env' && typeof v.env === 'string' && s.env === [...new Set(v.env.split('+'))].sort().join('+')) continue; // (in any order)
     const got = list ? JSON.stringify(k === 'types' ? s.types : s.party) : s[k];
@@ -114,6 +116,12 @@ function readEncounters(v) {
   if (unknown.length) throw new ToolError(`"${unknown.join('", "')}" is not an environment the roller knows${E.ENVIRONMENTS ? `: ${E.ENVIRONMENTS.join(', ')}` : ' (update your copy of the roller)'}.`);
   const bad = s.types.filter((t) => !(E.CREATURE_TYPES || []).includes(t));
   if (bad.length) throw new ToolError(`Not a creature type the roller knows: ${bad.join(', ')}.${E.CREATURE_TYPES ? ` They are: ${E.CREATURE_TYPES.join(', ')}.` : ' (This copy of the roller is too old for type filters: update it.)'}`);
+  if (v.books !== undefined) {
+    const keys = E.BOOK_KEYS || [];
+    const unknown = Array.isArray(v.books) && v.books.length ? v.books.filter((b) => !keys.includes(b)) : [v.books];
+    if (unknown.length) throw new ToolError(`"encounters.books" must be a list of the roller's source books: ${(E.BOOKS || []).map(([k, name]) => `"${k}" (${name})`).join(', ')}. Not: ${JSON.stringify(unknown)}.`);
+    s.books = dm.encounterBooksCode(E, v.books);
+  }
   return { settings: s, E };
 }
 

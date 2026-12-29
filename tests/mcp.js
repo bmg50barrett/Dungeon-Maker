@@ -1139,6 +1139,12 @@ console.log('== encounters');
       const err = toolError(() => tools.roll_encounters.run({ encounters: { env }, picture: false }));
       if (!err || !(env === 'forest+moon' ? /"moon" is not an environment/ : /encounters.env/).test(err.message)) fail('encounters', `env ${env} should be refused, got ${err}`);
     }
+    const tome = tools.roll_encounters.run({ encounters: { books: ['ToB1'], chance: 'certain' }, picture: false }).text;
+    if (!/its own choice of source books/.test(tome)) fail('encounters', 'the description should say the source books are not the usual ones');
+    for (const books of [['Nope'], [], 'ToB1']) {
+      const err = toolError(() => tools.roll_encounters.run({ encounters: { books }, picture: false }));
+      if (!err || !/source books/.test(err.message)) fail('encounters', `books ${JSON.stringify(books)} should be refused, got ${err}`);
+    }
     const off = tools.roll_encounters.run({ off: true, picture: false }).text;
     if (/ - encounter:/.test(off) || /Encounters \(/.test(off)) fail('encounters', 'off should take every encounter away');
     // saved and opened again, the encounters come back as they were rolled
