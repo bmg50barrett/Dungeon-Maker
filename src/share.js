@@ -57,6 +57,8 @@
     { v: 4, date: '2026-12', changes: {}, note: 'double doors into hallways 2 or more squares wide' },
     // (no starting value changed: room encounters use the roller's filled-in habitats. Links from before it don't: see HABITATS_FROM)
     { v: 5, date: '2026-12', changes: {}, note: 'room encounters use the filled-in habitats' },
+    // (no starting value changed: the creatures of a room's encounter share a habitat, and beasts, oozes and plants carry no coins. Links from before it: see TOGETHER_FROM)
+    { v: 6, date: '2026-12', changes: {}, note: 'creatures in a room encounter share a habitat, and beasts, oozes and plants carry no coins' },
   ];
   const LINK_VERSION = VERSIONS[VERSIONS.length - 1].v;
   // links of this version and earlier were made when short hallways could bend round what was in the way: opening one builds
@@ -69,6 +71,9 @@
   // links from before this version rolled room encounters with D&D Beyond's habitats only: opening one rolls them that way
   // (encounter settings habitats false, for the dungeon and every room's own settings), so it rolls what it rolled
   const HABITATS_FROM = 5;
+  // links from before this version could put creatures in one encounter that share none of the habitats picked, and gave beasts,
+  // oozes and plants coins: opening one rolls them that way (encounter settings habitats true, in the same places)
+  const TOGETHER_FROM = 6;
 
   /** The starting values of version v (the latest if v is unknown or newer than this page knows). */
   function startingValues(v = LINK_VERSION) {
@@ -249,9 +254,8 @@
     // an input the link left out had the starting value of the link's version; where that is not today's, say so in the form
     if (hasSettings && !kept && version <= BENDS_UNTIL) form.shortBends = true;
     if (hasSettings && !kept && version < DOUBLES_FROM && form.doubleDoors === undefined) form.doubleDoors = 'none';
-    if (encounters && !kept && version < HABITATS_FROM) {
-      encounters.settings.habitats = false;
-      for (const k of Object.keys(encounters.rooms || {})) encounters.rooms[k].habitats = false;
+    if (encounters && !kept && version < TOGETHER_FROM) {
+      for (const s of [encounters.settings, ...Object.values(encounters.rooms || {})]) s.habitats = version >= HABITATS_FROM && s.habitats !== false;
     }
     if (hasSettings && !kept) {
       const then = startingValues(version);

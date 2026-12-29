@@ -1130,6 +1130,15 @@ console.log('== encounters');
       const err = toolError(() => tools.roll_encounters.run({ encounters: enc, picture: false }));
       if (!err || !want.test(err.message)) fail('encounters', `${JSON.stringify(enc)} should be refused (${want}), got ${err}`);
     }
+    // several habitats joined by +, in any order; one the roller does not know is named
+    for (const env of ['forest+hill', 'swamp+desert+arctic']) {
+      const err = toolError(() => tools.roll_encounters.run({ encounters: { env, chance: 'certain' }, picture: false }));
+      if (err) fail('encounters', `env ${env} should be taken, got ${err}`);
+    }
+    for (const env of ['forest+moon', 'forest+', 'Forest', 5]) {
+      const err = toolError(() => tools.roll_encounters.run({ encounters: { env }, picture: false }));
+      if (!err || !(env === 'forest+moon' ? /"moon" is not an environment/ : /encounters.env/).test(err.message)) fail('encounters', `env ${env} should be refused, got ${err}`);
+    }
     const off = tools.roll_encounters.run({ off: true, picture: false }).text;
     if (/ - encounter:/.test(off) || /Encounters \(/.test(off)) fail('encounters', 'off should take every encounter away');
     // saved and opened again, the encounters come back as they were rolled

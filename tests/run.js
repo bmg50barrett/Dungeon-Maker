@@ -1087,7 +1087,7 @@ console.log('== share and export');
     // the history is fixed: version 1 is what links used before versions were added, and no version may ever be edited
     const V1 = { roomCount: 12, avgRoomSize: 30, minRoomWidth: 3, minRoomLength: 3, sizeVariance: 30, spacing: 'compact', layout: 'random', roomShapes: ['rect', 'chamfer'],
       connectionType: 'hall', connectionRandomness: 14, hallTypes: ['short', 'spine', 'branching'], hallDoors: 'all', hallWidth: 1, levels: 1, levelStairs: 1, entrances: 1, edgeEntrancesOnly: true };
-    const PINNED = { 1: V1, 2: { ...V1, hallWidth: 2 }, 3: { ...V1, hallWidth: 2 }, 4: { ...V1, hallWidth: 2 }, 5: { ...V1, hallWidth: 2 } };
+    const PINNED = { 1: V1, 2: { ...V1, hallWidth: 2 }, 3: { ...V1, hallWidth: 2 }, 4: { ...V1, hallWidth: 2 }, 5: { ...V1, hallWidth: 2 }, 6: { ...V1, hallWidth: 2 } };
     const vs = DM.LINK_VERSIONS;
     if (vs.map((x) => x.v).join() !== vs.map((x, i) => i + 1).join()) fail('versions', `versions should count up from 1: ${vs.map((x) => x.v)}`);
     for (const [v, want] of Object.entries(PINNED)) if (JSON.stringify(DM.startingValues(Number(v))) !== JSON.stringify(want)) fail('versions', `version ${v}'s starting values have changed: ${JSON.stringify(DM.startingValues(Number(v)))}`);
@@ -1149,20 +1149,20 @@ console.log('== share and export');
     }
     if ('hallWidth' in DM.decodeShare(DM.encodeShare({ params: DM.formDefaults() }), { kept: true }).form) fail('settings', 'kept settings at the starting width should not pin it');
 
-    // a future version: load a copy of share.js with a made-up version 6 that changes more starting values, and check that links
+    // a future version: load a copy of share.js with a made-up version 7 that changes more starting values, and check that links
     // made today read the same under it, that its own links read back, and that today's page flags its links as newer
     const vm = require('vm');
     const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'src', 'share.js'), 'utf8');
-    const marker = "    { v: 5, date: '2026-12', changes: {}, note: 'room encounters use the filled-in habitats' },\n";
-    if (!src.includes(marker)) fail('versions', 'could not find version 5 in share.js to add a made-up version 6 after it');
+    const marker = "    { v: 6, date: '2026-12', changes: {}, note: 'creatures in a room encounter share a habitat, and beasts, oozes and plants carry no coins' },\n";
+    if (!src.includes(marker)) fail('versions', 'could not find version 6 in share.js to add a made-up version 7 after it');
     else {
-      const v6src = src.replace(marker, marker + "    { v: 6, changes: { roomCount: 16, roomShapes: ['rect'], hallDoors: 'less', edgeEntrancesOnly: false } },\n");
+      const v7src = src.replace(marker, marker + "    { v: 7, changes: { roomCount: 16, roomShapes: ['rect'], hallDoors: 'less', edgeEntrancesOnly: false } },\n");
       const box = { DM: Object.assign({}, DM), URLSearchParams, console };
       box.globalThis = box;
-      vm.runInNewContext(v6src, box);
+      vm.runInNewContext(v7src, box);
       const F = box.DM;
-      if (F.LINK_VERSION !== 6 || F.formDefaults().roomCount !== 16 || F.formDefaults().hallWidth !== 2) fail('versions', 'the made-up version 6 did not load');
-      if (F.decodeShare('#v=2&rooms=9&seed=s').form.seed !== 's') fail('versions', 'the made-up version 6 cannot read links (the test sandbox is missing something)');
+      if (F.LINK_VERSION !== 7 || F.formDefaults().roomCount !== 16 || F.formDefaults().hallWidth !== 2) fail('versions', 'the made-up version 7 did not load');
+      if (F.decodeShare('#v=2&rooms=9&seed=s').form.seed !== 's') fail('versions', 'the made-up version 7 cannot read links (the test sandbox is missing something)');
       const futureBuild = (text) => DM.generateDungeon({ ...F.formDefaults(), ...F.decodeShare(text).form });
       const checks = [
         { seed: 'today-1' },
@@ -1175,18 +1175,18 @@ console.log('== share and export');
       for (const raw of checks) {
         const today = DM.generateDungeon({ ...DM.formDefaults(), ...raw });
         const text = DM.encodeShare({ params: today.params });
-        if (JSON.stringify(futureBuild(text)) !== JSON.stringify(today)) fail('versions', `a link made today built something else under version 6: ${text}`);
+        if (JSON.stringify(futureBuild(text)) !== JSON.stringify(today)) fail('versions', `a link made today built something else under version 7: ${text}`);
       }
       // and a link from before versions, through two changes of starting value
       const oldText = '#rooms=8&seed=very-old';
       const oldToday = build(oldText);
-      if (JSON.stringify(futureBuild(oldText)) !== JSON.stringify(oldToday)) fail('versions', 'a link from before versions built something else under version 6');
-      // version 6's own links: read back by version 6, and flagged as newer by today's page
-      const v6dun = DM.generateDungeon({ ...F.formDefaults(), seed: 'v6' });
-      const v6text = F.encodeShare({ params: v6dun.params });
-      if (!v6text.startsWith('v=6&')) fail('versions', `a version 6 link should say so: ${v6text}`);
-      if (JSON.stringify(futureBuild(v6text)) !== JSON.stringify(v6dun)) fail('versions', 'a version 6 link did not build its own dungeon');
-      if (!DM.decodeShare(v6text).newer) fail('versions', 'today\'s page should flag a version 6 link as newer');
+      if (JSON.stringify(futureBuild(oldText)) !== JSON.stringify(oldToday)) fail('versions', 'a link from before versions built something else under version 7');
+      // version 7's own links: read back by version 7, and flagged as newer by today's page
+      const v7dun = DM.generateDungeon({ ...F.formDefaults(), seed: 'v7' });
+      const v7text = F.encodeShare({ params: v7dun.params });
+      if (!v7text.startsWith('v=7&')) fail('versions', `a version 7 link should say so: ${v7text}`);
+      if (JSON.stringify(futureBuild(v7text)) !== JSON.stringify(v7dun)) fail('versions', 'a version 7 link did not build its own dungeon');
+      if (!DM.decodeShare(v7text).newer) fail('versions', 'today\'s page should flag a version 7 link as newer');
     }
   }
 
@@ -4923,7 +4923,16 @@ console.log('== statistics');
   // filled habitats (link version 5): older links roll without them, and say so when shared again (ench=0, room code h0)
   if (DM.decodeShare('v=4&seed=5&enc=1').encounters.settings.habitats !== false) fail('encounters', 'a version 4 link should roll without the filled habitats');
   if (DM.decodeShare('v=4&seed=5&enc=1&encs=1-2~dh').encounters.rooms['1-2'].habitats !== false) fail('encounters', 'a version 4 room code should roll without the filled habitats');
-  if (DM.decodeShare(DM.encodeShare({ params: { seed: 5 }, encounters: { settings: { on: true } } })).encounters.settings.habitats !== true) fail('encounters', 'a new link should roll with the filled habitats');
+  if (DM.decodeShare(DM.encodeShare({ params: { seed: 5 }, encounters: { settings: { on: true } } })).encounters.settings.habitats !== 3) fail('encounters', 'a new link should roll with the habitats of today');
+  // link version 6: creatures of a group share a habitat. Version 5 links roll as they did, and say so when shared again (ench=1, h1)
+  {
+    const v5 = DM.decodeShare('v=5&seed=5&enc=1&encs=1-2~dh,1-3~h0').encounters;
+    if (v5.settings.habitats !== true || v5.rooms['1-2'].habitats !== true || v5.rooms['1-3'].habitats !== false) fail('encounters', `a version 5 link should roll by its own rules: ${JSON.stringify(v5)}`);
+    if (DM.decodeShare('v=5&seed=5&enc=1&ench=0').encounters.settings.habitats !== false) fail('encounters', 'a version 5 link with ench=0 should keep it');
+    const again = DM.encodeShare({ params: { seed: 5 }, encounters: v5 });
+    if (!/ench=1/.test(again) || JSON.stringify(DM.decodeShare(again).encounters) !== JSON.stringify(v5)) fail('encounters', `a version 5 link's encounters should survive a new link: ${again}`);
+    if (DM.decodeShare('v=5&enc=1', { kept: true }).encounters.settings.habitats !== 3) fail('encounters', 'settings kept from version 5 should take the rules of today');
+  }
   {
     const again = DM.encodeShare({ params: { seed: 5 }, encounters: { settings: { on: true, habitats: false }, rooms: { '1-2': { on: true, habitats: false, difficulty: 'high' } } } });
     const back5 = DM.decodeShare(again).encounters;

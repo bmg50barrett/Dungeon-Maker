@@ -549,7 +549,7 @@ legend and the picture's key).
   (`dist/encounters.js`) by itself: from a `duckweeds-encounter-roller` folder beside this one when the page is opened from a
   file there, else from the roller's GitHub Pages site (https://encounter.duckweed.dev/). To use
   another copy (offline, or a version you are working on), press **Load encounters.js** in the Encounters column and pick it: this
-  browser keeps it and uses it first from then on. Without the roller, everything else works as before. The settings are kept, and a dungeon that already has encounters still shows them.
+  browser keeps it and uses it first from then on. The column says so while it does (a copy gets no updates), with **Use the live roller** to go back and **Load another copy**; Reset all goes back too. The copy is dropped only once the live roller has loaded. Without the roller, everything else works as before. The settings are kept, and a dungeon that already has encounters still shows them.
 - **Settings** (the Encounters column): Encounters in rooms (on or off; off to start with), Party levels (one per character, like `3, 3, 4`),
   Difficulty (Low, Moderate, High, by the 2024 XP budgets), Chance per room (1 in 6, 1 in 3, 1 in 2, or every room: the
   roller's Wilderness, Dangerous, Treacherous and Certain checks), **Theme** (the
@@ -580,12 +580,12 @@ legend and the picture's key).
   [Loot Generator](https://github.com/bmg50barrett/Loot-Generator). Its `loot.js` is loaded like the roller, never copied:
   from a `Loot-Generator` folder beside this one, else its GitHub Pages site. Loot is seeded from the encounter's seed code,
   so it matches the roller's Roll loot for the same encounter; pressing again rolls fresh. Rolling loot never changes an
-  encounter, and rerolling a room's encounter takes its loot away. The loot is in Save as note, in the room's data
+  encounter, and rerolling a room's encounter takes its loot away. Beasts, oozes and plants carry no pocket coins, and the line says so. The loot is in Save as note, in the room's data
   (`room.encounter.treasure`), and in share links (`encl`: `level-id.<i or h><times>`, by commas).
 
 The link keys are `enc=1` (on), then only what is not the starting value: `encp` (party, like `5-5-5-4`), `encd`
 (`l`, `m`, `h`), `enca` (`w`, `d`, `t`, `c`), `encz` (zone) and `encg` (gang) (only in links from before the Faction zone choice was taken out: rooms are now rolled as in a neutral zone, and those links still bring back the rolls they made), `enct` (table), `ency` (creature types, by
-commas, only with `enct=random`), `encv` (environment), `ench=0` (rolled without the Encounter Roller's filled-in habitats: links from before link version 5 open that way, so their rooms roll as they did; a room's own code says `h0`), `encs` (rooms rolled with other settings than the dungeon's: `level-id~code` by commas, the code
+commas, only with `enct=random`), `encv` (environment), `ench=0` (rolled without the Encounter Roller's filled-in habitats: links from before link version 5 open that way, so their rooms roll as they did; a room's own code says `h0`) or `ench=1` (`h1`: rolled as link version 5 did, before the creatures of a group had to share a habitat that is on, and before beasts, oozes and plants stopped carrying coins; changing a setting in the column rolls by today's rules), `encs` (rooms rolled with other settings than the dungeon's: `level-id~code` by commas, the code
 like `p5-5.dh.tcrypt.yundead`: p party, d difficulty, a chance, z zone, g gang, t table, y types by `_`, v environment) and
 `encr` (rerolls, `level-id.count` by commas,
 where `id` is the room's id in the data, not its number). Pages from before encounters ignore them.

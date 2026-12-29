@@ -715,6 +715,7 @@
   const ROLLER_PAGES = 'https://encounter.duckweed.dev/dist/encounters.js';
   let roller = null; // the roller's Encounters, once loaded
   let rollerProblem = ''; // why the last try to load it failed
+  let rollerByHand = false; // the roller in use is a copy picked with Load encounters.js, which does not get updates
   let encSettings = DM.encounterDefaults(); // what the Encounters column is set to (used when rooms are rolled)
   let encNone = { diffs: false, envs: false, types: false }; // chip groups with nothing on (encSettings keeps the last choice)
   let pendingEncounters = null; // the encounters a link names ({ settings, rerolls, rooms }), for the dungeon it is about to build
@@ -741,9 +742,11 @@
   }
 
   /** The roller is here: roll the encounters the dungeon on show is waiting for. */
-  function rollerReady(E) {
+  function rollerReady(E, { byHand = false, problem = '' } = {}) {
     roller = E;
-    rollerProblem = '';
+    rollerByHand = byHand;
+    rollerProblem = problem;
+    trialFor = null; // (another roller, another catalog: count again what fits)
     const d = DM.current;
     if (d && encSettings.on && !DM.encounterList(d).rooms.length) applyEncounters(d, d.encounters || {});
     fillEncounterChoices();
@@ -761,15 +764,25 @@
       text = null;
     }
     const E = text ? runRoller(text) : null;
-    if (E) return rollerReady(E);
+    if (E) return rollerReady(E, { byHand: true });
     if (text) rollerProblem = 'The encounter roller kept in this browser would not load. Load encounters.js again.';
+    loadLiveRoller(rollerReady, showEncounters); // (none: the Encounters column says how to load it)
+  }
+
+  /** Load the roller from beside this page, or from its own site: `ready` gets its Encounters, or `none` is called. */
+  function loadLiveRoller(ready, none) {
+    const before = window.Encounters;
+    window.Encounters = undefined; // (so that what is there after a script has run came from it)
     // each place in turn; one that is not there (or cannot be reached, offline) goes on to the next, and after the last the
     // roller is picked by hand
     const tryFrom = (sources) => {
-      if (!sources.length) return showEncounters(); // (none: the Encounters column says how to load it)
+      if (!sources.length) {
+        window.Encounters = before;
+        return none();
+      }
       const el = document.createElement('script');
       el.src = sources[0];
-      el.onload = () => (DM.usableRoller(window.Encounters) ? rollerReady(window.Encounters) : tryFrom(sources.slice(1)));
+      el.onload = () => (DM.usableRoller(window.Encounters) ? ready(window.Encounters) : tryFrom(sources.slice(1)));
       el.onerror = () => {
         el.remove();
         tryFrom(sources.slice(1));
@@ -777,6 +790,24 @@
       document.head.append(el);
     };
     tryFrom([ROLLER_BESIDE, ROLLER_PAGES]);
+  }
+
+  /** Stop using the copy picked by hand. It is forgotten only once the live roller has loaded, so that offline it stays in use. */
+  function useLiveRoller() {
+    loadLiveRoller(
+      (E) => {
+        try {
+          localStorage.removeItem(ROLLER_KEY);
+        } catch (err) {
+          // it was not kept, or it cannot be reached
+        }
+        rollerReady(E);
+      },
+      () => {
+        rollerProblem = 'The live roller could not be reached, so your copy is still in use.';
+        showEncounters();
+      }
+    );
   }
 
   // The Loot Generator (github.com/bmg50barrett/Loot-Generator) gives loot for a room's fight (see src/encounters.js). Like
@@ -819,12 +850,13 @@
       rollerProblem = `${file.name} is not the encounter roller. Pick dist/encounters.js from your copy of the Encounter Roller.`;
       return showEncounters();
     }
+    let problem = '';
     try {
       localStorage.setItem(ROLLER_KEY, text);
     } catch (err) {
-      rollerProblem = 'Loaded, but this browser would not keep it: you will need to load it again next time.';
+      problem = 'Loaded, but this browser would not keep it: you will need to load it again next time.';
     }
-    rollerReady(E);
+    rollerReady(E, { byHand: true, problem });
   });
 
   /**
@@ -970,11 +1002,11 @@
     const types = picked('encTypes');
     encNone = { diffs: diffs.none, envs: envs.none, types: types.none };
     // (no faction zone: rooms are rolled as in a neutral one. A zone from an older link stays with the rolls it made, not new
-    // ones. No theme either: rooms are rolled on the roller's Random encounter table, as in its Single encounter mode. A table
+    // ones, and so do the older habitat rules of an older link. No theme either: rooms are rolled on the roller's Random encounter table, as in its Single encounter mode. A table
     // from an older link stays until a setting here is changed)
     const usual = DM.encounterDefaults();
     encSettings = DM.cleanEncounterSettings({
-      on: $('encOn').checked, party, chance: $('encChance').value, zone: usual.zone, gang: usual.gang, table: usual.table, habitats: encSettings.habitats,
+      on: $('encOn').checked, party, chance: $('encChance').value, zone: usual.zone, gang: usual.gang, table: usual.table, habitats: usual.habitats,
       difficulty: diffs.none ? encSettings.difficulty : diffs.on.join('+'),
       env: envs.none ? encSettings.env : envs.all ? '' : envs.on.join('+'),
       types: types.none ? encSettings.types : types.all ? [] : types.on,
@@ -1026,10 +1058,23 @@
     loadBtn.type = 'button';
     loadBtn.className = 'link-btn';
     loadBtn.addEventListener('click', () => $('rollerFile').click());
-    // (only a problem is shown: when the roller and the Loot Generator are loaded, nothing needs saying)
+    // (when the live roller and the Loot Generator are loaded, nothing needs saying)
     if (!roller) {
       loadBtn.textContent = 'Load encounters.js';
       status.append("The Encounter Roller is not loaded (it comes from its GitHub Pages site, which could not be reached). Pick dist/encounters.js from your copy of it, once: this browser keeps it. ", loadBtn);
+    } else if (rollerByHand) {
+      const live = document.createElement('button');
+      live.type = 'button';
+      live.className = 'link-btn';
+      live.id = 'liveRoller';
+      live.textContent = 'Use the live roller';
+      live.title = 'Load the roller from its own site and forget this copy. Rooms already rolled stay as they are.';
+      live.addEventListener('click', () => {
+        live.disabled = true;
+        useLiveRoller();
+      });
+      loadBtn.textContent = 'Load another copy';
+      status.append('Encounters come from a copy of the roller you loaded by hand, which does not get updates. ', live, ' ', loadBtn);
     }
     if (!lootGen && lootTried) status.append(' The Loot Generator could not be reached (a Loot-Generator folder beside this one, or its GitHub Pages site), so rooms cannot roll loot.');
     if (rollerProblem) {
@@ -2262,8 +2307,8 @@
     delete kept.form.seed;
     applyForm(kept.form);
     applyDisplay(kept.display);
-    // (kept settings from before the Theme choice went: the page now always rolls the Random encounter table)
-    encSettings = kept.encounters ? { ...kept.encounters.settings, table: DM.ENCOUNTER_SHAPES_TABLE } : DM.encounterDefaults();
+    // (the table and the habitat rules of an older link are for its own rooms, not for what this page rolls from now on)
+    encSettings = kept.encounters ? { ...kept.encounters.settings, table: DM.ENCOUNTER_SHAPES_TABLE, habitats: DM.encounterDefaults().habitats } : DM.encounterDefaults();
     encNone = { diffs: false, envs: false, types: false };
     showEncounterSettings();
     return true;
@@ -2290,6 +2335,7 @@
       } catch (err) {
         // nothing was kept, or it cannot be reached
       }
+      if (rollerByHand) useLiveRoller();
       generate();
     })
   );

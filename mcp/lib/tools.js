@@ -85,7 +85,7 @@ const ENCOUNTERS = {
     difficulty: { type: 'string', description: 'Encounter difficulty by the 2024 XP budgets: low, moderate or high, or several joined by + in that order, such as "low+high", and each room picks one of them (default "low+moderate+high").' },
     chance: { type: 'string', enum: ['wilderness', 'dangerous', 'treacherous', 'certain'], description: 'How likely a room is to have something: wilderness 1 in 6, dangerous 1 in 3 (default), treacherous 1 in 2, certain every room.' },
     table: { type: 'string', description: "The roller's 2d6 table: shapes (Random encounter: group shapes such as a pack, rivals, or predator and prey, from any creature the types and env leave; the default, as in the roller's Single encounter mode), random (Random monsters), or a theme that picks its own creatures: wilds (Wilderness), crypt, underdark, hideout (bandit hideout), temple (fiendish temple), lair (monster lair) or vault (arcane vault)." },
-    env: { type: 'string', description: 'The habitat the creatures live in: arctic, coastal, desert, forest, grassland, hill, mountain, planar, swamp, underdark, underwater or urban, or several joined by + in that order, such as "forest+hill" (any of them) (default: any).' },
+    env: { type: 'string', description: 'The habitat the creatures live in: arctic, coastal, desert, forest, grassland, hill, mountain, planar, swamp, underdark, underwater or urban, or several joined by +, such as "forest+hill" (any of them) (default: any).' },
     types: { type: 'array', items: { type: 'string' }, maxItems: 20, description: 'With table shapes or random only: keep the creatures to these types, such as ["undead", "ooze"] (default: every type). A theme picks its own creatures, and types are not used.' },
   },
   additionalProperties: false,
@@ -99,6 +99,7 @@ function readEncounters(v) {
   const s = dm.cleanEncounterSettings({ ...v, on: true });
   for (const k of Object.keys(v)) {
     const list = k === 'party' || k === 'types';
+    if (k === 'env' && typeof v.env === 'string' && s.env === [...new Set(v.env.split('+'))].sort().join('+')) continue; // (in any order)
     const got = list ? JSON.stringify(k === 'types' ? s.types : s.party) : s[k];
     const want = list ? JSON.stringify(k === 'types' && Array.isArray(v.types) ? [...new Set(v.types)].sort() : v[k]) : v[k];
     if (got !== want) throw new ToolError(`"encounters.${k}" is not valid: ${JSON.stringify(v[k])}. ${ENCOUNTERS.properties[k].description}`);
@@ -109,7 +110,8 @@ function readEncounters(v) {
   if (!E.GANGS[s.gang]) throw new ToolError(`"${s.gang}" is not one of the roller's gangs: ${Object.keys(E.GANGS).join(', ')}.`);
   const tables = E.TABLES ? Object.keys(E.TABLES) : ['wilds'];
   if (!tables.includes(s.table)) throw new ToolError(`"${s.table}" is not one of the roller's tables: ${tables.join(', ')}.`);
-  if (s.env && !(E.ENVIRONMENTS || []).includes(s.env)) throw new ToolError(`"${s.env}" is not an environment the roller knows${E.ENVIRONMENTS ? `: ${E.ENVIRONMENTS.join(', ')}` : ' (update your copy of the roller)'}.`);
+  const unknown = s.env.split('+').filter((e) => e && !(E.ENVIRONMENTS || []).includes(e));
+  if (unknown.length) throw new ToolError(`"${unknown.join('", "')}" is not an environment the roller knows${E.ENVIRONMENTS ? `: ${E.ENVIRONMENTS.join(', ')}` : ' (update your copy of the roller)'}.`);
   const bad = s.types.filter((t) => !(E.CREATURE_TYPES || []).includes(t));
   if (bad.length) throw new ToolError(`Not a creature type the roller knows: ${bad.join(', ')}.${E.CREATURE_TYPES ? ` They are: ${E.CREATURE_TYPES.join(', ')}.` : ' (This copy of the roller is too old for type filters: update it.)'}`);
   return { settings: s, E };

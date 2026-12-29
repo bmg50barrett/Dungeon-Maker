@@ -38,10 +38,13 @@
    * `difficulty` is one difficulty id or several joined by + (each room picks one of them, from its own seed); `table` is one
    * of the roller's tables (shapes, crypt, underdark, ...); `types` keeps encounters to those creature types (none: every
    * type); `env` is a habitat such as underdark, or several joined by + (any of them), ('' for any). `habitats`: rolls use the
-   * roller's filled-in habitats (for creatures D&D Beyond lists none for); false for links from before link version 5 (see
-   * share.js HABITATS_FROM) and rooms rolled without them, so they roll what they rolled.
+   * roller's filled-in habitats (for creatures D&D Beyond lists none for). 3: and the creatures of a group share one of the habitats
+   * picked, and individual loot goes by the rules that came with that (Nilbogs count as goblinoids; beasts, oozes and plants
+   * carry no coins). true: links of version 5, from before 3. false: links from before version 5 (see share.js), without the
+   * filled-in habitats. Rooms rolled with an older value keep it, so they roll what they rolled; a change in the Encounters
+   * column goes back to 3.
    */
-  const ENCOUNTER_DEFAULTS = Object.freeze({ on: false, party: [3, 3, 3, 3], difficulty: 'low+moderate+high', chance: 'dangerous', zone: 'neutral', gang: 'kingless', table: 'shapes', types: [], env: '', habitats: true });
+  const ENCOUNTER_DEFAULTS = Object.freeze({ on: false, party: [3, 3, 3, 3], difficulty: 'low+moderate+high', chance: 'dangerous', zone: 'neutral', gang: 'kingless', table: 'shapes', types: [], env: '', habitats: 3 });
   // The difficulty a link (or a room's settings code) means when it names none: Moderate, the starting difficulty before
   // several could be picked. Kept so every older link rolls the same rooms.
   const LINK_DIFFICULTY = 'moderate';
@@ -86,7 +89,7 @@
     if (typeof s.table === 'string' && NAME_RE.test(s.table)) out.table = s.table;
     if (typeof s.env === 'string' && (s.env === '' || ENV_RE.test(s.env))) out.env = [...new Set(s.env.split('+'))].filter(Boolean).sort().join('+');
     if (Array.isArray(s.types) && s.types.length <= 20 && s.types.every((t) => typeof t === 'string' && TYPE_RE.test(t))) out.types = [...new Set(s.types)].sort();
-    if (s.habitats === false) out.habitats = false;
+    if (s.habitats === false || s.habitats === true) out.habitats = s.habitats;
     return out;
   }
 
@@ -101,7 +104,7 @@
   // ---- in a link ----------------------------------------------------------------------------------------------------
   // enc=1 switches encounters on; the rest only when not the starting value: encp (party, like 3-3-4), encd (l, m, h),
   // enca (w, d, t, c), encz (zone), encg (gang), enct (the roller's 2d6 table; none means Countryside, key coville, see LINK_TABLE), ency (creature types, by commas; only with the Random monsters table), encv
-  // (environment), ench=0 (rolled without the roller's filled habitats: links from before version 5, see share.js), encr
+  // (environment), ench (0 or 1: rolled with older habitat rules, `habitats` false or true, from links before version 5 or 6, see share.js), encr
   // (rerolls: level-id.count, by commas) and encs (rooms rolled with other settings: level-id~code, by commas, the code as
   // settingsCode makes it) and encl (loot rolled in rooms: level-id.<i or h><times>, by commas, i individual and h hoard,
   // see rollTreasure). Pages from before encounters
@@ -121,7 +124,7 @@
     if (s.table !== LINK_TABLE) parts.push(['enct', s.table]);
     if (typesInUse(s).length) parts.push(['ency', s.types.join(',')]);
     if (s.env) parts.push(['encv', s.env]);
-    if (!s.habitats) parts.push(['ench', '0']);
+    if (s.habitats !== d.habitats) parts.push(['ench', s.habitats ? '1' : '0']);
     const rerolls = Object.entries(enc.rerolls || {}).filter(([k, n]) => /^\d+-\d+$/.test(k) && Number.isInteger(n) && n > 0);
     if (rerolls.length) parts.push(['encr', rerolls.sort(([a], [b]) => byRoomKey(a, b)).map(([k, n]) => `${k}.${n}`).join(',')]);
     const rooms = Object.entries(enc.rooms || {}).filter(([k]) => /^\d+-\d+$/.test(k));
@@ -145,7 +148,7 @@
     s.table = q.get('enct') !== null ? q.get('enct') : LINK_TABLE;
     if (q.get('ency') !== null) s.types = q.get('ency').split(',').filter(Boolean);
     if (q.get('encv') !== null) s.env = q.get('encv');
-    if (q.get('ench') === '0') s.habitats = false;
+    if (q.get('ench') === '0' || q.get('ench') === '1') s.habitats = q.get('ench') === '1';
     const rerolls = {};
     for (const item of String(q.get('encr') || '').split(',')) {
       const m = /^(\d{1,2}-\d{1,4})\.(\d{1,3})$/.exec(item);
@@ -169,7 +172,8 @@
 
   /**
    * Settings as one short code for a room in a link, only what is not the starting value, by dots: p (party, like p5-5-4),
-   * d and a (difficulty and chance keys), z (zone), g (gang), t (table; none means LINK_TABLE), y (creature types, by _), v (environment).
+   * d and a (difficulty and chance keys), z (zone), g (gang), t (table; none means LINK_TABLE), y (creature types, by _), v (environment),
+   * h (0 or 1: older habitat rules, as ench).
    */
   function settingsCode(settings) {
     const s = cleanSettings(settings);
@@ -183,7 +187,7 @@
     if (s.table !== LINK_TABLE) parts.push(`t${s.table}`);
     if (typesInUse(s).length) parts.push(`y${s.types.join('_')}`);
     if (s.env) parts.push(`v${s.env}`);
-    if (!s.habitats) parts.push('h0');
+    if (s.habitats !== d.habitats) parts.push(s.habitats ? 'h1' : 'h0');
     return parts.join('.');
   }
   /** The settings a code from settingsCode names (switched on). What is not valid takes its starting value. */
@@ -201,7 +205,7 @@
         case 't': s.table = v; break;
         case 'y': s.types = v.split('_').filter(Boolean); break;
         case 'v': s.env = v; break;
-        case 'h': if (v === '0') s.habitats = false; break;
+        case 'h': if (v === '0' || v === '1') s.habitats = v === '1'; break;
         default: break;
       }
     }
@@ -252,8 +256,9 @@
     if (s.table !== 'coville') ask.table = s.table;
     if (typesInUse(s).length) ask.types = s.types;
     if (s.env) ask.env = s.env;
-    if (s.habitats) ask.habitats = true; // (a roller from before filled habitats ignores it)
+    if (s.habitats) ask.habitats = s.habitats; // (a roller from before filled habitats ignores it)
     let r = E.roll(ask);
+    if (s.habitats === 3 && !/\.h3$/.test(r.code)) r = E.roll(Object.assign(ask, { habitats: true })); // (a roller from before 3)
     for (let ops = 't'; r.encounter && (!r.encounter.ok || r.encounter.crowded) && ops.length <= 5; ops += 't') r = E.roll({ ...ask, ops });
     if (!r.check || r.check.roll < (CHANCES.find((c) => c.id === s.chance) || CHANCES[1]).needs) return null;
     const out = { code: r.code, summary: r.summary, type: r.type ? r.type.name : '', reroll: rerolls };
@@ -267,7 +272,7 @@
         text: e.theme ? e.theme.text : '',
         faction: e.label || '',
         window: e.window ? { floor: e.window.floor, ceil: e.window.ceil } : null,
-        creatures: e.groups.map((g) => ({ count: g.count, name: g.monster.name, cr: g.monster.cr, xp: g.monster.xp, type: g.monster.type || '', source: g.monster.source, url: g.monster.url || '' })),
+        creatures: e.groups.map((g) => ({ count: g.count, name: g.monster.name, cr: g.monster.cr, xp: g.monster.xp, type: g.monster.type || '', source: g.monster.source, url: g.monster.url || '', ...(s.habitats === 3 && g.monster.subtype ? { subtype: g.monster.subtype } : {}) })),
       });
     }
     if (r.loot) out.loot = { name: r.loot.name, text: r.loot.text, use: r.loot.use };
@@ -360,7 +365,7 @@
   function treasureFor(L, dungeon, room, { kind, n }) {
     const e = room.encounter;
     const settings = (dungeon.encounters.rooms && dungeon.encounters.rooms[roomKey(room)]) || dungeon.encounters.settings;
-    const input = { code: e.code, levels: cleanSettings(settings).party, monsters: (e.creatures || []).map((c) => ({ name: c.name, cr: c.cr, count: c.count, type: c.type, xp: c.xp })) };
+    const input = { code: e.code, levels: cleanSettings(settings).party, monsters: (e.creatures || []).map((c) => ({ name: c.name, cr: c.cr, count: c.count, type: c.type, subtype: c.subtype, xp: c.xp })) };
     const r = L.forEncounter(input, { kind, seed: `${e.code}:loot${n > 1 ? `:${n}` : ''}` });
     if (!r) return null;
     const list = [];
@@ -372,6 +377,7 @@
       if (!o.items.length) list.push({ text: 'No magic items' });
     } else {
       for (const o of r.parts) list.push({ text: `${o.creature}${o.count > 1 ? ` (${o.count})` : ''}: ${fmt(o.money[0].amount)} ${o.money[0].unit.toUpperCase()}` });
+      for (const o of r.without || []) list.push({ text: `${o.creature}${o.count > 1 ? ` (${o.count})` : ''}: no coins` });
     }
     return { kind: r.kind, n, summary: r.summary, total: r.total, list, link: r.kind === 'hoard' ? LOOT_PAGE + r.parts[0].link : '' };
   }
