@@ -54,18 +54,6 @@
     levelStairs: [1, 10],
   };
 
-  /**
-   * The rooms tile mode can make, as the printed room tiles come: width x length in squares (a long room can be turned
-   * either way). A dungeon uses the ones in params.tileSizes; with none named it uses the first two, the original square
-   * tiles, so older tile dungeons and links come out as they always did.
-   */
-  const TILE_ROOM_SIZES = ['4x4', '4x5', '4x6', '4x7', '4x8', '5x5', '5x6', '5x7', '5x8', '6x6'];
-  const TILE_SIZES_DEFAULT = ['4x4', '5x5'];
-  // the sizes that come with doorways printed on them; every size comes doorless, for door markers
-  const PRINTED_DOOR_SIZES = ['4x4', '5x5', '5x6', '5x7'];
-  const TILE_DOORS = ['printed', 'markers'];
-  const tileDims = (id) => id.split('x').map(Number);
-
   /** Used when a caller does not supply connectionRandomness: 14% is the nearest whole percent to 1 in 7. */
   const DEFAULT_CONNECTION_RANDOMNESS = 14;
 
@@ -317,40 +305,6 @@
     } else {
       errors.layout = `Layout must be one of: ${DM.LAYOUTS.join(', ')}.`;
     }
-    // Tile mode: build only what the printed dungeon tiles can make. Every room is a room tile's size (4x4 or 5x5 unless tileSizes says) with its doorways where
-    // the room tiles have them (see DM.isTileDoor; anywhere along a wall with tileDoors 'markers'), and hallways are 1 square (5 ft) wide, so the settings for room size, shape and hallway width are set to match.
-    // (Left out of the settings when off, so dungeons made without it are unchanged.)
-    const tileMode = raw.tileMode === undefined || raw.tileMode === null ? false : raw.tileMode;
-    if (typeof tileMode !== 'boolean') {
-      errors.tileMode = 'Tile mode must be true or false.';
-    } else if (tileMode) {
-      params.tileMode = true;
-      // how doors are shown: 'printed' on the room tiles (so doorways go only where the tiles have them), or 'markers'
-      // stood on doorless room tiles (so a doorway can go anywhere along a wall). Left out of the settings when printed.
-      const doors = raw.tileDoors === undefined || raw.tileDoors === null ? 'printed' : raw.tileDoors;
-      if (!TILE_DOORS.includes(doors)) errors.tileDoors = 'Doors must be printed or markers.';
-      else if (doors === 'markers') params.tileDoors = 'markers';
-      // which room tiles to build from (in the order of TILE_ROOM_SIZES); left out of the settings when it is the original two
-      let sizes = raw.tileSizes === undefined || raw.tileSizes === null ? TILE_SIZES_DEFAULT : raw.tileSizes;
-      if (!Array.isArray(sizes) || sizes.length === 0 || sizes.some((t) => !TILE_ROOM_SIZES.includes(t))) {
-        errors.tileSizes = Array.isArray(sizes) && sizes.length === 0 ? 'Switch on at least one room tile.' : `Room tiles must be one or more of ${TILE_ROOM_SIZES.join(', ')}.`;
-        sizes = TILE_SIZES_DEFAULT;
-      }
-      sizes = TILE_ROOM_SIZES.filter((t) => sizes.includes(t));
-      const unprinted = params.tileDoors === 'markers' ? [] : sizes.filter((t) => !PRINTED_DOOR_SIZES.includes(t));
-      if (unprinted.length && !errors.tileSizes) {
-        errors.tileSizes = `${unprinted.join(', ')} room tile${unprinted.length === 1 ? ' comes' : 's come'} only doorless: switch Doors to markers, or use ${PRINTED_DOOR_SIZES.join(', ')}.`;
-      }
-      if (sizes.join() !== TILE_SIZES_DEFAULT.join()) params.tileSizes = sizes;
-      params.avgRoomSize = Math.round(sizes.reduce((a, t) => a + tileDims(t)[0] * tileDims(t)[1], 0) / sizes.length);
-      params.minRoomWidth = Math.min(...sizes.map((t) => tileDims(t)[0]));
-      params.minRoomLength = Math.min(...sizes.map((t) => tileDims(t)[0]));
-      params.sizeVariance = 0;
-      params.hallWidth = 1;
-      params.roomShapes = ['rect'];
-      delete errors.avgRoomSize; delete errors.minRoomWidth; delete errors.minRoomLength;
-      delete errors.sizeVariance; delete errors.hallWidth; delete errors.roomShapes;
-    }
     // Building mode: laid out like architecture (src/building.js). Rooms are rectangles that share walls, so the room shapes,
     // spacing and hallway types are set to match; the footprint and circulation say what kind of building. (Left out of the
     // settings when off, so dungeons made without it are unchanged.)
@@ -358,7 +312,6 @@
     if (typeof building !== 'boolean') {
       errors.building = 'Building must be true or false.';
     } else if (building) {
-      if (params.tileMode) errors.building = 'Building and Tile mode cannot both be on.';
       const footprint = raw.footprint === undefined || raw.footprint === null ? 'rect' : raw.footprint;
       const circulation = raw.circulation === undefined || raw.circulation === null ? 'corridor' : raw.circulation;
       if (!DM.BUILDING_FOOTPRINTS.includes(footprint)) errors.footprint = `Footprint must be one of: ${DM.BUILDING_FOOTPRINTS.join(', ')}.`;
@@ -647,13 +600,6 @@
           edges.push(edge);
           if (interior) interiorEdges.push(edge);
         }
-      }
-
-      // a tile room takes doors only where the room tiles have them (see DM.isTileDoor)
-      if (shape.tile) {
-        const centered = (e) => DM.isTileDoor(shape.w, shape.h, e.x - ox, e.y - oy, e.d);
-        edges.splice(0, edges.length, ...edges.filter(centered));
-        interiorEdges.splice(0, interiorEdges.length, ...interiorEdges.filter(centered));
       }
 
       // perim: the cells with a wall on them, which are all that matter for how near two rooms are
@@ -1928,9 +1874,7 @@
 
     connectByDoor(a, b) {
       const { rng, W, occ } = this;
-      let shared = a.edges.filter((e) => occ[(e.y + DY[e.d]) * W + e.x + DX[e.d]] === b.id + 1);
-      // a tile room's doorway has to be at its own tile door spot too, so the two doors line up
-      if (b.shape.tile) shared = shared.filter((e) => b.edges.some((f) => f.x === e.x + DX[e.d] && f.y === e.y + DY[e.d] && f.d === OPP[e.d]));
+      const shared = a.edges.filter((e) => occ[(e.y + DY[e.d]) * W + e.x + DX[e.d]] === b.id + 1);
       if (shared.length === 0) return false;
       const interior = shared.filter((e) => e.interior);
       const e = rng.pick(interior.length > 0 ? interior : shared);
@@ -2470,21 +2414,12 @@
     const { minRoomWidth, minRoomLength } = params;
     const sampleArea = makeAreaSampler(rng, base, (base * params.sizeVariance) / 100, minRoomWidth * minRoomLength);
     const shapes = [];
-    // (tile mode picks each room's size from a stream of numbers of its own)
-    const tileRng = params.tileMode ? new DM.Rng(`${seed}:tilesizes`) : null;
     for (let i = 0; i < params.roomCount; i++) {
-      if (params.tileMode) {
-        // a long tile room is turned either way at random (a square one needs no turning, so square-only dungeons are as before)
-        const [a, b] = tileDims(tileRng.pick(params.tileSizes || TILE_SIZES_DEFAULT));
-        const markers = params.tileDoors === 'markers';
-        shapes.push(a !== b && tileRng.chance(0.5) ? DM.makeTileRoom(b, a, markers) : DM.makeTileRoom(a, b, markers));
-      } else {
-        shapes.push(DM.makeRoomShape(rng, sampleArea(), params.roomShapes, minRoomWidth, minRoomLength));
-      }
+      shapes.push(DM.makeRoomShape(rng, sampleArea(), params.roomShapes, minRoomWidth, minRoomLength));
     }
 
     // every room shape that is switched on turns up at least once (where there are rooms enough, and a room big enough for it)
-    if (!params.tileMode) ensureEachShape(new DM.Rng(`${seed}:shapes`), shapes, params);
+    ensureEachShape(new DM.Rng(`${seed}:shapes`), shapes, params);
 
     // a radial dungeon has its biggest room in the middle, as the hub
     if (params.layout === 'radial') {
@@ -3210,8 +3145,6 @@
   DM.GENERATOR_CONFIG = CONFIG;
   DM.hallSettings = hallSettings; // hallway distances for a given average room size (exposed for tests)
   DM.validateParams = validateParams;
-  DM.TILE_ROOM_SIZES = TILE_ROOM_SIZES;
-  DM.PRINTED_DOOR_SIZES = PRINTED_DOOR_SIZES;
   DM.generateDungeon = generateDungeon;
   DM.DIRS = { DX, DY, OPP };
 

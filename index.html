@@ -165,44 +165,6 @@
               <p class="error" id="err-roomCount" role="alert"></p>
             </div>
 
-            <div class="field toggle-field">
-              <label class="switch" for="tileMode">
-                <span class="switch-title">Tile mode<button type="button" class="info" aria-controls="tileModeHint" aria-expanded="false" aria-label="About Tile mode">i</button></span>
-                <input type="checkbox" id="tileMode" name="tileMode" role="switch" aria-describedby="tileModeHint">
-                <span class="track" aria-hidden="true"><span class="thumb"></span></span>
-                <span class="switch-state" id="tileModeState" aria-hidden="true">Off</span>
-              </label>
-              <p class="info-tip" role="tooltip" id="tileModeHint">Off: rooms take any size and shape.</p>
-            </div>
-
-            <div class="field select-field" id="tileDoorsField" hidden>
-              <label for="tileDoorsSelect">Doors</label>
-              <span class="info-box"><select id="tileDoorsSelect" name="tileDoors" aria-describedby="tileDoorsHint">
-                <option value="printed" selected>Printed on tiles</option>
-                <option value="markers">Door markers</option>
-              </select><button type="button" class="info" aria-controls="tileDoorsHint" aria-expanded="false" aria-label="About Doors">i</button></span>
-              <p class="info-tip" role="tooltip" id="tileDoorsHint">Doorways printed on the room tiles, so they go where the tiles have them</p>
-            </div>
-
-            <fieldset class="field chip-group" id="tileSizes" aria-describedby="tileSizesHint err-tileSizes" hidden>
-              <legend><span>Room tiles<button type="button" class="info" aria-controls="tileSizesHint" aria-expanded="false" aria-label="About Room tiles">i</button></span> <span class="legend-links"><button type="button" class="link-btn" id="tileSizesAll">All</button> <button type="button" class="link-btn" id="tileSizesNone">None</button></span></legend>
-              <div class="chips">
-                <label class="chip"><input type="checkbox" name="tileSize" value="4x4" checked><span class="chip-body">4x4</span></label>
-                <label class="chip"><input type="checkbox" name="tileSize" value="4x5"><span class="chip-body">4x5</span></label>
-                <label class="chip"><input type="checkbox" name="tileSize" value="4x6"><span class="chip-body">4x6</span></label>
-                <label class="chip"><input type="checkbox" name="tileSize" value="4x7"><span class="chip-body">4x7</span></label>
-                <label class="chip"><input type="checkbox" name="tileSize" value="4x8"><span class="chip-body">4x8</span></label>
-                <label class="chip"><input type="checkbox" name="tileSize" value="5x5" checked><span class="chip-body">5x5</span></label>
-                <label class="chip"><input type="checkbox" name="tileSize" value="5x6"><span class="chip-body">5x6</span></label>
-                <label class="chip"><input type="checkbox" name="tileSize" value="5x7"><span class="chip-body">5x7</span></label>
-                <label class="chip"><input type="checkbox" name="tileSize" value="5x8"><span class="chip-body">5x8</span></label>
-                <label class="chip"><input type="checkbox" name="tileSize" value="6x6"><span class="chip-body">6x6</span></label>
-              </div>
-              <p class="info-tip" role="tooltip" id="tileSizesHint">The printed room tiles to build from. Long rooms are turned either way.</p>
-              <p class="error" id="err-tileSizes" role="alert"></p>
-              <p class="need-one" id="need-tileSizes" hidden>At least 1 room tile must be selected.</p>
-            </fieldset>
-
             <div class="field">
               <label for="avgRoomSize">Average room size<button type="button" class="info" aria-controls="sizeHint" aria-expanded="false" aria-label="About Average room size">i</button></label>
               <div class="with-suffix">
@@ -427,7 +389,6 @@
                 <button type="button" id="downloadPng" title="Save the map as a picture">Picture (PNG)</button>
                 <button type="button" id="downloadJson" title="Save the dungeon as data that other programs can read">Data (JSON)</button>
                 <button type="button" id="printMap" title="Print the map on one page">Print</button>
-                <button type="button" id="tileList" title="Which printed Dungeon Tiles this dungeon needs, and what to print">Tile list</button>
               </div>
               <div class="field toggle-field">
                 <label class="switch" for="exportLegend">
@@ -623,27 +584,6 @@
     </form>
   </dialog>
 
-  <!-- the tile list: which printed Dungeon Tiles the dungeon on show needs (filled by app.js) -->
-  <dialog id="tileDialog" aria-labelledby="tileTitle">
-    <form method="dialog">
-      <h2 id="tileTitle">Tile list</h2>
-      <div id="tileBody"></div>
-      <div class="field toggle-field">
-        <label class="switch" for="tileDoubleSided">
-          <span class="switch-title">Print double-sided</span>
-          <input type="checkbox" id="tileDoubleSided" role="switch">
-          <span class="track" aria-hidden="true"><span class="thumb"></span></span>
-          <span class="switch-state" id="tileDoubleSidedState" aria-hidden="true">Off</span>
-        </label>
-      </div>
-      <p class="hint" id="tileStatus" role="status" aria-live="polite"></p>
-      <div class="dialog-buttons">
-        <button type="button" id="tileCopy">Copy as text</button>
-        <button type="submit" value="close" autofocus>Close</button>
-      </div>
-    </form>
-  </dialog>
-
   <script src="src/rng.js"></script>
   <script src="src/shapes.js"></script>
   <script src="src/layout.js"></script>
@@ -655,8 +595,6 @@
   <script src="src/palette.js"></script>
   <script src="src/encounters.js"></script>
   <script src="src/share.js"></script>
-  <script src="src/tiles-catalog.js"></script>
-  <script src="src/bom.js"></script>
   <script src="src/render.js"></script>
   <script src="src/app.js"></script>
 </body>

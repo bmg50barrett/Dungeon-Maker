@@ -46,12 +46,9 @@ colors of its own.
 
 | Input | Range | Meaning |
 |---|---|---|
-| Building | On / Off (default Off) | At the top of the Layout column. On: the dungeon is laid out like architecture, with a neat outline cut into rooms that share walls; see *Building mode* below. Two dropdowns appear under it, Footprint and Circulation. While it is on, Overall layout, Room spacing, Room shapes, Connections and Hallway types are switched off (and tinted), and Building and Tile mode cannot both be on: switching one on switches the other off |
+| Building | On / Off (default Off) | At the top of the Layout column. On: the dungeon is laid out like architecture, with a neat outline cut into rooms that share walls; see *Building mode* below. Two dropdowns appear under it, Footprint and Circulation. While it is on, Overall layout, Room spacing, Room shapes, Connections and Hallway types are switched off (and tinted) |
 | Overall layout | A dropdown: Random / Cathedral / Ring / Spiral / Gauntlet / Radial / Main St. / Square / Long / Wide (default Random) | The shape the dungeon as a whole leans towards; see below. Hover over it (or focus it) and a tip says what the one chosen does |
 | Room count | 1-99 | Number of rooms |
-| Tile mode | On / Off (default Off) | In the Rooms column. On: build only what the printed [Dungeon Tiles](https://github.com/bmg50barrett/Dungeon-Tiles) can make; see *Tile mode* below. While it is on, the room size, room shape and hallway width inputs are switched off, and the Room tiles chips appear under it |
-| Doors | Printed on tiles / Door markers (default Printed on tiles) | Shown while Tile mode is on. *Printed on tiles*: doorways go only where the room tiles have them. *Door markers*: doorless room tiles, with a door marker stood at each doorway, so a doorway can go anywhere along a wall |
-| Room tiles | 4x4, 4x5, 4x6, 4x7, 4x8, 5x5, 5x6, 5x7, 5x8, 6x6, at least one (default 4x4 and 5x5) | Shown while Tile mode is on. Which printed room tiles to build from; rooms are picked evenly among the sizes that are on, and a long room can lie either way round. With printed doors only 4x4, 5x5, 5x6 and 5x7 can be used (the rest come only doorless, and are locked and tinted) |
 | Average room size | 1-999 | Mean room area, in grid squares (1 square = 5 ft x 5 ft) |
 | Minimum room size: width and length | 1-30 each (default 3 x 3 on the page and for Claude) | The least a room can measure across the map (width) and up and down it (length): 3 x 8 means every room is at least 3 wide and 8 long. 1 x 1 means no minimum (and is what the generator uses when a program leaves the minimum out) |
 | Room size variance | 0-100 | Standard deviation of room area, as a % of the average |
@@ -67,7 +64,7 @@ colors of its own.
 | Hallway types | short, spine, curly, branching (default on the page: Short Straight (`short`), Long Straight (`spine`) and Branching) | Which kinds of hallway may be built; see below. At least one of short, spine and curly must be on wherever hallways can occur at all. Every type that is on is used at least once in the dungeon: the builder favours a type that has not turned up yet, and builds the dungeon again (a few times, from other numbers) if one still has not. This holds where hallways can occur at all and the dungeon has hallways enough; a Gauntlet has no spines, and Radial and Main St. have few hallways, so they cannot always manage it |
 | Hallway width | Whole number 1–10 (default 2, so 10 ft) | How many squares across the generated hallways are. A wide hallway is a band that many squares across, with a full square at each bend; rooms still open onto it through a single door square, as before. The spacing rules stay the same, so the dungeon simply comes out bigger, and at wide settings a small or tightly packed dungeon may fit fewer rooms than asked for (the page says so). Hallways you draw yourself in Edit mode, or add with the MCP server's `edit_dungeon`, are always 1 wide. The page started at 1 until November 2026 (link version 1); a link from before then leaves the width out and still builds 5 ft hallways (see *Share and export*) |
 | Hallway doors | A dropdown: None / Less / More / All (default All on the page) | How many of a hallway's openings into rooms have a door rather than an open archway: none, about 1 in 3, about 2 in 3, or all. Doorway connections always have a door. Changing it only adds or removes doors: with the same seed the rooms and hallways stay put |
-| Double doors | A dropdown: None / Less / More / All (default Less). Greyed out, and not used, while Hallway width is 1 (and in tile mode) | For hallways 2 or more squares wide: how many of their doors are double doors, two doors side by side: none, about 1 in 3, about 2 in 3, or every one where two fit. Both doors of a double door always join the hallway to the room (a door where a second one would open onto rock, another room or another doorway stays single). Changing it changes only which doors are double: with the same seed everything else stays put. `dbl` in links (left out when Less). Links made before it came in (link version 3 and earlier) build no double doors, as they did then |
+| Double doors | A dropdown: None / Less / More / All (default Less). Greyed out, and not used, while Hallway width is 1 | For hallways 2 or more squares wide: how many of their doors are double doors, two doors side by side: none, about 1 in 3, about 2 in 3, or every one where two fit. Both doors of a double door always join the hallway to the room (a door where a second one would open onto rock, another room or another doorway stays single). Changing it changes only which doors are double: with the same seed everything else stays put. `dbl` in links (left out when Less). Links made before it came in (link version 3 and earlier) build no double doors, as they did then |
 | Seed (optional) | any text | Same inputs + same seed = identical dungeon. If the box is blank when you press **Generate Dungeon**, the seed that was used is put in the box, so you can keep it, change it or share it; the next Generate then rebuilds that same dungeon, so clear the box (or use **Random Dungeon**, which ignores whatever is in the box, builds a new dungeon and puts its seed in the box) for a new one. The first dungeon, drawn when the page opens, does not fill the box |
 
 Room areas follow a normal distribution centred on the average. A room cannot be
@@ -91,39 +88,6 @@ minimums (1 wide x 15 long) leave little choice: a room 1 wide can only be a str
 any other shape needs a wider box than its area calls for, so those rooms average
 larger than asked. Hallway lengths follow the size rooms are built around. A minimum of
 1 x 1 changes nothing.
-
-### Tile mode
-
-Tile mode makes dungeons you can lay out on the table with the printed
-[Dungeon Tiles](https://github.com/bmg50barrett/Dungeon-Tiles) room sets, one tile per room and hallway.
-
-- Every room is the size of a room tile, picked at random for each room from the **Room tiles** that are on: 4x4 (20 ft)
-  and 5x5 (25 ft) squares, and the long 5x6 (25 x 30 ft) and 5x7 (25 x 35 ft) rooms, which can lie either way round. Only
-  4x4 and 5x5 are on to begin with, since those are the tiles printed first; switch on the long ones once you have printed
-  them. Average room size, minimum room size, size variance, room shapes and hallway width are ignored (and switched off on
-  the page).
-- Every doorway is where the room tiles have one: as near the middle of the wall as a 5 ft door can get. On an odd-length
-  wall (5 or 7 squares) that is the middle square. On an even one (4 or 6) a door cannot sit in the middle, so it is one
-  square clockwise of the middle, and the doors make a pinwheel. That holds for doorways into hallways, for entrances, and
-  for doorways joining two rooms directly; two rooms joined by a doorway sit so both rooms' doors line up.
-- Because every door follows that one rule, a few tile layouts cover every room once the tile is turned: 5 for each square
-  size (1 door, 2 opposite, 2 at a corner, 3, 4) and 9 for each long size, since a long tile only matches itself turned
-  end for end.
-- **Door markers.** With Doors set to *Door markers*, rooms are the doorless room tiles (a solid wall all the way round, in
-  any of ten sizes from 4x4 to 6x6), and each doorway is shown by standing a door marker on the wall line. A doorway can
-  then go anywhere along a wall, not just at the tile's door spot, so rooms are not limited to 4 doors and big dungeons fit
-  their rooms more easily. The tile list matches every room to the doorless tile of its size and counts the markers you
-  need: one per doorway on the busiest level, split into doors and open archways (stand a marker fully open for an open
-  archway). The doorless rooms have no double-sided printing, so a double-sided print plan prints them single-sided and
-  says so.
-- Hallways are 1 square (5 ft) wide, like the hallway tiles.
-- A room has only 4 places for a door, one on each wall. A big dungeon, especially a Radial one, where every hallway runs out
-  of the one hub room, can run out of places to hang rooms; it then has fewer rooms than asked for and says so.
-- A shared link keeps tile mode (`tile=1`), and the saved settings record it as `tileMode`. A dungeon made without it has no
-  `tileMode` at all, so older dungeons and links are unchanged. The room tiles go in the link as `tsz=` (and in the settings
-  as `tileSizes`) only when they are not the original 4x4 and 5x5, and door markers as `tdoor=m` (`tileDoors: 'markers'`)
-  only when on, so a tile link made before either still builds the same dungeon.
-- Edit mode does not hold you to it: a room you resize or a door you move by hand can leave tile sizes behind.
 
 ### Building mode
 
@@ -158,35 +122,6 @@ into rooms, so the rooms share walls and the outside is a neat shape.
   links are unchanged.
 - Edit mode works on a building like any other dungeon. It does not hold you to the outline: a room you move or add can
   stick out of it.
-- Tile mode is not supported in Building mode yet: the two cannot both be on.
-
-### Tile list
-
-The **Tile list** button (Share & export) shows which printed tiles the dungeon on show needs, and what to print to get
-them. It is made for Tile mode dungeons; any other dungeon gets a list too, with whatever no tile can make listed.
-
-- **Tiles needed**: each tile by name and ID (as in the Dungeon Tiles catalog) and how many. A dungeon of several levels
-  is laid out one level at a time, so this is the most any one level needs.
-- **To print**: the fewest sheets that hold every tile needed, single-sided or double-sided (the switch in the list).
-  A double-sided piece shows one face at a time, and the plan allows for that.
-- **Room by room**: which tile each room takes, by the numbers on the map. Turn the tile to match the map.
-- **Not buildable with the tiles**: anything no tile can make, such as a room of another size or shape, a room reached
-  only by stairs (no tile has no doors), a hallway wider than 5 ft, or a straight stretch of hallway that the straight
-  hallway tiles cannot make even running under the tiles at its ends. It is listed, never dropped.
-- Doors and stairs on the map are counted as notes: the tiles show every doorway as an opening, and the room tiles have no
-  stairs, so mark those on the table.
-- **Copy as text** puts the whole list on the clipboard. Claude's `tile_list` tool gives the same list.
-
-Each room is matched by its size and where its doorways are, in any of 4 turns. Each hallway square is a dead end,
-corner, T or crossroads piece by how many ways it opens; the straight stretches between them are filled with the fewest
-straight pieces. A straight does not have to fit its stretch exactly: where the stretch meets a room through a doorway,
-a longer piece can run under the room tile (as far as the room is deep), and where it meets a corner, T or crossroads
-piece, 1 square under that tile. Lay the straights first and the other tiles on top; the list says how many squares of
-straight end up underneath.
-
-The tiles are described by the Dungeon Tiles catalog (`catalog/tiles.json` in the Dungeon Tiles repo). A copy is kept in
-the app (`src/tiles-catalog.js`), so the tile list works offline and the page fetches nothing. After the tiles change,
-refresh the copy with `node tools/update-tile-catalog.js` (from GitHub), or give it a local `tiles.json`.
 
 ## The map
 
@@ -557,7 +492,7 @@ legend and the picture's key).
   creature, or one made for dungeons: Crypt or tomb, Underdark caverns, Bandit hideout, Fiendish temple, Monster lair or Arcane
   vault; a link from before Wilderness was the start, which names no theme, still rolls on the roller's Countryside table), **Environment** (where the creatures live: the roller's filtered themes keep to it) and **Creature types**
   (with Random monsters only: tick some to keep the creatures to those types, or use All or None beside the heading; none ticked is every type. Any other theme
-  picks its own creatures, so the chips are locked, greyed like the inputs Tile mode takes over). Changing a setting does not roll anything: pick the settings, then press
+  picks its own creatures, so the chips are locked, greyed like the inputs Building mode takes over). Changing a setting does not roll anything: pick the settings, then press
   **Reroll** on a room or **Reroll all** in the Encounters panel to roll with them (switching encounters on rolls a dungeon
   that has none yet). Until then the column and the panel say the settings are not rolled yet. The map never changes.
 - **Sources** (folded, at the foot of the settings): the source books creatures come from, from the roller's own list, with All, None,
@@ -690,7 +625,6 @@ the map, then writes the content for each room by the numbers printed on it.
 | --- | --- |
 | `generate_dungeon` | Makes a dungeon from any of the page's settings (all optional, with the page's starting values) and a seed. Answers with the picture and a description of every room, door, hallway and entrance. `levels` (1-20) and `levelStairs` (1-10) make a dungeon of several floors: the description then lists the stairs, then each level in turn, with rooms named like `2-5`, and the picture shows every level one above the other. |
 | `open_dungeon` | Opens a dungeon saved as **Data (JSON)**, from the page or from `save_dungeon`. A bare file name is looked for in the maps folder. |
-| `tile_list` | Which printed [Dungeon Tiles](https://github.com/bmg50barrett/Dungeon-Tiles) the dungeon needs: tiles by ID and how many, which room takes which tile, what to print (fewest sheets, single-sided and double-sided, or just one with `doubleSided`), and anything no tile can make. Made for dungeons built with `tileMode`. |
 | `describe_dungeon` | The description alone: each room by its number on the map, with its shape, size in feet and place on the map, its doors and what they lead to. |
 | `edit_dungeon` | A list of edits: change a door (door, locked, secret, no door), add or remove one, draw a hallway through some squares, delete a stretch of hallway, add and remove entrances, renumber and name rooms, draw, move and delete rooms, and (several levels) add, move and remove stairs. The rules are Edit mode's. |
 | `regenerate_level` | For a dungeon of several levels: builds one `level` again (from a random `seed`, or the one given) and leaves the others as they are, keeping the stairs that still fit. Answers with the new description and picture. |
@@ -733,8 +667,6 @@ src/labels.js            where room numbers go (inside, or outside the walls): `
 src/palette.js           map colors: the ready-made choices per category, `DM.themeFrom`
 src/encounters.js        encounters in the rooms from the Encounter Roller (loaded from the user's copy): `DM.rollEncounters`, `DM.rerollRoom`, link keys, the Markdown note
 src/share.js             share links, file names, JSON and caption for exports: `DM.encodeShare`, `DM.decodeShare`
-src/bom.js               the tile list: which printed Dungeon Tiles a dungeon needs, and what to print: `DM.tileList`, `DM.tilePrintPlan`, `DM.tileListText`
-src/tiles-catalog.js     the Dungeon Tiles catalog kept in the app (`DM.TILE_CATALOG`); refresh with  node tools/update-tile-catalog.js
 src/edit.js              hallway and room editing on the data: `DM.planHallway`, `DM.addHallway`, `DM.deleteHallStretch`, `DM.planRoom`, `DM.addRoom`, `DM.planMoveRoom`, `DM.moveRoom`, `DM.deleteRoom`, `DM.editState`, `DM.walkCells`
 src/history.js           undo and redo: `DM.EditHistory`, steps kept as copies of the dungeon
 src/render.js            canvas drawing, zoom/pan, the Edit mode tools (clicks, strokes), the exported picture (`exportImage`)
@@ -746,7 +678,6 @@ mcp/lib/dm.js            loads src/ into Node, and draws the picture with the pa
 mcp/lib/describe.js      a dungeon in words, by the numbers on the map
 mcp/lib/store.js         dungeons in use, saving and opening files
 tests/mcp.js             tests of the server:  node tests/mcp.js  (after npm install in mcp/)
-tools/update-tile-catalog.js  copies the Dungeon Tiles catalog into src/tiles-catalog.js, from GitHub or a local file (run by hand)
 tools/pin-links.js       checks the pinned links in tests/pinned-links.json (node tools/pin-links.js); --add pins a new version's links
 tests/pinned-links.json  real share links and a fingerprint of the dungeon each builds, checked by tests/run.js
 ```

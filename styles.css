@@ -758,7 +758,7 @@ details.sources { margin-top: 16px; border-top: 1px solid var(--tint); border-bo
 }
 
 /* the warning before edits are thrown away: a small plate in the same double gold frame */
-#discardDialog, #tileDialog {
+#discardDialog {
   max-width: min(440px, calc(100vw - 32px));
   padding: 0;
   color: var(--ink);
@@ -779,9 +779,9 @@ details.sources { margin-top: 16px; border-top: 1px solid var(--tint); border-bo
 .share-toast[hidden] { display: none; }
 .share-toast.fading { animation: shareToastFade 1s ease-in forwards; }
 @keyframes shareToastFade { from { opacity: 1; } to { opacity: 0; } }
-#discardDialog::backdrop, #tileDialog::backdrop { background: var(--backdrop); }
-#discardDialog form, #tileDialog form { padding: 24px 26px; }
-#discardDialog h2, #tileDialog h2 {
+#discardDialog::backdrop { background: var(--backdrop); }
+#discardDialog form { padding: 24px 26px; }
+#discardDialog h2 {
   margin: 0 0 12px;
   padding-bottom: 4px;
   font-family: var(--font-display);
@@ -867,34 +867,18 @@ details.sources { margin-top: 16px; border-top: 1px solid var(--tint); border-bo
 
 .toolbar button[hidden] { display: none; }
 
-/* the tile list */
-#tileDialog { width: min(640px, 94vw); max-height: 90vh; }
-#tileDialog form { max-height: calc(90vh - 20px); overflow-y: auto; }
-#tileDialog h3 { margin: 18px 0 6px; font-family: var(--font-display); font-size: 19px; font-weight: 400; color: var(--heading); }
-#tileDialog p { margin: 0 0 10px; font-size: 15px; line-height: 1.4; }
-#tileDialog table { width: 100%; border-collapse: collapse; font-size: 15px; }
-#tileDialog th, #tileDialog td { padding: 4px 6px; text-align: left; border-bottom: 1px solid var(--tint); vertical-align: top; }
-#tileDialog th { font-weight: 600; }
-#tileDialog td.num { text-align: right; width: 3em; font-variant-numeric: tabular-nums; }
-#tileDialog code { font-size: 13px; }
-#tileDialog ul { margin: 0 0 10px; padding-left: 20px; font-size: 15px; line-height: 1.4; }
-#tileDialog details { margin: 6px 0 10px; font-size: 15px; }
-#tileDialog .tile-problems li { color: var(--alert); }
-#tileDialog .toggle-field { margin: 14px 0 4px; }
-
-/* inputs Tile mode or Building mode sets itself, while it is on: a faint wash of the theme's wine red, a not-allowed cursor */
+/* inputs Building mode sets itself, while it is on: a faint wash of the theme's wine red, a not-allowed cursor */
 .locked input[type='number'],
 .locked select,
 .locked .chip-body,
-.locked .chip input:checked + .chip-body,
-.chip.locked input:checked + .chip-body {
+.locked .chip input:checked + .chip-body {
   background: var(--locked, color-mix(in srgb, var(--wine) 14%, var(--field)));
   border-color: color-mix(in srgb, var(--wine) 45%, var(--write-in));
   cursor: not-allowed;
 }
 .locked input[type='number'], .locked select { color: var(--muted); }
 .locked label, .locked legend, .locked .chip, .locked select { cursor: not-allowed; }
-.locked .chip:hover .chip-body, .chip.locked:hover .chip-body { border-color: color-mix(in srgb, var(--wine) 45%, var(--write-in)); }
+.locked .chip:hover .chip-body { border-color: color-mix(in srgb, var(--wine) 45%, var(--write-in)); }
 .locked .link-btn:disabled { cursor: not-allowed; opacity: 0.55; }
 
 /* nothing on in a chip group: the group says so, and the Generate buttons are greyed out with a warning mark (as in the Encounter Roller) */

@@ -131,14 +131,11 @@
     // every link starts with the version of the starting values it leaves out (see VERSIONS)
     const parts = [`v=${LINK_VERSION}`];
     // an input is left out when it has the usual value (or none)
-    // Tile mode sets the room size, shape and hallway width itself, so a tile-mode link leaves those out: opening it gives the
-    // same dungeon (tile mode sets them again), and switching tile mode off afterwards goes back to the usual room settings.
-    const TILE_SET = ['avgRoomSize', 'minRoomWidth', 'minRoomLength', 'sizeVariance', 'hallWidth', 'roomShapes'];
-    // likewise Building mode sets the overall layout, room shapes, spacing, hallway types and connections itself
+    // Building mode sets the overall layout, room shapes, spacing, hallway types and connections itself, so its links leave those out
     const BUILDING_SET = ['layout', 'roomShapes', 'spacing', 'hallTypes', 'connectionType'];
     const differs = (name) =>
       params[name] !== undefined && params[name] !== null && !isUsual(name, params[name]) &&
-      !(params.tileMode === true && TILE_SET.includes(name)) && !(params.building === true && BUILDING_SET.includes(name));
+      !(params.building === true && BUILDING_SET.includes(name));
     for (const [key, name] of NUMBERS) {
       if (differs(name)) parts.push(pair(key, params[name]));
     }
@@ -146,13 +143,6 @@
     // short hallways that may bend (as before version 3): only from an older link, never chosen on the page
     if (params.shortBends === true) parts.push(pair('bend', 1));
     if (typeof params.edgeEntrancesOnly === 'boolean' && differs('edgeEntrancesOnly')) parts.push(pair('edge', params.edgeEntrancesOnly ? 1 : 0));
-    // tile mode is off unless named, and only named when on (a dungeon made without it has no tileMode at all)
-    if (params.tileMode === true) {
-      parts.push(pair('tile', 1));
-      // the room tiles, when not the original 4x4 and 5x5 (a tile link without them always means those two)
-      if (Array.isArray(params.tileSizes) && params.tileSizes.join() !== '4x4,5x5') parts.push(pair('tsz', params.tileSizes.join(',')));
-      if (params.tileDoors === 'markers') parts.push(pair('tdoor', 'm'));
-    }
     // building mode is off unless named; its footprint and circulation go with it
     if (params.building === true) {
       parts.push(pair('bld', 1));
@@ -194,7 +184,8 @@
    * For a link, an input it leaves out had its version's starting value: where that differs from today's, the form gets the
    * link's value, so the link builds what it built when it was made. Kept settings are what the page was set to, not a promise of
    * a dungeon, so with `kept` an input left at its starting value takes today's (only what was changed is kept).
-   * @returns {{ form, display, encounters, hasSettings, version, newer }}  newer: made by a later version of the page than this one;
+   * @returns {{ form, display, encounters, hasSettings, version, newer, tileMode }}  newer: made by a later version of the page than this one;
+   *   tileMode: made with Tile mode, removed in December 2026, so it builds an ordinary dungeon and the page says so;
    *   encounters: { settings, rerolls } when the link switches encounters on, else null
    */
   function decodeShare(text, { kept = false } = {}) {
@@ -204,7 +195,7 @@
     try {
       q = new URLSearchParams(String(text || '').replace(/^[#?]/, ''));
     } catch (err) {
-      return { form, display, encounters: null, hasSettings: false, version: 1, newer: false };
+      return { form, display, encounters: null, hasSettings: false, version: 1, newer: false, tileMode: false };
     }
     const vText = q.get('v');
     const version = vText !== null && /^\d{1,4}$/.test(vText) && Number(vText) >= 1 ? Number(vText) : 1;
@@ -227,11 +218,6 @@
     if (q.get('halls') !== null) accept('hallTypes', q.get('halls').split(',').filter(Boolean));
     if (q.get('edge') === '1' || q.get('edge') === '0') form.edgeEntrancesOnly = q.get('edge') === '1';
     if (q.get('bend') === '1') form.shortBends = true;
-    if (q.get('tile') === '1') {
-      form.tileMode = true;
-      form.tileSizes = q.get('tsz') ? q.get('tsz').split(',') : ['4x4', '5x5'];
-      form.tileDoors = q.get('tdoor') === 'm' ? 'markers' : 'printed';
-    }
     if (q.get('bld') === '1') {
       form.building = true;
       form.footprint = q.get('fp') || 'rect';
@@ -263,7 +249,7 @@
         if (form[name] === undefined && !isUsual(name, value)) form[name] = Array.isArray(value) ? value.slice() : value;
       }
     }
-    return { form, display, encounters, hasSettings, version, newer: version > LINK_VERSION };
+    return { form, display, encounters, hasSettings, version, newer: version > LINK_VERSION, tileMode: q.get('tile') === '1' };
   }
 
   const KEPT_VERSION = 1;

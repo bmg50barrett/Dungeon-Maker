@@ -110,9 +110,8 @@ console.log('== defaults: the same as the page');
   // the share links leave out what is usual, so the usual must be what the page starts with
   if (JSON.stringify(DM.formDefaults()) !== JSON.stringify(APP_DEFAULTS)) fail('defaults', `the share links' usual values ${JSON.stringify(DM.formDefaults())} differ from the page's ${JSON.stringify(APP_DEFAULTS)}`);
   const settings = Object.keys(SETTINGS).sort().join();
-  // tile mode and building mode (with its footprint and circulation) are off unless given, so dungeons made without them carry none of them
-  if (settings !== [...Object.keys(APP_DEFAULTS), 'seed', 'doubleDoors', 'tileMode', 'tileDoors', 'tileSizes', 'building', 'footprint', 'circulation'].sort().join()) fail('defaults', `the settings Claude can give are [${settings}]`);
-  if (/id="tileMode"[^>]*checked/.test(html) || 'tileMode' in APP_DEFAULTS) fail('defaults', 'tile mode should start off, as on the page');
+  // building mode (with its footprint and circulation) is off unless given, so dungeons made without them carry none of it
+  if (settings !== [...Object.keys(APP_DEFAULTS), 'seed', 'doubleDoors', 'building', 'footprint', 'circulation'].sort().join()) fail('defaults', `the settings Claude can give are [${settings}]`);
   // a call with only a seed makes the dungeon the page makes with its starting values
   const { tools, done } = freshTools();
   const viaTool = tools.generate_dungeon.run({ seed: 'same-as-page', picture: false });
@@ -939,7 +938,7 @@ console.log('== the protocol');
 
   const list = call('tools/list').result.tools;
   const names = list.map((t) => t.name).sort().join();
-  if (names !== 'describe_dungeon,draw_map,edit_dungeon,generate_dungeon,list_dungeons,open_dungeon,redo_edit,regenerate_level,roll_encounters,save_dungeon,tile_list,undo_edit') fail('protocol', `the tools are ${names}`);
+  if (names !== 'describe_dungeon,draw_map,edit_dungeon,generate_dungeon,list_dungeons,open_dungeon,redo_edit,regenerate_level,roll_encounters,save_dungeon,undo_edit') fail('protocol', `the tools are ${names}`);
   for (const t of list) {
     if (!/^[a-z_]+$/.test(t.name) || typeof t.description !== 'string' || t.description.length < 40) fail('protocol', `${t.name} needs a name in snake_case and a real description`);
     const s = t.inputSchema;
@@ -1009,7 +1008,7 @@ console.log('== the real process');
   const byId = new Map(parsed.map((m) => [m.id, m]));
   if (parsed.length !== 5) fail('process', `${parsed.length} replies for 4 requests and 1 bad line (the notification gets none)`);
   if (!byId.get(1) || byId.get(1).result.protocolVersion !== '2025-06-18') fail('process', 'no answer to initialize');
-  if (!byId.get(2) || byId.get(2).result.tools.length !== 12) fail('process', 'no list of twelve tools');
+  if (!byId.get(2) || byId.get(2).result.tools.length !== 11) fail('process', 'no list of eleven tools');
   const generated = byId.get(3) && byId.get(3).result;
   if (!generated || generated.content.length !== 2 || !isPng(Buffer.from(generated.content[1].data, 'base64'))) fail('process', 'no dungeon with a picture');
   if (!parsed.some((m) => m.error && m.error.code === -32700 && m.id === null)) fail('process', 'a line that is not JSON should get a parse error');
@@ -1017,42 +1016,6 @@ console.log('== the real process');
   if (!saved || saved.isError || !fs.existsSync(path.join(dir, 'from-process.json')) || !isPng(fs.readFileSync(path.join(dir, 'from-process.png')))) fail('process', 'DUNGEON_MAKER_MAPS did not choose where files go, or they were not written');
   if (!/ready/.test(run.stderr)) fail('process', 'the server should say on stderr that it is ready');
   fs.rmSync(dir, { recursive: true, force: true });
-  console.log('  done');
-}
-
-console.log('== tile list');
-{
-  const { tools, done } = freshTools();
-  tools.generate_dungeon.run({ seed: 'tiles-mcp', roomCount: 8, entrances: 2, tileMode: true, picture: false });
-  const both = tools.tile_list.run({}).text;
-  if (!/^Tile list for d1:\nTiles needed: \d+/.test(both)) fail('tile list', `the answer does not start with the tiles needed: ${both.slice(0, 80)}`);
-  if (!both.includes('To print (single-sided):') || !both.includes('To print (double-sided):')) fail('tile list', 'without doubleSided, both print plans should be given');
-  if (!/Room 1: R(4P|5)-/.test(both)) fail('tile list', 'room 1 has no tile in the answer');
-  if (both.includes('not made with tileMode')) fail('tile list', 'a tile-mode dungeon is said not to be one');
-  const one = tools.tile_list.run({ doubleSided: true }).text;
-  if (one.includes('single-sided') || !one.includes('double-sided')) fail('tile list', 'doubleSided:true should give only the double-sided plan');
-  try { tools.tile_list.run({ doubleSided: 'yes' }); fail('tile list', 'doubleSided "yes" was accepted'); } catch (err) { if (!/true or false/.test(err.message)) fail('tile list', `odd refusal: ${err.message}`); }
-  // long room tiles: asked for, built, and listed from the long room files
-  tools.generate_dungeon.run({ seed: 'long-mcp', roomCount: 10, entrances: 1, tileMode: true, tileSizes: ['5x6', '5x7'], picture: false });
-  const longList = tools.tile_list.run({}).text;
-  if (!/Room 1: R5[67]-/.test(longList) || /Room \d+: R(4P|5)-/.test(longList)) fail('tile list', `a 5x6 and 5x7 dungeon should list only long room tiles: ${longList.slice(0, 200)}`);
-  if (!/5x[67] Room/.test(longList)) fail('tile list', 'the print plan should use the long room files');
-  if (/no tile/.test(longList)) fail('tile list', `every long room should have a tile: ${longList.slice(0, 300)}`);
-  const badSize = toolError(() => tools.generate_dungeon.run({ seed: 'bad', roomCount: 4, tileMode: true, tileSizes: ['7x7'], picture: false }));
-  if (!badSize) fail('tile list', 'an unknown room tile size should be refused');
-  // door markers: doorless sizes are allowed, rooms get doorless tiles, and the markers are counted
-  const noMarkers = toolError(() => tools.generate_dungeon.run({ seed: 'bad', roomCount: 4, tileMode: true, tileSizes: ['4x7'], picture: false }));
-  if (!noMarkers || !/doorless/.test(noMarkers)) fail('tile list', `a doorless-only size without door markers should be refused, got ${noMarkers}`);
-  tools.generate_dungeon.run({ seed: 'markers-mcp', roomCount: 12, entrances: 2, tileMode: true, tileDoors: 'markers', tileSizes: ['4x6', '4x7', '5x8', '6x6'], picture: false });
-  const mk = tools.tile_list.run({}).text;
-  if (!/Room 1: R(46|47|58|66)-0 /.test(mk)) fail('tile list', `with door markers, rooms should get doorless tiles: ${mk.slice(0, 200)}`);
-  if (!/\d+ x door markers?/.test(mk)) fail('tile list', 'with door markers, the list should count them');
-  if (!/Doorless Rooms/.test(mk)) fail('tile list', 'the print plan should use the doorless room files');
-  if (!/single-sided: it has no double-sided version/.test(mk)) fail('tile list', 'the double-sided plan should say the doorless rooms print single-sided');
-  tools.generate_dungeon.run({ seed: 'plain-mcp', roomCount: 6, roomShapes: ['L'], picture: false });
-  const plain = tools.tile_list.run({}).text;
-  if (!plain.startsWith('This dungeon was not made with tileMode') || !plain.includes('no tile has that shape')) fail('tile list', 'a dungeon without tileMode should be called out, with its rooms listed as having no tile');
-  if (done) done();
   console.log('  done');
 }
 
@@ -1085,7 +1048,7 @@ console.log('== building');
   if (!/Level 2 was built again/.test(re.text)) fail('building', `regenerate_level failed on a building: ${re.text.slice(0, 120)}`);
   if (!tools.describe_dungeon.run({}).text.includes('A building:')) fail('building', 'a building forgot it was one after a level was built again');
   // refusals
-  for (const [args, want] of [[{ building: true, tileMode: true }, /cannot both be on/], [{ building: true, footprint: 'oval' }, /footprint|Footprint/], [{ building: true, circulation: 'stairs' }, /irculation/], [{ footprint: 'courtyard' }, null]]) {
+  for (const [args, want] of [[{ tileMode: true }, /tileMode/], [{ building: true, footprint: 'oval' }, /footprint|Footprint/], [{ building: true, circulation: 'stairs' }, /irculation/], [{ footprint: 'courtyard' }, null]]) {
     const err = toolError(() => tools.generate_dungeon.run({ seed: 'bld-bad', roomCount: 8, picture: false, ...args }));
     if (want && (!err || !want.test(err))) fail('building', `${JSON.stringify(args)} should be refused (${want}), got ${err}`);
   }

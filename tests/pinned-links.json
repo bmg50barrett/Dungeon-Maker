@@ -1,5 +1,5 @@
 {
-  "about": "Share links and a fingerprint of the dungeon each builds. tests/run.js checks every one still builds the same dungeon. Add a group with node tools/pin-links.js --add after adding a link version; never change an existing entry. The version 1 group was written and fingerprinted by the page as it was before link versions (commit bef80c7).",
+  "about": "Share links and a fingerprint of the dungeon each builds. tests/run.js checks every one still builds the same dungeon. Add a group with node tools/pin-links.js --add after adding a link version; never change an existing entry. The version 1 group was written and fingerprinted by the page as it was before link versions (commit bef80c7). The links made with Tile mode were taken out when it was removed (December 2026).",
   "groups": [
     {
       "name": "version 1 (before link versions)",
@@ -126,21 +126,6 @@
           "link": "rooms=8&levels=3&seed=pin-v1-23",
           "rooms": 24,
           "fingerprint": "1fddd2c8c8a2bbd1"
-        },
-        {
-          "link": "tile=1&seed=pin-v1-24",
-          "rooms": 12,
-          "fingerprint": "8a8f950a619e1195"
-        },
-        {
-          "link": "tile=1&tsz=4x4,5x5,5x6,5x7&seed=pin-v1-25",
-          "rooms": 12,
-          "fingerprint": "2946cd756cc28edc"
-        },
-        {
-          "link": "tile=1&tsz=4x6,4x8,5x8,6x6&tdoor=m&seed=pin-v1-26",
-          "rooms": 12,
-          "fingerprint": "8e5a2a9d6b3738f0"
         },
         {
           "link": "bld=1&seed=pin-v1-27",
@@ -290,21 +275,6 @@
           "fingerprint": "4d6beecb30169cd9"
         },
         {
-          "link": "v=2&tile=1&seed=pin-v2-24",
-          "rooms": 12,
-          "fingerprint": "5d2ee33ed647fd81"
-        },
-        {
-          "link": "v=2&tile=1&tsz=4x4,5x5,5x6,5x7&seed=pin-v2-25",
-          "rooms": 12,
-          "fingerprint": "9c855376b10191fc"
-        },
-        {
-          "link": "v=2&tile=1&tsz=4x6,4x8,5x8,6x6&tdoor=m&seed=pin-v2-26",
-          "rooms": 12,
-          "fingerprint": "d0d7e88358398e1a"
-        },
-        {
           "link": "v=2&bld=1&seed=pin-v2-27",
           "rooms": 12,
           "fingerprint": "11d7f249d794823c"
@@ -450,21 +420,6 @@
           "link": "v=3&rooms=8&levels=3&seed=pin-v3-23",
           "rooms": 24,
           "fingerprint": "29f8ad22d284e7d4"
-        },
-        {
-          "link": "v=3&tile=1&seed=pin-v3-24",
-          "rooms": 12,
-          "fingerprint": "78d8fcb9726ba885"
-        },
-        {
-          "link": "v=3&tile=1&tsz=4x4,5x5,5x6,5x7&seed=pin-v3-25",
-          "rooms": 12,
-          "fingerprint": "5926aee8e0dc99a5"
-        },
-        {
-          "link": "v=3&tile=1&tsz=4x6,4x8,5x8,6x6&tdoor=m&seed=pin-v3-26",
-          "rooms": 12,
-          "fingerprint": "21d57c8e96f58c8c"
         },
         {
           "link": "v=3&bld=1&seed=pin-v3-27",
@@ -614,21 +569,6 @@
           "fingerprint": "6361a9d2590d3203"
         },
         {
-          "link": "v=4&tile=1&seed=pin-v4-24",
-          "rooms": 12,
-          "fingerprint": "101872276625e23b"
-        },
-        {
-          "link": "v=4&tile=1&tsz=4x4,5x5,5x6,5x7&seed=pin-v4-25",
-          "rooms": 12,
-          "fingerprint": "2b4e9a6e8b44afb3"
-        },
-        {
-          "link": "v=4&tile=1&tsz=4x6,4x8,5x8,6x6&tdoor=m&seed=pin-v4-26",
-          "rooms": 12,
-          "fingerprint": "f1a8f31f448fd8a3"
-        },
-        {
           "link": "v=4&bld=1&seed=pin-v4-27",
           "rooms": 12,
           "fingerprint": "58b559aeca0d4d6e"
@@ -776,21 +716,6 @@
           "fingerprint": "c5f0e982afcb37b7"
         },
         {
-          "link": "v=5&tile=1&seed=pin-v5-24",
-          "rooms": 12,
-          "fingerprint": "ce940e1f66aa5655"
-        },
-        {
-          "link": "v=5&tile=1&tsz=4x4,5x5,5x6,5x7&seed=pin-v5-25",
-          "rooms": 12,
-          "fingerprint": "9d580dff873aa377"
-        },
-        {
-          "link": "v=5&tile=1&tsz=4x6,4x8,5x8,6x6&tdoor=m&seed=pin-v5-26",
-          "rooms": 12,
-          "fingerprint": "0cb99cda74db292e"
-        },
-        {
           "link": "v=5&bld=1&seed=pin-v5-27",
           "rooms": 12,
           "fingerprint": "0d9c506abcc0ba9d"
@@ -936,21 +861,6 @@
           "link": "v=6&rooms=8&levels=3&seed=pin-v6-23",
           "rooms": 24,
           "fingerprint": "b3fdccf42c2ab114"
-        },
-        {
-          "link": "v=6&tile=1&seed=pin-v6-24",
-          "rooms": 12,
-          "fingerprint": "49da49c159761c13"
-        },
-        {
-          "link": "v=6&tile=1&tsz=4x4,5x5,5x6,5x7&seed=pin-v6-25",
-          "rooms": 12,
-          "fingerprint": "a70bcf0f137217f6"
-        },
-        {
-          "link": "v=6&tile=1&tsz=4x6,4x8,5x8,6x6&tdoor=m&seed=pin-v6-26",
-          "rooms": 12,
-          "fingerprint": "58b22e4a662a95c4"
         },
         {
           "link": "v=6&bld=1&seed=pin-v6-27",

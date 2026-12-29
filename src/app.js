@@ -70,12 +70,6 @@
     for (const f of FIELDS) params[f] = $(f).value;
     params.connectionType = $('connectionTypeSelect').value;
     params.edgeEntrancesOnly = $('edgeEntrancesOnly').checked;
-    params.tileMode = $('tileMode').checked;
-    if (params.tileMode) {
-      params.tileDoors = $('tileDoorsSelect').value;
-      // (a size locked because it only comes doorless is left out, whether or not it is ticked)
-      params.tileSizes = tileSizeBoxes().filter((box) => box.checked && !box.disabled).map((box) => box.value);
-    }
     params.building = $('building').checked;
     if (params.building) {
       params.footprint = $('footprintSelect').value;
@@ -93,10 +87,6 @@
 
   function shapeBoxes() {
     return Array.from(document.querySelectorAll('input[name="roomShape"]'));
-  }
-
-  function tileSizeBoxes() {
-    return Array.from(document.querySelectorAll('input[name="tileSize"]'));
   }
 
   function hallBoxes() {
@@ -117,7 +107,6 @@
     }
     showGroupError('roomShapes', errors.roomShapes || '');
     showGroupError('hallTypes', errors.hallTypes || '');
-    showGroupError('tileSizes', errors.tileSizes || '');
     showGroupError('hallDoors', errors.hallDoors || '');
     showGroupError('doubleDoors', errors.doubleDoors || '');
     showGroupError('spacing', errors.spacing || '');
@@ -160,9 +149,9 @@
     all: 'Every door into a wide hallway is a double door, where two fit',
   };
 
-  /** Double doors only go into hallways 2 or more squares wide: at a width of 1 (or in tile mode) the choice is greyed out and not used. */
+  /** Double doors only go into hallways 2 or more squares wide: at a width of 1 the choice is greyed out and not used. */
   function updateDoubleDoors() {
-    const width = $('tileMode').checked ? 1 : whole('hallWidth', 1, 10);
+    const width = whole('hallWidth', 1, 10);
     const off = width === 1;
     const select = $('doubleDoorsSelect');
     select.disabled = off;
@@ -314,9 +303,7 @@
       : 'Entrances can be in any room. Rooms buried inside get a stairway to the surface.';
   }
 
-  // Tile mode and Building mode each set some inputs themselves, so those are switched off (and tinted) while either is on;
-  // the two cannot both be on, so switching one on switches the other off.
-  const TILE_LOCKED = ['avgRoomSize', 'minRoomWidth', 'minRoomLength', 'sizeVariance', 'hallWidth'];
+  // Building mode sets some inputs itself, so those are switched off (and tinted) while it is on.
   const BUILDING_LOCKED = ['layoutSelect', 'spacingSelect', 'connectionTypeSelect'];
   const FOOTPRINT_TIPS = { rect: 'The outline: a plain rectangle', courtyard: 'The outline: rooms round an open courtyard', random: 'The outline: a rectangle or a courtyard, picked at random' };
   const CIRCULATION_TIPS = {
@@ -325,29 +312,8 @@
     rooms: 'No corridors: rooms open into one another',
     mix: 'A corridor leading to a great hall (a three-sided cloister round a courtyard)',
   };
-  const listWords = (xs) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
   function updateModes() {
-    const tile = $('tileMode').checked;
     const building = $('building').checked;
-    $('tileModeState').textContent = tile ? 'On' : 'Off';
-    // with doors printed on the tiles, only the sizes printed with doorways can be used; the rest are locked and tinted
-    const markers = $('tileDoorsSelect').value === 'markers';
-    for (const box of tileSizeBoxes()) {
-      const locked = !markers && !DM.PRINTED_DOOR_SIZES.includes(box.value);
-      box.disabled = locked;
-      box.closest('.chip').classList.toggle('locked', locked);
-    }
-    $('tileDoorsField').hidden = !tile;
-    $('tileDoorsHint').textContent = markers
-      ? 'Doorless room tiles, with door markers stood where the doorways are, so a doorway can go anywhere along a wall'
-      : 'Doorways printed on the room tiles, so they go where the tiles have them';
-    const sizes = tileSizeBoxes().filter((box) => box.checked && !box.disabled).map((box) => box.value);
-    $('tileModeHint').textContent = tile
-      ? `Only what the printed tiles can build: ${sizes.length ? listWords(sizes) : 'the'} rooms with doors where the tiles have them, and 5 ft hallways.`
-      : 'Off: rooms take any size and shape.';
-    $('tileSizes').hidden = !tile;
-    if (sizes.length) showGroupError('tileSizes', '');
-    updateGuard();
     $('buildingState').textContent = building ? 'On' : 'Off';
     $('buildingHint').textContent = building
       ? 'Laid out like architecture: a neat outline cut into rooms that share walls.'
@@ -359,16 +325,14 @@
       $(id).disabled = on;
       $(id).closest('.field').classList.toggle('locked', on); // tinted, so it is plain which inputs are taken over
     };
-    for (const f of TILE_LOCKED) lock(f, tile);
-    updateDoubleDoors();
     for (const f of BUILDING_LOCKED) lock(f, building);
-    const shapes = tile || building;
-    for (const box of shapeBoxes()) box.disabled = shapes;
-    $('roomShapes').classList.toggle('locked', shapes);
-    for (const id of ['shapesAll', 'shapesNone']) if ($(id)) $(id).disabled = shapes;
+    for (const box of shapeBoxes()) box.disabled = building;
+    $('roomShapes').classList.toggle('locked', building);
+    for (const id of ['shapesAll', 'shapesNone']) if ($(id)) $(id).disabled = building;
     for (const box of hallBoxes()) box.disabled = building;
     $('hallTypes').classList.toggle('locked', building);
     for (const btn of $('hallTypes').querySelectorAll('.link-btn')) btn.disabled = building;
+    updateGuard(); // (last: it looks at which shapes can be used)
   }
 
   function row(label, value) {
@@ -412,23 +376,21 @@
   const generateTitles = generateButtons.map((b) => b.title);
 
   // ---- none-selected guard ------------------------------------------------------------
-  // A chip group with nothing on (room shapes, hallway types, room tiles) can't build anything: the Generate buttons are
+  // A chip group with nothing on (room shapes, hallway types) can't build anything: the Generate buttons are
   // greyed out with a warning mark and a tooltip, and the group says what is missing (as in the Encounter Roller).
-  // A group that is locked or not used (tile mode, building mode, no hallways) doesn't count.
+  // A group that is locked or not used (building mode, no hallways) doesn't count.
   let generating = false;
   function missingChoices() {
-    const tile = $('tileMode').checked;
     const building = $('building').checked;
     const none = (boxes) => !boxes.some((box) => box.checked && !box.disabled);
     const missing = [];
-    if (tile && none(tileSizeBoxes())) missing.push(['tileSizes', 'At least 1 room tile must be selected.', 'No room tiles are selected in Rooms.']);
-    if (!tile && !building && none(shapeBoxes())) missing.push(['roomShapes', 'At least 1 room shape must be selected.', 'No room shapes are selected in Rooms.']);
+    if (!building && none(shapeBoxes())) missing.push(['roomShapes', 'At least 1 room shape must be selected.', 'No room shapes are selected in Rooms.']);
     if (!building && hallwaysPossible() && !hallBoxes().some((box) => box.checked)) missing.push(['hallTypes', 'At least 1 hallway type must be selected.', 'No hallway types are selected in Hallways.']);
     return missing.concat(encounterMissing());
   }
   function updateGuard() {
     const missing = missingChoices();
-    for (const id of ['roomShapes', 'hallTypes', 'tileSizes']) $('need-' + id).hidden = !missing.some(([m]) => m === id);
+    for (const id of ['roomShapes', 'hallTypes']) $('need-' + id).hidden = !missing.some(([m]) => m === id);
     const blocked = missing.length > 0;
     // The buttons are not disabled (a disabled button gets no hover, so its warning triangle could not show its tip): they are
     // marked aria-disabled, and pressing them does nothing. The triangle's tip says what is missing, and where.
@@ -1737,17 +1699,8 @@
   $('connectionTypeSelect').addEventListener('change', updateRandomnessHint);
 
   $('edgeEntrancesOnly').addEventListener('change', updateEdgeOnlyHint);
-  $('tileMode').addEventListener('change', () => {
-    if ($('tileMode').checked) $('building').checked = false;
-    updateModes();
-  });
-  $('building').addEventListener('change', () => {
-    if ($('building').checked) $('tileMode').checked = false;
-    updateModes();
-  });
+  $('building').addEventListener('change', updateModes);
   $('footprintSelect').addEventListener('change', updateModes);
-  for (const box of tileSizeBoxes()) box.addEventListener('change', updateModes);
-  $('tileDoorsSelect').addEventListener('change', updateModes);
   $('circulationSelect').addEventListener('change', updateModes);
 
   for (const box of shapeBoxes()) box.addEventListener('change', updateShapesHint);
@@ -1758,14 +1711,6 @@
       saveSettings();
     });
   }
-  for (const [id, on] of [['tileSizesAll', true], ['tileSizesNone', false]]) {
-    $(id).addEventListener('click', () => {
-      for (const box of tileSizeBoxes()) if (!box.disabled) box.checked = on;
-      updateModes();
-      saveSettings();
-    });
-  }
-
   $('hallDoorsSelect').addEventListener('change', updateDoorsHint);
   $('doubleDoorsSelect').addEventListener('change', updateDoubleDoors);
   $('hallWidth').addEventListener('input', updateDoubleDoors);
@@ -2037,80 +1982,6 @@
     setExportStatus(`Saved ${name}`);
   }
 
-  // ---- tile list: which printed Dungeon Tiles the dungeon on show needs ----------------------------------------------
-
-  // the catalog is the copy kept in the app (src/tiles-catalog.js): the page fetches nothing
-  const tileCatalog = DM.TILE_CATALOG;
-
-  let tileText = '';
-  function renderTileList() {
-    const cat = tileCatalog;
-    const d = DM.current;
-    const doubleSided = $('tileDoubleSided').checked;
-    $('tileDoubleSidedState').textContent = doubleSided ? 'On' : 'Off';
-    const list = DM.tileList(d, cat);
-    const plan = { ...DM.tilePrintPlan(list.needs, cat, doubleSided), doubleSided };
-    tileText = DM.tileListText(list, cat, [plan]);
-    const name = (id) => escapeHtml(cat.faces[id] ? cat.faces[id].name : id);
-    const total = Object.values(list.needs).reduce((a, n) => a + n, 0);
-    const html = [];
-    if (!d.params.tileMode) html.push('<p>This dungeon was not made in Tile mode, so much of it may not match a tile. Switch on <b>Tile mode</b> (Rooms column) for a dungeon the tiles can build.</p>');
-    html.push(`<h3>Tiles needed: ${total}</h3>`);
-    if (list.levels.length > 1) html.push('<p>The most any one level needs: lay out one level at a time.</p>');
-    if (total > 0) {
-      html.push('<table><thead><tr><th class="num">Qty</th><th>Tile</th><th>ID</th></tr></thead><tbody>');
-      for (const [id, n] of Object.entries(list.needs)) html.push(`<tr><td class="num">${n}</td><td>${name(id)}</td><td><code>${escapeHtml(id)}</code></td></tr>`);
-      html.push('</tbody></table>');
-    }
-    html.push(`<h3>To print: ${plan.sheets} sheet${plan.sheets === 1 ? '' : 's'} ${doubleSided ? 'double-sided' : 'single-sided'}</h3>`);
-    if (plan.editions.length > 0) {
-      html.push('<ul>');
-      for (const e of plan.editions) html.push(`<li>${e.copies} &times; <b>${escapeHtml(e.name)}</b> (${e.sheets} sheet${e.sheets === 1 ? '' : 's'}${e.singleSided ? ', single-sided: it has no double-sided version' : ''}), with its cut guide</li>`);
-      html.push('</ul>');
-    }
-    const short = Object.entries(plan.missing);
-    if (short.length > 0) html.push(`<p>Still short: ${short.map(([id, k]) => `${k} &times; ${name(id)}`).join(', ')}. No ${doubleSided ? 'double-sided' : 'single-sided'} file has ${short.length === 1 ? 'that tile' : 'those tiles'}.</p>`);
-    if (list.problems.length > 0) {
-      html.push(`<h3>Not buildable with the tiles: ${list.problems.length}</h3><ul class="tile-problems">`);
-      for (const p of list.problems) html.push(`<li>${escapeHtml(p)}</li>`);
-      html.push('</ul>');
-    }
-    const byNumber = (a, b) => String(a.label).localeCompare(String(b.label), undefined, { numeric: true });
-    html.push('<details><summary>Room by room</summary><ul>');
-    for (const l of list.levels) for (const r of l.rooms.slice().sort(byNumber)) html.push(`<li>Room ${escapeHtml(r.label)}: ${r.face ? `${name(r.face)} (<code>${escapeHtml(r.face)}</code>)` : `no tile (${escapeHtml(r.problem)})`}</li>`);
-    html.push('</ul></details>');
-    if (list.markers) {
-      const m = list.markers;
-      html.push(`<p>You need <strong>${m.total} door marker${m.total === 1 ? '' : 's'}</strong>${m.open ? `: ${m.doors} as doors and ${m.open} stood open for open archways` : ''}. Stand each on the wall line where a hallway or another room meets the room.</p>`);
-    } else if (list.doors > 0) html.push(`<p>${list.doors} doorway${list.doors === 1 ? ' has a door' : 's have doors'} on the map. The tiles show every doorway as an opening, so mark doors on the table if you want them.</p>`);
-    if (list.overlap > 0) html.push(`<p>Some straight hallway pieces are longer than their stretch and run under a room tile or a corner, T or crossroads tile (${list.overlap} square${list.overlap === 1 ? '' : 's'} in all). Lay the straights first and the other tiles on top.</p>`);
-    if (list.stairs > 0) html.push(`<p>${list.stairs} stair${list.stairs === 1 ? '' : 's'} on the map. The room tiles have none, so mark them on the table.</p>`);
-    html.push(`<p class="hint">Tile catalog version ${escapeHtml(String(cat.catalog_version))}, as kept in the app.</p>`);
-    $('tileBody').innerHTML = html.join('');
-  }
-
-  function showTileList() {
-    if (!DM.current) return setExportStatus(NO_DUNGEON);
-    const dialog = $('tileDialog');
-    $('tileStatus').textContent = '';
-    try {
-      renderTileList();
-    } catch (err) {
-      $('tileBody').innerHTML = `<p>The tile list could not be made (${escapeHtml(err.message || String(err))}).</p>`;
-    }
-    if (typeof dialog.showModal === 'function') dialog.showModal();
-  }
-
-  async function copyTileList() {
-    if (!tileText) return;
-    try {
-      await navigator.clipboard.writeText(tileText);
-      $('tileStatus').textContent = 'Copied.';
-    } catch {
-      $('tileStatus').textContent = 'Could not copy here. Select the list and copy it by hand.';
-    }
-  }
-
   /** The link for the dungeon on show: its inputs (with the seed it really used) and how it is drawn. */
   function shareLink() {
     const text = DM.encodeShare({ params: DM.current.params, display: currentDisplay(), encounters: DM.current.encounters });
@@ -2209,9 +2080,6 @@
 
   $('downloadPng').addEventListener('click', downloadPicture);
   $('downloadJson').addEventListener('click', downloadData);
-  $('tileList').addEventListener('click', showTileList);
-  $('tileDoubleSided').addEventListener('change', () => DM.current && renderTileList());
-  $('tileCopy').addEventListener('click', copyTileList);
   $('copyLink').addEventListener('click', copyLink);
   // Share, beside the build buttons: copy the link, and open Export so the copy is confirmed where the other ways out are
   $('shareButton').addEventListener('click', () => {
@@ -2254,11 +2122,7 @@
     if (form.spacing !== undefined) setSelect('spacingSelect', form.spacing);
     if (form.layout !== undefined) setSelect('layoutSelect', form.layout);
     if (form.edgeEntrancesOnly !== undefined) $('edgeEntrancesOnly').checked = form.edgeEntrancesOnly;
-    $('tileMode').checked = form.tileMode === true; // (off unless the link or kept settings say on)
-    $('building').checked = form.building === true && form.tileMode !== true; // (off unless said; never both)
-    const sizes = Array.isArray(form.tileSizes) ? form.tileSizes : ['4x4', '5x5']; // (the original square tiles unless said)
-    for (const box of tileSizeBoxes()) box.checked = sizes.includes(box.value);
-    setSelect('tileDoorsSelect', form.tileDoors === 'markers' ? 'markers' : 'printed');
+    $('building').checked = form.building === true; // (off unless said)
     if (form.footprint !== undefined) setSelect('footprintSelect', form.footprint);
     if (form.circulation !== undefined) setSelect('circulationSelect', form.circulation);
     if (form.roomShapes !== undefined) for (const box of shapeBoxes()) box.checked = form.roomShapes.includes(box.value);
@@ -2300,7 +2164,8 @@
     linkShortBends = link.form.shortBends === true;
     showEncounterSettings();
     // a link from a later version of the page than this one (an old copy of the page, cached or saved) may not build the same
-    const note = link.newer ? 'This link was made with a newer version of Dungeon Maker than this page. Reload the page to get the latest version, or the dungeon may not come out the same.' : '';
+    const note = link.newer ? 'This link was made with a newer version of Dungeon Maker than this page. Reload the page to get the latest version, or the dungeon may not come out the same.'
+      : link.tileMode ? 'This link was made with Tile mode, which has been removed, so this is an ordinary dungeon and not the one the link was made from.' : '';
     generate({ fromLink: true, note });
     return true;
   }

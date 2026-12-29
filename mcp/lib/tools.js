@@ -65,12 +65,9 @@ const SETTINGS = {
   levelStairs: int(1, 10, 'How many stairs join each floor to the one below it (default 1; only matters with more than one level). A stair is one square in a room, at the same place on both floors, and away from doors. Where the floors have no room for that many, there are fewer, and the answer says so.'),
   entrances: int(1, 10, 'How many ways in from outside (default 1).'),
   edgeEntrancesOnly: { type: 'boolean', description: 'Entrances only as doors in the outer walls (default true). If false, some may be stairs inside the dungeon.' },
-  building: { type: 'boolean', description: 'Lay the dungeon out like architecture (default false): a neat outline (see footprint) cut into rectangular rooms that share walls, with a few blocks of solid stone, joined by the circulation chosen. Rooms are reached through corridors, a great hall or one another; entrances are doors in the outer wall. Every level of a building has the same outline and the stairs line up; only level 1 has an open courtyard (below it the space is a hall). layout, roomShapes, spacing, hallTypes and connectionType are ignored. Cannot be used with tileMode.' },
+  building: { type: 'boolean', description: 'Lay the dungeon out like architecture (default false): a neat outline (see footprint) cut into rectangular rooms that share walls, with a few blocks of solid stone, joined by the circulation chosen. Rooms are reached through corridors, a great hall or one another; entrances are doors in the outer wall. Every level of a building has the same outline and the stairs line up; only level 1 has an open courtyard (below it the space is a hall). layout, roomShapes, spacing, hallTypes and connectionType are ignored.' },
   footprint: { type: 'string', enum: ['rect', 'courtyard', 'random'], description: 'With building: the outline. rect = a rectangle, square to about 2:1; courtyard = rooms round an open courtyard (a room of its own, numbered); random = either. Default rect.' },
   circulation: { type: 'string', enum: ['corridor', 'hall', 'rooms', 'mix'], description: 'With building: how rooms are reached. corridor = corridors with rooms off both sides (a cloister round a courtyard); hall = one great hall, or the courtyard, that most rooms open off; rooms = no corridors, rooms open into one another; mix = a corridor leading to a great hall (with a courtyard: a cloister on three sides, and the rooms on the south side open straight onto the courtyard). Default corridor. Very small buildings fall back to simpler circulation and say so.' },
-  tileDoors: { type: 'string', enum: ['printed', 'markers'], description: 'With tileMode: how doors are shown. printed (default) = doorways printed on the room tiles, so they go only where the tiles have them, and only the 4x4, 5x5, 5x6 and 5x7 tiles can be used; markers = doorless room tiles in any of the tileSizes, with door markers stood on the wall where each doorway is, so a doorway can go anywhere along a wall. With markers, tile_list counts the door markers needed.' },
-  tileSizes: { type: 'array', items: { type: 'string', enum: ['4x4', '4x5', '4x6', '4x7', '4x8', '5x5', '5x6', '5x7', '5x8', '6x6'] }, minItems: 1, description: 'With tileMode: which printed room tiles to build from, in squares (default ["4x4", "5x5"], the original square tiles). Long rooms are turned either way. With printed doors only 4x4, 5x5, 5x6 and 5x7 are allowed; with tileDoors markers, all ten. Rooms are picked evenly among the sizes given.' },
-  tileMode: { type: 'boolean', description: 'Build only what the printed Dungeon Tiles set (bmg50barrett/Dungeon-Tiles) can make (default false): every room is the size of a room tile (4x4 or 5x5 squares unless tileSizes says otherwise) with its doors where the room tiles have them (the middle of an odd-length wall; one square clockwise of the middle on an even one), hallways are 1 square (5 ft) wide, and rooms joined directly by a doorway sit so both doors line up. When true, avgRoomSize, minRoomWidth, minRoomLength, sizeVariance, roomShapes and hallWidth are ignored. A very big dungeon may not fit every room (each room has only 4 door spots); the answer says so.' },
   seed: { type: 'string', description: 'Any text or number. The same settings and seed always give the same dungeon. Leave out for a random one.' },
 };
 
@@ -274,32 +271,6 @@ function createTools({ store = new Store() } = {}) {
     run(args) {
       only(args, ['id'], 'describe_dungeon');
       return answer(store.get(args.id), { picture: false });
-    },
-  });
-
-  tools.push({
-    name: 'tile_list',
-    description:
-      'Which printed Dungeon Tiles (github.com/bmg50barrett/Dungeon-Tiles) a dungeon needs: the tiles by ID and how many, which room takes which tile, ' +
-      'what to print (fewest sheets, single-sided and double-sided), and anything no tile can make, listed rather than dropped. ' +
-      'Made for dungeons built with tileMode; a dungeon made without it will mostly not match. A dungeon of several levels needs the most any one level needs.',
-    inputSchema: {
-      type: 'object',
-      properties: { id: ID, doubleSided: { type: 'boolean', description: 'Plan the printing for double-sided sheets only (true) or single-sided only (false). Leave out for both.' } },
-      additionalProperties: false,
-    },
-    annotations: { title: 'List the tiles a dungeon needs', readOnlyHint: true, openWorldHint: false },
-    run(args) {
-      only(args, ['id', 'doubleSided'], 'tile_list');
-      if (args.doubleSided !== undefined && typeof args.doubleSided !== 'boolean') throw new ToolError('"doubleSided" must be true or false.');
-      const item = store.get(args.id);
-      const DM = load();
-      const cat = DM.TILE_CATALOG;
-      const list = DM.tileList(item.dungeon, cat);
-      const sides = args.doubleSided === undefined ? [false, true] : [args.doubleSided];
-      const plans = sides.map((two) => ({ ...DM.tilePrintPlan(list.needs, cat, two), doubleSided: two }));
-      const intro = item.dungeon.params.tileMode ? '' : 'This dungeon was not made with tileMode, so much of it may not match a tile.\n\n';
-      return { text: `${intro}Tile list for ${item.id}:\n${DM.tileListText(list, cat, plans)}` };
     },
   });
 

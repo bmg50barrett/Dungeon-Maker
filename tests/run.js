@@ -22,8 +22,6 @@ require('../src/labels.js');
 require('../src/palette.js');
 require('../src/encounters.js');
 require('../src/share.js');
-require('../src/tiles-catalog.js');
-require('../src/bom.js');
 const DM = globalThis.DM;
 const { DX, DY, OPP } = DM.DIRS;
 
@@ -960,13 +958,15 @@ console.log('== share and export');
     { roomCount: 99, avgRoomSize: 999, sizeVariance: 100, entrances: 10, connectionType: 'door', connectionRandomness: 0, hallTypes: [], seed: 'big' },
     { roomCount: 10, avgRoomSize: 20, sizeVariance: 30, entrances: 1, levels: 4, levelStairs: 3, connectionType: 'hall', seed: 'deep' },
   ];
-  samples.push({ roomCount: 9, avgRoomSize: 30, sizeVariance: 30, entrances: 2, connectionType: 'hall', tileMode: true, seed: 'tiles' });
   samples.push({ roomCount: 11, avgRoomSize: 30, sizeVariance: 30, entrances: 2, connectionType: 'door', layout: 'ring', spacing: 'spaced', building: true, footprint: 'courtyard', circulation: 'mix', levels: 2, seed: 'bld' });
   samples.push({ roomCount: 14, avgRoomSize: 25, sizeVariance: 60, entrances: 1, building: true, circulation: 'rooms', seed: 'bld-2' });
+  // a link made with Tile mode (removed December 2026) opens as an ordinary dungeon, flagged so the page can say so
   {
-    const tileText = DM.encodeShare({ params: DM.generateDungeon({ roomCount: 9, avgRoomSize: 30, sizeVariance: 30, entrances: 2, connectionType: 'hall', tileMode: true, seed: 'tiles' }).params, display: {} });
-    for (const key of ['size=', 'minw=', 'minl=', 'var=', 'hallw=', 'shapes=']) if (tileText.includes(key)) fail('share', `a tile-mode link names ${key.slice(0, -1)}, which tile mode sets itself: ${tileText}`);
-    if (!tileText.includes('tile=1')) fail('share', `a tile-mode link does not name tile mode: ${tileText}`);
+    const old = DM.decodeShare('#v=6&rooms=9&tile=1&tsz=4x6,5x8&tdoor=m&seed=tiles');
+    if (!old.hasSettings || !old.tileMode) fail('share', 'a Tile mode link should be read, and flagged');
+    const plain = DM.decodeShare('#v=6&rooms=9&seed=tiles');
+    if (plain.tileMode) fail('share', 'an ordinary link is flagged as a Tile mode one');
+    if (JSON.stringify(old.form) !== JSON.stringify(plain.form)) fail('share', `a Tile mode link should give the same inputs as one without it: ${JSON.stringify(old.form)}`);
   }
   let longest = 0;
   for (const [i, p] of samples.entries()) {
@@ -980,10 +980,10 @@ console.log('== share and export');
         const again = DM.generateDungeon({ ...DM.formDefaults(), ...link.form });
         if (JSON.stringify(again) !== JSON.stringify(dun)) fail('share', `sample ${i}: the link did not bring back the same dungeon`);
         // (the link names only what differs from the page's usual values; the rest is the usual)
-        // (a tile-mode link leaves out the room settings tile mode sets itself, so compare what those inputs make)
+        // (a building link leaves out the settings building mode sets itself, so compare what those inputs make)
         const want = { ...dun.params };
         // (Double doors is not among the links' starting values: a link leaves it out when it is the usual, Less)
-        const got = dun.params.tileMode || dun.params.building ? DM.validateParams({ ...DM.formDefaults(), ...link.form }).params : { doubleDoors: DM.DEFAULT_DOUBLE_DOORS, ...DM.formDefaults(), ...link.form };
+        const got = dun.params.building ? DM.validateParams({ ...DM.formDefaults(), ...link.form }).params : { doubleDoors: DM.DEFAULT_DOUBLE_DOORS, ...DM.formDefaults(), ...link.form };
         if (JSON.stringify(Object.entries(got).sort()) !== JSON.stringify(Object.entries(want).sort())) fail('share', `sample ${i}: the link gave back other inputs: ${JSON.stringify(link.form)}`);
         for (const [k, v] of Object.entries(link.form)) if (k !== 'seed' && JSON.stringify(v) === JSON.stringify(DM.FORM_DEFAULTS[k])) fail('share', `sample ${i}: the link names ${k}, which has its usual value`);
         const gotLook = { labelPosition: link.display.labelPosition || 'inside', showGrid: link.display.showGrid !== false, showLabels: link.display.showLabels !== false, colors: { ...DM.defaultColors(), ...link.display.colors } };
@@ -1109,7 +1109,7 @@ console.log('== share and export');
 
     // every link names its version first; a link names only what differs from the latest version
     const build = (text) => DM.generateDungeon({ ...DM.formDefaults(), ...DM.decodeShare(text).form });
-    for (const raw of [{}, { roomCount: 20 }, { tileMode: true }, { building: true }, { hallWidth: 1 }, { levels: 2 }]) {
+    for (const raw of [{}, { roomCount: 20 }, { building: true }, { hallWidth: 1 }, { levels: 2 }]) {
       const text = DM.encodeShare({ params: DM.generateDungeon({ ...DM.formDefaults(), ...raw, seed: 'v-first' }).params });
       if (!text.startsWith(`v=${DM.LINK_VERSION}&`)) fail('versions', `a link should start with its version: ${text}`);
     }
@@ -1133,12 +1133,12 @@ console.log('== share and export');
     if (!fut.newer || fut.form.roomCount !== 9) fail('versions', 'a link from a later version should be read, and flagged as newer');
     if (DM.decodeShare(`#v=${DM.LINK_VERSION}&seed=x`).newer) fail('versions', 'a link from this version is not newer');
 
-    // every setting round-trips at every width, in and out of tile and building mode
-    for (const w of [1, 2, 3, 6]) for (const mode of [{}, { tileMode: true }, { building: true }, { tileMode: true, tileDoors: 'markers', tileSizes: ['4x7', '6x6'] }]) {
+    // every setting round-trips at every width, in and out of building mode
+    for (const w of [1, 2, 3, 6]) for (const mode of [{}, { building: true }]) {
       const d = DM.generateDungeon({ ...DM.formDefaults(), hallWidth: w, ...mode, seed: `hw-${w}` });
       const text = DM.encodeShare({ params: d.params });
       if (JSON.stringify(build(text)) !== JSON.stringify(d)) fail('versions', `hallway width ${w} ${JSON.stringify(mode)}: the link did not build the same dungeon (${text})`);
-      if (/hallw=/.test(text) !== (w !== 2 && !mode.tileMode)) fail('versions', `a link for width ${w} ${JSON.stringify(mode)} should ${w !== 2 && !mode.tileMode ? 'name' : 'leave out'} the width: ${text}`);
+      if (/hallw=/.test(text) !== (w !== 2)) fail('versions', `a link for width ${w} ${JSON.stringify(mode)} should ${w !== 2 ? 'name' : 'leave out'} the width: ${text}`);
     }
 
     // kept settings are what the page was set to: what was changed is kept, what was left at its starting value takes today's
@@ -1168,7 +1168,6 @@ console.log('== share and export');
         { seed: 'today-1' },
         { roomCount: 20, seed: 'today-2' },
         { hallWidth: 1, roomShapes: ['rect', 'L'], seed: 'today-3' },
-        { tileMode: true, tileSizes: ['5x6', '5x7'], seed: 'today-4' },
         { building: true, footprint: 'courtyard', circulation: 'mix', levels: 2, seed: 'today-5' },
         { hallDoors: 'none', edgeEntrancesOnly: false, entrances: 3, seed: 'today-6' },
       ];
@@ -1314,7 +1313,7 @@ console.log('== remembered settings');
   if (!/function settingsText\(\) \{[^}]*delete params\.seed;/.test(app)) fail('settings', 'the seed must not be kept');
   if (!/function restoreSettings\(\) \{[\s\S]*?delete kept\.form\.seed;/.test(app)) fail('settings', 'a kept seed must never be restored');
   if (!/\$\('params'\)\.addEventListener\('input', saveSettings\);/.test(app) || !/\$\('params'\)\.addEventListener\('change', saveSettings\);/.test(app)) fail('settings', 'changes in the form are not all kept');
-  for (const id of ['shapesAll', 'shapesNone', 'hallTypesAll', 'hallTypesNone', 'tileSizesAll', 'tileSizesNone', 'resetColors']) {
+  for (const id of ['shapesAll', 'shapesNone', 'hallTypesAll', 'hallTypesNone', 'resetColors']) {
     let at = app.indexOf(`$('${id}').addEventListener('click'`);
     if (at < 0) at = Math.max(app.indexOf(`['${id}', true]`), app.indexOf(`['${id}', false]`)); // (All / None links wired up in one loop)
     if (at < 0 || !app.slice(at, app.indexOf('\n  });', at)).includes('saveSettings();')) fail('settings', `#${id} changes the form without events, so it must keep the settings itself`);
@@ -2150,7 +2149,7 @@ console.log('== page layout');
   };
   const expected = {
     layout: ['id="building"', 'name="footprint"', 'name="circulation"', 'name="layout"', 'name="spacing"', 'id="levels"', 'id="levelStairs"', 'id="entrances"', 'id="edgeEntrancesOnly"', 'id="seed"'],
-    rooms: ['id="roomCount"', 'id="tileMode"', 'id="avgRoomSize"', 'id="minRoomWidth"', 'id="minRoomLength"', 'id="sizeVariance"', 'name="roomShape"'],
+    rooms: ['id="roomCount"', 'id="avgRoomSize"', 'id="minRoomWidth"', 'id="minRoomLength"', 'id="sizeVariance"', 'name="roomShape"'],
     hallways: ['name="connectionType"', 'id="connectionRandomness"', 'name="hallType"', 'id="hallWidth"', 'name="hallDoors"'],
     export: ['id="summary"'],
     display: ['name="labelPosition"', 'id="showGrid"', 'id="showLabels"', 'id="colorPickers"', 'id="resetColors"'],
@@ -2238,12 +2237,12 @@ console.log('== page layout');
   const submitHandler = (appJs.match(/\$\('params'\)\.addEventListener\('submit',[\s\S]*?\n  \}\);/) || [''])[0];
   if (!/generate\(\{\s*fillSeed:\s*true\s*\}\)/.test(submitHandler)) fail('layout', 'Generate Dungeon (the form submit) should fill a blank seed box');
   // a chip group with nothing on greys out both Generate buttons, with the Encounter Roller's warning mark and wording
-  for (const [grp, word] of [['roomShapes', 'room shape'], ['hallTypes', 'hallway type'], ['tileSizes', 'room tile']]) {
+  for (const [grp, word] of [['roomShapes', 'room shape'], ['hallTypes', 'hallway type']]) {
     if (!html.includes(`id="need-${grp}" hidden>At least 1 ${word} must be selected.</p>`)) fail('layout', `${grp} needs its "At least 1 ${word} must be selected." note`);
     if (!appJs.includes(`'At least 1 ${word} must be selected.'`)) fail('layout', `the Generate tooltip should say "At least 1 ${word} must be selected."`);
   }
   for (const id of ['generate', 'generateRandom']) if (!new RegExp(`id="${id}"[^>]*><svg class="warn-mark"`).test(html)) fail('layout', `#${id} needs the warning mark`);
-  for (const id of ['shapesAll', 'shapesNone', 'hallTypesAll', 'hallTypesNone', 'tileSizesAll', 'tileSizesNone']) if (!html.includes(`id="${id}"`)) fail('layout', `#${id} link is missing`);
+  for (const id of ['shapesAll', 'shapesNone', 'hallTypesAll', 'hallTypesNone']) if (!html.includes(`id="${id}"`)) fail('layout', `#${id} link is missing`);
   // the Encounters column works like the roller's Single encounter mode: no Theme, and Difficulty, Habitats and Creature types as chips
   if (/id="encTable"|id="encDifficulty"|id="encEnv"/.test(html)) fail('layout', 'the Encounters column should have no Theme, Difficulty or Environment dropdowns');
   for (const [grp, word] of [['encDiffs', 'difficulty'], ['encEnvs', 'habitat'], ['encTypes', 'creature type']]) {
@@ -2321,7 +2320,7 @@ console.log('== helper text as tooltips');
     if (!new RegExp(`<button type="button" class="info" aria-controls="${id}" aria-expanded="false" aria-label="About [^"]+">i</button>`).test(form)) fail('tips', `the tip #${id} has no "i"`);
   }
   // a dropdown's "i" sits inside its box, and its tip follows the value
-  for (const id of ['layoutSelect', 'spacingSelect', 'hallDoorsSelect', 'doubleDoorsSelect', 'connectionTypeSelect', 'footprintSelect', 'circulationSelect', 'tileDoorsSelect', 'exportScopeSelect']) {
+  for (const id of ['layoutSelect', 'spacingSelect', 'hallDoorsSelect', 'doubleDoorsSelect', 'connectionTypeSelect', 'footprintSelect', 'circulationSelect', 'exportScopeSelect']) {
     if (!new RegExp(`<span class="info-box"><select id="${id}"[^]*?</select><button type="button" class="info"`).test(form)) fail('tips', `#${id} needs its "i" inside the box`);
   }
   // Label position and Hallway types: one "i" for the group, the choices' own text folded into it
@@ -4467,118 +4466,6 @@ console.log('== statistics');
 }
 
 // ---------------------------------------------------------------------------
-// Tile mode: only what the printed dungeon tiles can build. Every room is a 4x4 or 5x5 square, every doorway (into a hallway,
-// into another room, or out of the dungeon) is at a tile door spot (the middle of a 5x5 wall, one square clockwise of the
-// middle on a 4x4), a doorway between two rooms is at the tile door spot of both rooms so the two tiles' openings line up,
-// and hallways are 1 square wide. Both sizes turn up.
-{
-  console.log('\nTile mode');
-  const rng = new DM.Rng('tile-mode-tests');
-  let dungeons = 0;
-  let doorsChecked = 0;
-  let shortfalls = 0;
-  let offSpot = 0; // doorways away from the printed tiles' door spots (allowed only with door markers)
-  const centered = (room, x, y, d) => DM.isTileDoor(room.bbox.w, room.bbox.h, x - room.bbox.x, y - room.bbox.y, d);
-  const sizesSeen = {};
-  const floorsOf = (dun) => [dun, ...(dun.floors || [])];
-  for (let i = 0; i < 300; i++) {
-    const raw = { ...randomParams(rng), tileMode: true, layout: rng.pick(DM.LAYOUTS), seed: `tile-${i}` };
-    if (rng.chance(0.15)) Object.assign(raw, { levels: rng.int(2, 3), levelStairs: rng.int(1, 2) });
-    // half the dungeons build from a set of room tiles that includes the long ones (none named means 4x4 and 5x5); a third
-    // use door markers, with any of the ten sizes and doorways anywhere along a wall
-    const markers = i % 3 === 2;
-    if (markers) raw.tileDoors = 'markers';
-    if (i % 2 || markers) { const pickd = (markers ? DM.TILE_ROOM_SIZES : DM.PRINTED_DOOR_SIZES).filter(() => rng.chance(0.5)); raw.tileSizes = pickd.length ? pickd : ['5x7']; }
-    const allowed = raw.tileSizes || ['4x4', '5x5'];
-    const onSpot = (room, x, y, d) => markers || centered(room, x, y, d);
-    const v = DM.validateParams(raw);
-    if (!v.ok) { fail(`tile ${i}`, `settings rejected: ${JSON.stringify(v.errors)}`); continue; }
-    const dun = DM.generateDungeon(raw);
-    dungeons++;
-    // a tile room has only 4 door spots, so a big dungeon can run out of places to hang rooms (a radial hub most of all);
-    // the generator then says so in a warning, which is allowed here but counted
-    checkDungeon(dun, `tile ${i}`, { allowShortfall: true });
-    if (dun.warnings.some((w) => /^Could only fit/.test(w))) shortfalls++;
-    if (!dun.params.tileMode) fail(`tile ${i}`, 'the model does not record tile mode');
-    for (const fl of floorsOf(dun)) {
-      const byId = new Map(fl.rooms.map((r) => [r.id, r]));
-      for (const r of fl.rooms) {
-        const size = [r.bbox.w, r.bbox.h].sort((a, b) => a - b).join('x');
-        const ok = allowed.includes(size) && r.area === r.bbox.w * r.bbox.h;
-        if (!ok) fail(`tile ${i}`, `room ${r.id} is ${r.bbox.w}x${r.bbox.h} (${r.area} squares), not one of ${allowed.join(', ')}`);
-        sizesSeen[size] = (sizesSeen[size] || 0) + 1;
-        if (r.bbox.w !== r.bbox.h) sizesSeen[r.bbox.w < r.bbox.h ? 'tall' : 'wide'] = (sizesSeen[r.bbox.w < r.bbox.h ? 'tall' : 'wide'] || 0) + 1;
-      }
-      for (const c of fl.connections) {
-        for (const o of c.openings) {
-          const room = byId.get(o.room);
-          if (!room) continue;
-          doorsChecked++;
-          if (!centered(room, o.x, o.y, o.d)) offSpot++;
-          if (!onSpot(room, o.x, o.y, o.d)) fail(`tile ${i}`, `doorway at ${o.x},${o.y} is not at room ${o.room}'s tile door spot`);
-          if (c.type === 'door') {
-            // the square on the other side belongs to the other room, and must be the middle of its wall too
-            const other = byId.get(c.rooms.find((id) => id !== o.room));
-            const nx = o.x + DX[o.d];
-            const ny = o.y + DY[o.d];
-            if (!other || !onSpot(other, nx, ny, OPP[o.d])) fail(`tile ${i}`, `doorway between rooms ${c.rooms} is not at both rooms' tile door spots`);
-          }
-        }
-      }
-      for (const e of fl.entrances || []) {
-        const room = byId.get(e.room);
-        if (room && e.kind === 'door' && !onSpot(room, e.x, e.y, e.d)) fail(`tile ${i}`, `entrance ${e.label} is not at room ${e.room}'s tile door spot`);
-      }
-      for (const h of fl.halls) {
-        const cells = new Set(h.cells.map(([x, y]) => `${x},${y}`));
-        for (const [x, y] of h.cells) {
-          if (cells.has(`${x + 1},${y}`) && cells.has(`${x},${y + 1}`) && cells.has(`${x + 1},${y + 1}`)) fail(`tile ${i}`, `hallway ${h.id} is wider than 1 square near ${x},${y}`);
-        }
-      }
-    }
-  }
-  // tile mode overrides the room size settings, even ones that would otherwise be refused
-  const forced = DM.validateParams({ roomCount: 5, avgRoomSize: 0, sizeVariance: 500, entrances: 1, connectionType: 'hall', hallWidth: 4, roomShapes: ['L'], tileMode: true });
-  if (!forced.ok) fail('tile mode', `out-of-range room settings should be overridden in tile mode: ${JSON.stringify(forced.errors)}`);
-  else if (forced.params.hallWidth !== 1 || forced.params.minRoomWidth !== 4 || forced.params.roomShapes.join() !== 'rect') fail('tile mode', 'tile mode did not set the room and hallway settings');
-  if (DM.validateParams({ roomCount: 5, avgRoomSize: 20, sizeVariance: 0, entrances: 1, connectionType: 'hall', tileMode: 'yes' }).ok) fail('tile mode', 'a tile mode that is not true or false was accepted');
-  // off by default, and left out of the settings, so dungeons made without it are unchanged
-  const plain = DM.generateDungeon({ roomCount: 8, avgRoomSize: 30, sizeVariance: 30, entrances: 1, connectionType: 'hall', seed: 'tile-off' });
-  if ('tileMode' in plain.params) fail('tile mode', 'tile mode shows up in the settings of a dungeon made without it');
-  console.log(`  ${dungeons} dungeons, ${doorsChecked} doorways checked, ${shortfalls} could not fit every room (warned); room sizes ${JSON.stringify(sizesSeen)}`);
-  for (const k of [...DM.TILE_ROOM_SIZES, 'tall', 'wide']) if (!sizesSeen[k]) fail('tile mode', `tile mode should make every room tile size, both ways round, made ${JSON.stringify(sizesSeen)}`);
-  if (offSpot === 0) fail('tile mode', 'with door markers, some doorways should land away from the printed door spots');
-  // door markers: the doorless sizes need them, printed doors are the default and left out of the settings
-  const tvm = (extra) => DM.validateParams({ roomCount: 5, avgRoomSize: 20, sizeVariance: 0, entrances: 1, connectionType: 'hall', tileMode: true, ...extra });
-  if (tvm({ tileSizes: ['4x4', '4x7'] }).ok) fail('tile mode', 'a doorless-only size with printed doors should be refused');
-  if (!tvm({ tileDoors: 'markers', tileSizes: ['4x4', '4x7', '6x6'] }).ok) fail('tile mode', 'doorless sizes with door markers should be allowed');
-  if (tvm({ tileDoors: 'paint' }).ok) fail('tile mode', 'an unknown Doors value should be refused');
-  if ('tileDoors' in tvm({ tileDoors: 'printed' }).params) fail('tile mode', 'printed doors should be left out of the settings');
-  if (tvm({ tileDoors: 'markers' }).params.tileDoors !== 'markers') fail('tile mode', 'door markers should be kept in the settings');
-  if ('tileDoors' in DM.validateParams({ roomCount: 5, avgRoomSize: 20, sizeVariance: 0, entrances: 1, connectionType: 'hall', tileDoors: 'markers' }).params) fail('tile mode', 'Doors should be left out when tile mode is off');
-  // room tiles: the original two unless named, kept out of the settings then, and checked
-  const tv = (extra) => DM.validateParams({ roomCount: 5, avgRoomSize: 20, sizeVariance: 0, entrances: 1, connectionType: 'hall', tileMode: true, ...extra });
-  if ('tileSizes' in tv({}).params) fail('tile mode', 'the original room tiles should not be written into the settings');
-  if ('tileSizes' in tv({ tileSizes: ['5x5', '4x4'] }).params) fail('tile mode', '4x4 and 5x5 named in another order are still the original two');
-  if (tv({ tileSizes: ['5x7', '4x4'] }).params.tileSizes.join() !== '4x4,5x7') fail('tile mode', 'room tiles should be put in their usual order');
-  for (const bad of [[], ['3x3'], '5x6', ['5x6', 'big']]) if (tv({ tileSizes: bad }).ok) fail('tile mode', `room tiles ${JSON.stringify(bad)} should be refused`);
-  if ('tileSizes' in DM.validateParams({ roomCount: 5, avgRoomSize: 20, sizeVariance: 0, entrances: 1, connectionType: 'hall', tileSizes: ['5x6'] }).params) fail('tile mode', 'room tiles should be left out when tile mode is off');
-  const longOnly = DM.generateDungeon({ roomCount: 10, avgRoomSize: 20, sizeVariance: 0, entrances: 1, connectionType: 'hall', tileMode: true, tileSizes: ['5x6'], seed: 'long-only' });
-  if (longOnly.rooms.some((r) => [r.bbox.w, r.bbox.h].sort().join('x') !== '5x6')) fail('tile mode', 'only 5x6 rooms were asked for');
-  if (longOnly.params.minRoomWidth !== 5 || longOnly.params.avgRoomSize !== 30) fail('tile mode', `5x6 rooms only should set the room size to 30 and the minimum to 5, not ${longOnly.params.avgRoomSize} and ${longOnly.params.minRoomWidth}`);
-  // the door spots themselves: the middle of each wall on a 5x5, one square clockwise of the middle on a 4x4
-  const spots = (n) => [0, 1, 2, 3].map((d) => { const out = []; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const edge = [y === 0, x === n - 1, y === n - 1, x === 0][d]; if (edge && DM.isTileDoor(n, n, x, y, d)) out.push(`${x},${y}`); } return out.join(' '); }).join(' | ');
-  if (spots(5) !== '2,0 | 4,2 | 2,4 | 0,2') fail('tile mode', `5x5 door spots are ${spots(5)}`);
-  if (spots(4) !== '1,0 | 3,1 | 2,3 | 0,2') fail('tile mode', `4x4 door spots are ${spots(4)}`);
-  // and on the long rooms: as near the middle of each wall as a 5 ft door gets, read clockwise, either way round
-  const rspots = (w, h) => [0, 1, 2, 3].map((d) => { const out = []; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const edge = [y === 0, x === w - 1, y === h - 1, x === 0][d]; if (edge && DM.isTileDoor(w, h, x, y, d)) out.push(`${x},${y}`); } return out.join(' '); }).join(' | ');
-  for (const [w, h, want] of [[5, 6, '2,0 | 4,2 | 2,5 | 0,3'], [6, 5, '2,0 | 5,2 | 3,4 | 0,2'], [5, 7, '2,0 | 4,3 | 2,6 | 0,3'], [7, 5, '3,0 | 6,2 | 3,4 | 0,2']]) {
-    if (rspots(w, h) !== want) fail('tile mode', `${w}x${h} door spots are ${rspots(w, h)}, not ${want}`);
-  }
-  if (shortfalls > dungeons * 0.05) fail('tile mode', `${shortfalls} of ${dungeons} tile-mode dungeons could not fit every room`);
-}
-
-// ---------------------------------------------------------------------------
 // Building mode (src/building.js): a neat outline cut into rectangular rooms that share walls.
 {
   console.log('\nBuilding mode');
@@ -4685,7 +4572,6 @@ console.log('== statistics');
   {
     const base = { roomCount: 9, avgRoomSize: 30, sizeVariance: 30, entrances: 1, seed: 'bld-set' };
     const err = (raw) => { try { DM.generateDungeon(raw); return null; } catch (e) { return e.message; } };
-    if (!/cannot both be on/.test(err({ ...base, building: true, tileMode: true }) || '')) fail('building', 'building and tile mode together should be refused');
     if (!err({ ...base, building: true, footprint: 'oval' })) fail('building', 'an unknown footprint should be refused');
     if (!err({ ...base, building: true, circulation: 'stairs' })) fail('building', 'an unknown circulation should be refused');
     if (!err({ ...base, building: 'yes' })) fail('building', 'building should have to be true or false');
@@ -4753,125 +4639,8 @@ console.log('== statistics');
     }
   }
 
-  // the tile list on a building: it works, and its rooms are listed honestly
-  {
-    const d = DM.generateDungeon({ roomCount: 12, avgRoomSize: 25, sizeVariance: 30, entrances: 1, building: true, footprint: 'rect', circulation: 'rooms', seed: 'bld-tiles' });
-    const list = DM.tileList(d, DM.TILE_CATALOG);
-    const counted = Object.values(list.needs).reduce((a, n) => a + n, 0) + list.problems.filter((p) => /^Room /.test(p)).length;
-    if (counted < d.rooms.length) fail('building tile list', `only ${counted} of ${d.rooms.length} rooms are on the tile list or its problems`);
-  }
-
   console.log(`  ${made} buildings (${floorsChecked} floors) across all 8 kinds, outlines ${Math.round((fillTotal / floorsChecked) * 100)}% floor on average, ${stairsChecked} stairs checked, ${fallbacks} small buildings fell back to simpler circulation (with a warning)`);
 }
-
-// ---------------------------------------------------------------------------
-// Tile list: the printed tiles a dungeon needs (src/bom.js), against the copy of the Dungeon Tiles catalog kept in the app.
-{
-  console.log('\nTile list');
-  const cat = DM.TILE_CATALOG;
-  // straight stretches are filled with the fewest straight pieces that add up exactly
-  const fills = { 9: 2, 8: 2, 10: 2, 4: 1, 5: 1, 12: 3, 0: 0 };
-  const straights = Object.entries(cat.faces).filter(([, f]) => f.kind === 'hall' && f.hall_width_ft === 5 && f.size[0] === 1 && (f.openings.N || []).length === 1 && (f.openings.S || []).length === 1 && !(f.openings.E || []).length && !(f.openings.W || []).length).map(([id, f]) => ({ id, length: f.size[1] })).sort((a, b) => b.length - a.length);
-  for (const [len, pieces] of Object.entries(fills)) {
-    const got = DM.fillStraight(Number(len), straights);
-    const count = got ? Object.values(got.used).reduce((a, n) => a + n, 0) : null;
-    const squares = got ? Object.entries(got.used).reduce((a, [id, n]) => a + n * cat.faces[id].size[1], 0) : null;
-    if (count !== pieces || squares !== Number(len) || got.over !== 0) fail('tile list', `a straight ${len} long fills as ${JSON.stringify(got)}`);
-  }
-  // a stretch can take a longer piece when it can run under the tiles at its ends: the fewest pieces, then the least overlap
-  const under = (len, over) => JSON.stringify(DM.fillStraight(len, straights, over));
-  const expect = (len, over, want, why) => { if (under(len, over) !== JSON.stringify(want)) fail('tile list', `${why}: ${len} squares with ${over} to spare gave ${under(len, over)}`); };
-  expect(3, 0, { used: { 'H5-S1': 3 }, over: 0 }, 'with nothing to spare, three 1-square straights');
-  expect(3, 4, { used: { 'H5-S4': 1 }, over: 1 }, 'one 4-long piece running 1 square under beats three pieces');
-  expect(2, 2, { used: { 'H5-S4': 1 }, over: 2 }, 'between two junction tiles, a 4-long piece running 1 square under each');
-  expect(6, 5, { used: { 'H5-S5': 1, 'H5-S1': 1 }, over: 0 }, 'two pieces either way, so the one with no overlap');
-  expect(1, 2, { used: { 'H5-S1': 1 }, over: 0 }, 'a single square takes the 1-square straight');
-  // without the 1-square straight, a lone square between two junction tiles cannot be made
-  if (DM.fillStraight(1, straights.filter((x) => x.length > 1), 2) !== null) fail('tile list', 'without a 1-square straight, 1 square with 2 to spare should have no fill');
-  const rng = new DM.Rng('tile-list-tests');
-  let dungeons = 0;
-  let roomsMatched = 0;
-  let roomsTotal = 0;
-  let plansChecked = 0;
-  for (let i = 0; i < 120; i++) {
-    const raw = { roomCount: rng.int(1, 40), avgRoomSize: 30, sizeVariance: 30, entrances: rng.int(1, 4), tileMode: true, connectionType: rng.pick(['hall', 'door']),
-      connectionRandomness: rng.pick([0, 14, 50]), hallTypes: rng.pick([undefined, ['short'], ['spine'], ['curly'], ['short', 'spine', 'curly', 'branching']]),
-      edgeEntrancesOnly: rng.chance(0.8), spacing: rng.pick(DM.SPACINGS), layout: rng.pick(DM.LAYOUTS), seed: `tl-${i}` };
-    if (rng.chance(0.15)) raw.levels = rng.int(2, 3);
-    if (i % 3) raw.tileSizes = rng.pick([['4x4', '5x5', '5x6', '5x7'], ['5x6', '5x7'], ['5x6'], ['5x7'], ['4x4', '5x7']]);
-    // door markers: doorless room tiles in any size, a marker for every doorway
-    const markers = i % 4 === 3;
-    if (markers) { raw.tileDoors = 'markers'; raw.tileSizes = rng.pick([DM.TILE_ROOM_SIZES, ['4x6', '4x8', '6x6'], ['4x5'], ['5x8', '4x4'], ['4x7', '5x5', '5x7']]); }
-    const dun = DM.generateDungeon(raw);
-    const list = DM.tileList(dun, cat);
-    dungeons++;
-    const floors = [dun, ...(dun.floors || [])];
-    floors.forEach((fl, f) => {
-      const lvl = list.levels[f];
-      // every room gets a tile, unless it has no doorway at all (a room reached by stairs only)
-      for (const r of lvl.rooms) {
-        roomsTotal++;
-        if (r.face) roomsMatched++;
-        else if (markers || !/no doorways/.test(r.problem)) fail(`tile list ${i}`, `room ${r.label} has no tile: ${r.problem}`);
-        // with markers every room is a doorless tile (even one reached by stairs only); without, never
-        if (r.face && /-0$/.test(r.face) !== markers) fail(`tile list ${i}`, `room ${r.label} got ${r.face} ${markers ? 'with' : 'without'} door markers`);
-      }
-      // one marker for every doorway: into hallways, between rooms, and in from outside
-      if (markers) {
-        const want = fl.connections.reduce((a, c) => a + c.openings.length, 0) + (fl.entrances || []).filter((e) => e.kind === 'door').length;
-        if (lvl.openings !== want) fail(`tile list ${i}`, `level ${lvl.level}: counted ${lvl.openings} doorways for markers, not ${want}`);
-      }
-      // the hallway pieces and the stretches no piece makes cover exactly the hallway squares
-      const hallSquares = fl.halls.reduce((a, h) => a + h.cells.length, 0);
-      const pieceSquares = Object.entries(lvl.needs).filter(([id]) => cat.faces[id].kind === 'hall').reduce((a, [id, n]) => a + n * cat.faces[id].size[0] * cat.faces[id].size[1], 0);
-      const unbuilt = lvl.problems.reduce((a, p) => a + Number((p.match(/stretch (\d+) square/) || [0, 0])[1]), 0);
-      if (pieceSquares - lvl.overlap + unbuilt !== hallSquares) fail(`tile list ${i}`, `level ${lvl.level}: hallway pieces cover ${pieceSquares} squares (${lvl.overlap} under rooms) and ${unbuilt} are unbuilt, of ${hallSquares}`);
-      // every stretch that cannot be made says why
-      for (const p of lvl.problems) if (/stretch/.test(p) && !/even running (under the room tile|1 square under the hallway tile)/.test(p)) fail(`tile list ${i}`, `a stretch problem gives no reason: ${p}`);
-    });
-    // the needs are the most any one level needs
-    for (const [id, n] of Object.entries(list.needs)) if (n !== Math.max(...list.levels.map((l) => l.needs[id] || 0))) fail(`tile list ${i}`, `${id}: needs ${n}, not the most of any level`);
-    if (markers) {
-      const m = list.markers;
-      if (!m || m.total !== Math.max(...list.levels.map((l) => l.openings)) || m.doors + m.open !== m.total) fail(`tile list ${i}`, `marker count is off: ${JSON.stringify(m)}`);
-      if (!DM.tileListText(list, cat, []).includes(`${m.total} x door marker`)) fail(`tile list ${i}`, 'the text list does not give the door markers');
-    } else if (list.markers) fail(`tile list ${i}`, 'markers counted without door markers on');
-    // a print plan covers everything, and a single-sided one has enough copies of each tile
-    for (const two of [false, true]) {
-      const plan = DM.tilePrintPlan(list.needs, cat, two);
-      plansChecked++;
-      if (!plan.complete || Object.keys(plan.missing).length) fail(`tile list ${i}`, `${two ? 'double' : 'single'}-sided plan is short: ${JSON.stringify(plan.missing)}`);
-      if (!two) {
-        for (const [id, n] of Object.entries(list.needs)) {
-          const have = plan.editions.reduce((a, e) => a + e.copies * (cat.editions.find((x) => x.id === e.id).faces_available[id] || 0), 0);
-          if (have < n) fail(`tile list ${i}`, `single-sided plan prints ${have} x ${id}, needs ${n}`);
-        }
-      }
-      if (plan.sheets !== plan.editions.reduce((a, e) => a + e.sheets, 0)) fail(`tile list ${i}`, 'plan sheet count does not add up');
-    }
-    const text = DM.tileListText(list, cat, [{ ...DM.tilePrintPlan(list.needs, cat, false), doubleSided: false }]);
-    if (!/^Tiles needed: \d+/.test(text) || !text.includes('Rooms:')) fail(`tile list ${i}`, 'the text list is malformed');
-  }
-  // one printing is enough for a small dungeon, and nothing is printed for nothing
-  const none = DM.tilePrintPlan({}, cat, false);
-  if (none.sheets !== 0 || !none.complete) fail('tile list', 'an empty list should need no printing');
-  // small asks get the cheapest printing the catalog offers: no edition alone gives the same tiles on fewer sheets
-  for (const [want, two] of [[{ 'R5-1': 1 }, false], [{ 'R5-1': 2 }, true], [{ 'R4P-1': 1, 'R4P-2O': 1 }, false], [{ 'H5-L': 3, 'H5-S4': 1 }, true]]) {
-    const plan = DM.tilePrintPlan(want, cat, two);
-    if (!plan.complete) fail('tile list', `${JSON.stringify(want)} should be printable`);
-    const cheapest = Math.min(...cat.editions.filter((e) => !!e.double_sided === two).map((e) => {
-      const per = Object.entries(want).map(([id, n]) => (e.faces_available[id] ? Math.ceil(n / e.faces_available[id]) : Infinity));
-      return Math.max(...per) * e.sheets;
-    }));
-    if (plan.sheets > cheapest) fail('tile list', `${JSON.stringify(want)} (${two ? 'double' : 'single'}-sided) takes ${plan.sheets} sheets, but one file gives it in ${cheapest}`);
-  }
-  // a dungeon not made in tile mode: its odd rooms are listed, not dropped
-  const plain = DM.generateDungeon({ roomCount: 12, avgRoomSize: 30, sizeVariance: 30, entrances: 1, connectionType: 'hall', roomShapes: ['L', 'T'], seed: 'tile-list-plain' });
-  const plainList = DM.tileList(plain, cat);
-  if (plainList.problems.filter((p) => /^Room /.test(p)).length < 10) fail('tile list', `L and T rooms should be listed as having no tile: ${plainList.problems.slice(0, 3)}`);
-  console.log(`  ${dungeons} dungeons: ${roomsMatched} of ${roomsTotal} rooms have a tile, ${plansChecked} print plans checked`);
-}
-
 
 // ---- encounters in the rooms (src/encounters.js) ----
 // With a stand-in for Duckweed's Encounter Roller (the real one is private and not in this repo), and with the real one too if
@@ -5160,10 +4929,10 @@ console.log('== statistics');
   check(DM.generateDungeon({ ...DM.formDefaults(), hallWidth: 3, doubleDoors: 'all', seed: 'dd-w3' }), 'width 3');
   check(DM.generateDungeon({ ...DM.formDefaults(), levels: 3, doubleDoors: 'all', seed: 'dd-levels' }), 'levels');
   if (check(DM.generateDungeon({ ...DM.formDefaults(), building: true, doubleDoors: 'all', seed: 'dd-bld' }), 'building') === 0) fail('double doors', 'a building with wide corridors got no double doors on All');
-  // ignored for hallways 1 square wide (and so in tile mode)
-  for (const raw of [{ hallWidth: 1 }, { tileMode: true }]) {
-    const d = DM.generateDungeon({ ...DM.formDefaults(), ...raw, hallDoors: 'all', doubleDoors: 'all', seed: 'dd-narrow' });
-    if (d.connections.some((c) => c.openings.some((o) => o.double))) fail('double doors', `double doors in hallways 1 square wide (${JSON.stringify(raw)})`);
+  // ignored for hallways 1 square wide
+  {
+    const d = DM.generateDungeon({ ...DM.formDefaults(), hallWidth: 1, hallDoors: 'all', doubleDoors: 'all', seed: 'dd-narrow' });
+    if (d.connections.some((c) => c.openings.some((o) => o.double))) fail('double doors', 'double doors in hallways 1 square wide');
   }
   // the setting changes only the doors: the same rooms and hallways whatever it is
   const plan = (d) => JSON.stringify([d.rooms.map((r) => r.cells), d.halls.map((h) => h.cells), d.connections.map((c) => c.openings.map((o) => [o.x, o.y, o.d, o.style])), d.entrances]);

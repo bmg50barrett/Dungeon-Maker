@@ -375,35 +375,7 @@
     return finishShape(built);
   }
 
-  /**
-   * The one square on each wall of a w x h tile room that may take a door, as matched by the printed room tiles: k squares
-   * in from the wall's left end going clockwise round the room, where k = floor((length - 1) / 2) for that wall's length.
-   * On an odd wall (5 or 7 long) that is the middle of the wall; on an even one (4 or 6) a 5 ft door cannot be in the
-   * middle, so it sits one square clockwise of it, and the doors make a pinwheel. The rule reads the same from every wall,
-   * so it holds however the tile is turned, which is what lets a few tile layouts cover every room. (x, y) is the square
-   * inside the room, d the wall it is on (0 N, 1 E, 2 S, 3 W).
-   */
-  function isTileDoor(w, h, x, y, d) {
-    const kw = Math.floor((w - 1) / 2);
-    const kh = Math.floor((h - 1) / 2);
-    return [x === kw, y === kh, x === w - 1 - kw, y === h - 1 - kh][d];
-  }
-
-  /**
-   * A room for tile mode: a w x h rectangle, as the printed room tiles. With doors printed on the tiles its only door spots
-   * are those of isTileDoor; with `markers` (doorless tiles and door markers) a door can go anywhere along a wall.
-   */
-  function makeTileRoom(w = 5, h = w, markers = false) {
-    const shape = finishShape({ g: fullGrid(w, h), W: w, H: h, kind: 'rect' });
-    if (!markers) shape.open = shape.open.map((list, d) => list.filter((i) => isTileDoor(w, h, shape.cells[i][0], shape.cells[i][1], d)));
-    shape.tile = !markers; // (only printed doors need lining up with the tile's door spots)
-    shape.tileMarkers = markers;
-    return shape;
-  }
-
   DM.makeRoomShape = makeRoomShape;
-  DM.makeTileRoom = makeTileRoom;
-  DM.isTileDoor = isTileDoor;
   DM.isValidShape = isValidShape; // exposed for tests
   DM.SHAPE_KINDS = KIND_NAMES;
   /** Smallest room area (squares) at which each shape is offered; below it, only rectangles fit. */
