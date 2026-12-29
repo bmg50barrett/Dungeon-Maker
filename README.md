@@ -571,7 +571,8 @@ legend and the picture's key).
   dungeon's seed, the room, and how many times it has been rerolled. So a share link holds the encounter settings and the
   rerolls, and opening it rolls the same encounters, with the same roller. The data (JSON) and an edited dungeon kept on this
   device hold each room's encounter as it was rolled (`room.encounter`, and the settings in `encounters`), so they do not
-  depend on the roller staying the same. Every encounter has the roller's seed code (`code`), which replays it in the roller.
+  depend on the roller staying the same. Every encounter has the roller's seed code (`code`), which replays it in the roller:
+  **Open in roller** under a room's encounter opens it there (without changing the roller's own settings).
   Rooms are rolled as the roller's single encounters (no hex, no area check of the roller's own: the room's chance is decided
   by the same d6), so a code opens in the roller's Single encounter mode.
 - A room drawn by hand has no encounter until it is rerolled. A level built again gets fresh ones.

@@ -723,10 +723,10 @@ input[aria-invalid='true'] { border-color: var(--heading); box-shadow: inset 0 0
 .encounter-row .what { min-width: 0; }
 .encounter-row .what b { color: var(--heading); font-weight: 600; }
 .encounter-row .what .sub { display: block; font-size: 14px; color: var(--muted); }
-.encounter-row .what a { color: inherit; }
+.encounter-row .what a:not(.link-btn) { color: inherit; }
 .encounter-row.none .what { color: var(--muted); }
 .encounter-row button { align-self: center; }
-.encounter-row .what .loot-btns { display: flex; gap: 12px; }
+.encounter-row .what .loot-btns { display: flex; flex-wrap: wrap; gap: 0 12px; }
 .encounter-row .what .loot { color: var(--ink); }
 
 

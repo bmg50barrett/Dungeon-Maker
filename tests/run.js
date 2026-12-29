@@ -5043,6 +5043,8 @@ console.log('== statistics');
     DM.applyTreasure(lootStub, replay);
     if (JSON.stringify(DM.allRooms(replay)[1].encounter.treasure) !== JSON.stringify(r1.encounter.treasure)) fail('encounters loot', 'a link did not bring back the same loot');
     const md = DM.encounterMarkdown(d);
+    if (!md.includes(`[Encounter Roller](https://encounter.duckweed.dev/dist/#${r0.encounter.code})`)) fail('encounters', 'the Markdown note should link each encounter to the roller');
+    if (DM.encounterRollerLink('C1.3."> x.a+b') !== 'https://encounter.duckweed.dev/dist/#C1.3.%22%3E%20x.a+b') fail('encounters', `a roller link: ${DM.encounterRollerLink('C1.3."> x.a+b')}`);
     if (!md.includes('* **Loot.** hoard') || !md.includes('[Wand](https://x/wand)')) fail('encounters loot', 'the Markdown note should list the loot');
     DM.rerollRoom(stub, d, r1, d.encounters.settings);
     if (r1.encounter.treasure || d.encounters.treasure[k1] || !r0.encounter.treasure) fail('encounters loot', "rerolling a room should take only that room's loot away");

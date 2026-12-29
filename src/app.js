@@ -1183,7 +1183,15 @@
     return line;
   }
 
-  /** Loot and Hoard under a fight: roll (or roll again) its loot. */
+  /** The link that opens a room's encounter in the Encounter Roller. */
+  function rollerLink(e) {
+    const a = linkText('Open in roller', DM.encounterRollerLink(e.code));
+    a.className = 'link-btn';
+    a.title = 'Open this encounter in the Encounter Roller. Your settings there stay as they are.';
+    return a;
+  }
+
+  /** Loot and Hoard under a fight: roll (or roll again) its loot. And the link to the roller. */
   function lootButtons(d, room) {
     const e = room.encounter;
     const bar = document.createElement('span');
@@ -1201,6 +1209,7 @@
       });
       bar.append(b);
     }
+    if (e.code) bar.append(rollerLink(e));
     return bar;
   }
 
@@ -1219,6 +1228,12 @@
       const b = document.createElement('b');
       b.textContent = `Loot: ${e.loot.name}. `;
       what.append(b, e.loot.text);
+      if (e.code) {
+        const bar = document.createElement('span');
+        bar.className = 'sub loot-btns';
+        bar.append(rollerLink(e));
+        what.append(bar);
+      }
     } else {
       const b = document.createElement('b');
       b.textContent = `${e.ok ? e.theme : `${e.type}: nothing fits`}. `;

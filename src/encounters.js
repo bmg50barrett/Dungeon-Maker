@@ -430,6 +430,9 @@
 
   const fmt = (n) => Number(n || 0).toLocaleString('en-US');
 
+  /** The address that opens an encounter in the Encounter Roller, by its seed code. */
+  const rollerLink = (code) => `https://encounter.duckweed.dev/dist/#${encodeURI(code)}`;
+
   /** One line for a room's encounter, like "Duergar raiders: 1× Duergar Warlord, 3× Duergar (1,100 XP, Moderate)". */
   function encounterLine(enc) {
     if (!enc) return 'No encounter';
@@ -469,7 +472,7 @@
           for (const x of e.treasure.list) L.push(`\t* ${x.url ? x.text.replace(x.name, `[${x.name}](${x.url})`) : x.text}`);
         }
       }
-      L.push(`* **Seed.** \`${e.code}\` replays this roll in the Encounter Roller.`, '');
+      L.push(`* **Seed.** \`${e.code}\` replays this roll in the [Encounter Roller](${rollerLink(e.code)}).`, '');
     }
     return L.join('\n');
   }
@@ -484,6 +487,7 @@
   DM.encodeEncounters = encodeEncounters;
   DM.decodeEncounters = decodeEncounters;
   DM.encounterRoomKey = roomKey;
+  DM.encounterRollerLink = rollerLink;
   DM.encounterSeedText = rollSeedText;
   DM.usableRoller = usableRoller;
   DM.rollEncounters = rollEncounters;
