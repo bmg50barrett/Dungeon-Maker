@@ -52,7 +52,6 @@
       this.options = { showGrid: true, showLabels: true, labelPosition: 'inside', hatching: false, caveWalls: false };
       this.theme = DM.themeFrom(DM.defaultColors()); // what each thing is drawn in
       this._fitted = false; // is the view still the one fit() chose (not panned or zoomed since)?
-      this.leftInset = 0; // px at the left of the canvas covered by a panel (the Encounters or Room names list)
       this.dpr = 1;
       this._drag = null;
       this._raf = 0;
@@ -99,18 +98,6 @@
         if (this._fitted) this._centre();
         else this.requestDraw();
       } else this.fit();
-    }
-
-    /**
-     * A panel now covers `px` at the left of the canvas (0: none): the map slides right by half of what that changed, so
-     * it stays centred in the part that can be seen, and slides back when the panel closes.
-     */
-    setLeftInset(px) {
-      const inset = Math.max(0, Math.round(px || 0));
-      if (inset === this.leftInset) return;
-      this.view.tx += (inset - this.leftInset) / 2;
-      this.leftInset = inset;
-      this.requestDraw();
     }
 
     /** Turn edit mode on or off. What a click or a drag does while it is on depends on the tool (setEditTool). */
@@ -238,7 +225,7 @@
       if (!this._size || this._size.w !== cw || this._size.h !== ch) this.resize();
       const s = this.view.scale;
       const b = this._contentBounds(s);
-      this.view.tx = this.leftInset / 2 + cw / 2 - ((b.x0 + b.x1) / 2) * s;
+      this.view.tx = cw / 2 - ((b.x0 + b.x1) / 2) * s;
       this.view.ty = ch / 2 - ((b.y0 + b.y1) / 2) * s;
       this._fitted = true;
       this.requestDraw();

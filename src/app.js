@@ -697,10 +697,30 @@
       row.append(label, input);
       list.append(row);
     }
+    layOutRoomNames();
     updateRoomNamesCount();
   }
 
-  /** Show or hide the panel. Opening it puts the cursor in the first room's box. */
+  /**
+   * Fill the left column of the room names to the bottom of the panel before starting the next one. With more rooms than
+   * all the columns can show at once, the columns grow evenly and the list scrolls down.
+   */
+  function layOutRoomNames() {
+    const list = $('roomNameList');
+    const rows = list.querySelectorAll('.room-name-row');
+    list.classList.remove('by-column'); // (measured without it, so only the columns that fit are counted)
+    if (!rows.length || !list.clientHeight) return;
+    const style = getComputedStyle(list);
+    const columns = style.gridTemplateColumns.split(' ').length;
+    const gap = parseFloat(style.rowGap) || 0;
+    const height = list.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+    const fit = Math.floor((height + gap) / (rows[0].getBoundingClientRect().height + gap));
+    list.style.setProperty('--rows', Math.max(1, fit, Math.ceil(rows.length / columns)));
+    list.classList.add('by-column');
+  }
+  if (typeof ResizeObserver === 'function') new ResizeObserver(() => layOutRoomNames()).observe($('roomNameList'));
+
+  /** Show or hide the panel. It lies over the map, which stays where it is. Opening it puts the cursor in the first room's box. */
   function setRoomNamesOpen(open) {
     $('roomPanel').hidden = !open;
     $('roomNamesButton').setAttribute('aria-pressed', String(open));
@@ -710,26 +730,7 @@
       const first = $('roomNameList').querySelector('input');
       if (first) first.focus();
     }
-    updatePanelInset();
   }
-
-  /**
-   * The Encounters and Room names lists lie over the left of the map: while one is open the map slides right, to the
-   * middle of what can still be seen, and slides back when it closes. (Not when the list is as wide as the map, as on a
-   * phone, where sliding would not help.)
-   */
-  function updatePanelInset() {
-    const panel = ['encounterPanel', 'roomPanel'].map($).find((el) => el && !el.hidden);
-    let inset = 0;
-    if (panel) {
-      const map = renderer.canvas.getBoundingClientRect();
-      const box = panel.getBoundingClientRect();
-      inset = box.right - map.left;
-      if (inset <= 0 || inset > map.width * 0.75) inset = 0;
-    }
-    renderer.setLeftInset(inset);
-  }
-  window.addEventListener('resize', () => requestAnimationFrame(updatePanelInset));
 
   $('roomNamesButton').addEventListener('click', () => setRoomNamesOpen(!namePanelOpen()));
   $('closeRoomNames').addEventListener('click', () => {
@@ -1392,7 +1393,6 @@
       showEncounters();
       $('closeEncounters').focus();
     }
-    updatePanelInset();
   }
   $('encounterButton').addEventListener('click', () => setEncountersOpen(!encPanelOpen()));
   $('closeEncounters').addEventListener('click', () => {
