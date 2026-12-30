@@ -63,13 +63,12 @@
   }
 
   /**
-   * The details of the rooms on the levels asked for: { rooms: [{ level, tag, name, ways, parts }], bare: [tags] }. `parts` is
-   * [{ title, lines, list, after }]: encounter, loot, treasure, secrets. `bare` are the rooms with nothing to tell. Rooms go by
-   * level, then number. With nothing in any room but entrances and stairs, `rooms` is empty: the map says it all.
+   * The details of every room on the levels asked for, by level, then number: [{ level, tag, name, ways, parts }]. `parts` is
+   * [{ title, lines, list, after }]: encounter, loot, treasure, secrets (none in an empty room). With nothing in any room but
+   * entrances and stairs, the list is empty: the map says it all.
    */
   function roomDetails(dungeon, levels) {
     const rooms = [];
-    const bare = [];
     let worth = false;
     for (const n of levels) {
       const floor = DM.floorView(dungeon, n);
@@ -78,11 +77,10 @@
         const ways = wayLines(floor, room);
         const parts = [...(room.encounter ? encounterDetails(room.encounter) : []), ...(room.treasure || []).map((s) => spotDetails(room, s))];
         if (name || parts.length || ways.some((w) => /^(Secret|Locked)/.test(w))) worth = true;
-        if (name || parts.length || ways.length) rooms.push({ level: n, tag: DM.roomTag(room), name, ways, parts });
-        else bare.push(DM.roomTag(room));
+        rooms.push({ level: n, tag: DM.roomTag(room), name, ways, parts });
       }
     }
-    return worth ? { rooms, bare } : { rooms: [], bare: [] };
+    return worth ? rooms : [];
   }
 
   DM.roomDetails = roomDetails;

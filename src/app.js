@@ -2563,7 +2563,7 @@
   function fillPrintDetails() {
     const box = $('printDetails');
     box.textContent = '';
-    const { rooms, bare } = forPlayers() ? { rooms: [], bare: [] } : DM.roomDetails(DM.current, levelsToDraw());
+    const rooms = forPlayers() ? [] : DM.roomDetails(DM.current, levelsToDraw());
     if (!rooms.length) return;
     const add = (parent, tag, text) => {
       const el = document.createElement(tag);
@@ -2572,7 +2572,6 @@
       return el;
     };
     add(box, 'h2', `Rooms of dungeon ${DM.current.seed}`);
-    if (bare.length) add(box, 'p', `Nothing noted in ${bare.length === 1 ? 'room' : 'rooms'} ${bare.join(', ')}.`).className = 'print-bare';
     for (const room of rooms) {
       const whole = add(box, 'div', '');
       whole.className = 'print-room';
@@ -2580,6 +2579,7 @@
       div.className = 'print-part';
       add(div, 'h3', `${room.tag}${room.name ? ` - ${room.name}` : ''}`);
       if (room.ways.length) add(div, 'p', `${room.ways.join('. ')}.`);
+      if (!room.parts.length) add(div, 'p', 'Empty room.');
       room.parts.forEach((part, i) => {
         const box = i === 0 ? div : add(whole, 'div', '');
         box.className = 'print-part';
