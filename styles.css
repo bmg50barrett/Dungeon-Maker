@@ -908,8 +908,8 @@ details.sources { margin-top: 16px; border-top: 1px solid var(--tint); border-bo
   .print-page + .print-page { break-before: page; }
   .print-map { flex: 0 1 auto; width: 100%; min-height: 0; object-fit: contain; }
   .print-strip { flex: none; width: 100%; }
-  /* what is in each room, after the maps: black on paper in both themes, in two columns; a room stays in one column; one longer than a column breaks between its parts */
-  #printDetails:not(:empty) { display: block; break-before: page; columns: 2; column-gap: 8mm; font: 10.5pt/1.3 var(--font-text); color: CanvasText; }
+  /* what is in each room, after the maps: black on paper in both themes, in two columns; the left one filled first, then the right; a room can run on into the next, but a fight or a hoard is kept whole */
+  #printDetails:not(:empty) { display: block; break-before: page; columns: 2; column-fill: auto; column-gap: 8mm; font: 10.5pt/1.3 var(--font-text); color: CanvasText; }
   #printDetails h2, #printDetails h3, #printDetails h4 { margin: 0; font-family: var(--font-display); font-weight: 400; color: CanvasText; break-after: avoid; }
   #printDetails h2 { column-span: all; margin-bottom: 4mm; font-size: 18pt; border-bottom: var(--stroke-chapter) solid var(--gold); }
   #printDetails h3 { font-size: 14pt; border-bottom: var(--stroke-section) solid var(--gold); }
@@ -918,7 +918,7 @@ details.sources { margin-top: 16px; border-top: 1px solid var(--tint); border-bo
   #printDetails ul { margin: 0.5mm 0; padding-left: 5mm; }
   #printDetails li { overflow-wrap: anywhere; }
   #printDetails .print-bare { column-span: all; margin: -2mm 0 4mm; }
-  .print-room { break-inside: avoid; margin-bottom: 5mm; }
+  .print-room { margin-bottom: 5mm; }
   .print-part { break-inside: avoid; }
   .map-bar, .level-tabs, .all-levels { display: none !important; }
 }
