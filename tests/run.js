@@ -868,7 +868,7 @@ console.log('== room labels');
 console.log('== room details (printed after the map)');
 {
   const d = DM.generateDungeon({ ...DM.formDefaults(), seed: 'details', levels: 2 });
-  if (DM.roomDetails(d, [1, 2]).rooms.length) fail('details', 'a dungeon with nothing noted in its rooms should print no details');
+  if (DM.roomDetails(d, [1, 2]).length) fail('details', 'a dungeon with nothing noted in its rooms should print no details');
   const [a, b, c] = DM.floorView(d, 1).rooms;
   a.name = 'Gallery';
   a.encounter = { ok: true, theme: 'Rats', text: 'They gnaw.', xp: 100, difficulty: 'Low', creatures: [{ count: 2, name: 'Giant Rat', cr: '1/8', source: 'MM', xp: 50 }], treasure: { summary: '5 GP', list: [{ text: '5 GP coins' }] } };
@@ -881,10 +881,10 @@ console.log('== room details (printed after the map)');
   const all = JSON.stringify(DM.roomDetails(d, [1]));
   for (const want of ['Gallery', 'Encounter: Rats', '2× Giant Rat (CR 1/8, MM), 50 XP each', '100 XP, Low.', '5 GP coins', 'Secret treasure (upper left)', 'Insight (WIS) DC 12', '1,240 GP', 'A ruby', 'Secret (lower right)', 'Perception (WIS) DC 17', 'A loose brick.']) if (!all.includes(want)) fail('details', `the details leave out "${want}"`);
   if (door && (all.match(/Secret door to room/g) || []).length < 2) fail('details', 'a secret door should be noted in both its rooms');
-  if (DM.roomDetails(d, [1]).rooms.length + DM.roomDetails(d, [1]).bare.length !== DM.floorView(d, 1).rooms.length) fail('details', 'every room should be told of or listed as empty');
-  if (DM.roomDetails(d, [2]).rooms.length) fail('details', "one level's details should not hold another's");
+  if (DM.roomDetails(d, [1]).length !== DM.floorView(d, 1).rooms.length) fail('details', 'every room should be listed, empty or not');
+  if (DM.roomDetails(d, [2]).length) fail('details', "one level's details should not hold another's");
   const app = require('fs').readFileSync(require('path').join(__dirname, '..', 'src', 'app.js'), 'utf8');
-  if (!/forPlayers\(\) \? \{ rooms: \[\], bare: \[\] \} : DM\.roomDetails/.test(app)) fail('details', 'the player version should print no room details');
+  if (!/forPlayers\(\) \? \[\] : DM\.roomDetails/.test(app) || !app.includes("'Empty room.'")) fail('details', 'the player version should print no room details, and a room with nothing in it should say so');
   console.log('  done');
 }
 

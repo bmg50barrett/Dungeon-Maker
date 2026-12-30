@@ -943,7 +943,6 @@ details.sources { margin-top: 16px; border-top: 1px solid var(--tint); border-bo
   #printDetails p { margin: 0.5mm 0; white-space: pre-wrap; overflow-wrap: anywhere; }
   #printDetails ul { margin: 0.5mm 0; padding-left: 5mm; }
   #printDetails li { overflow-wrap: anywhere; }
-  #printDetails .print-bare { column-span: all; margin: -2mm 0 4mm; }
   .print-room { margin-bottom: 5mm; }
   .print-part { break-inside: avoid; }
   .map-bar, .level-tabs, .all-levels { display: none !important; }

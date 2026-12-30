@@ -623,7 +623,7 @@ At the bottom of the Export column (Share & export). All of it is made in the pa
 - **Print** prints the map on one page, with the same picture (and the same legend switch), but no background round
   the dungeon: only the paper. Lines too pale to see on white (Lamplight's) are printed in dark ink there.
   After the map comes a page of **room details** (`src/details.js`): each room's name, encounter, loot, treasure, secrets,
-  entrances, stairs, and secret and locked doors. It is left out of the player version, and when no room has any of it.
+  entrances, stairs, and secret and locked doors, or "Empty room." It is left out of the player version, and when no room has any of it.
   Ctrl+P and the browser's own Print menu print the map too, but the picture is made at
   the last moment there, so the Print button is the more dependable way.
 
