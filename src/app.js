@@ -1760,7 +1760,7 @@
     return TOOL_HINTS[touch && ['door', 'draw', 'room', 'treasure', 'secret'].includes(tool) ? `${tool}Touch` : tool];
   }
 
-  // The controls of each tool, as a list under the tools (the same rows for a mouse, and for a touch screen, which has no right or middle button)
+  // The controls of each tool, as a list beside the tools (the same rows for a mouse, and for a touch screen, which has no right or middle button)
   const TOOL_CONTROLS = {
     door: [['Left click', 'Add a door to a wall, or change a door'], ['Right click', 'Remove a door'], ['Drag', 'Pan (left or middle button)']],
     doorTouch: [['Tap', 'Add a door to a wall, or change a door'], ['Press and hold', 'Remove a door'], ['Drag', 'Pan']],
@@ -1797,7 +1797,8 @@
   function setEditTool(tool) {
     renderer.setEditTool(tool);
     showToolControls(renderer.editTool);
-    for (const b of $('editTools').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.tool === renderer.editTool));
+    fitEditMenu();
+    for (const b of $('editTools').querySelectorAll('[data-tool]')) b.setAttribute('aria-pressed', String(b.dataset.tool === renderer.editTool));
     $('canvasHint').textContent = toolHint(renderer.editTool);
     showPlaceButton();
   }
@@ -1806,16 +1807,48 @@
     renderer.setEditMode(on);
     const button = $('editMode');
     button.setAttribute('aria-pressed', String(on));
-    button.title = on ? 'Edit mode is on: click here to leave it (E)' : 'Edit the doors, hallways, rooms, stairs, treasure and secrets (E)';
+    button.title = on ? 'Edit mode is on: click here to leave it (E)' : 'Edit the doors, hallways, rooms, stairs, treasure, secrets, room names and encounters (E)';
     $('editTools').hidden = !on;
     $('editControls').hidden = !on;
     if (on) setEditTool('door');
-    else $('canvasHint').textContent = MAP_HINT;
+    else {
+      $('canvasHint').textContent = MAP_HINT;
+      // the Room names and Encounters lists are part of the Edit menu, so they close with it
+      const inList = ['roomPanel', 'encounterPanel'].some((id) => $(id).contains(document.activeElement));
+      if (namePanelOpen()) setRoomNamesOpen(false);
+      if (encPanelOpen()) setEncountersOpen(false);
+      if (inList) button.focus();
+    }
     showPlaceButton();
+    fitEditMenu();
+  }
+
+  /**
+   * Make the Edit menu fit the map on show. A map too short for its column gets two columns; the legend, in the corner under
+   * it, moves to the bottom left corner when the menu reaches it; and the tool's controls hide while an open list or the legend lies
+   * over them. On a phone the menu is above the map and none of this is needed.
+   */
+  function fitEditMenu() {
+    const stack = $('mapStack');
+    const is = (name, on) => stack.classList.toggle(name, on);
+    for (const name of ['menu-wide', 'legend-aside', 'controls-covered']) is(name, false);
+    const tools = $('editTools');
+    if (tools.hidden || window.matchMedia('(max-width: 760px)').matches) return;
+    const box = (el) => el.getBoundingClientRect();
+    const GAP = 8;
+    const meet = (a, b) => a.left < b.right + GAP && b.left < a.right + GAP && a.top < b.bottom + GAP && b.top < a.bottom + GAP;
+    is('menu-wide', box(tools).bottom > box(renderer.canvas).bottom - GAP);
+    is('legend-aside', meet(box(tools), box($('legend'))));
+    const over = [$('legend'), $('roomPanel'), $('encounterPanel')].filter((el) => !el.hidden);
+    is('controls-covered', over.some((el) => meet(box($('editControls')), box(el))));
+  }
+  if (typeof ResizeObserver === 'function') {
+    const watch = new ResizeObserver(() => fitEditMenu());
+    for (const id of ['mapStack', 'legend', 'roomPanel', 'encounterPanel']) watch.observe($(id)); // (opening, closing and folding change their size too)
   }
 
   $('editMode').addEventListener('click', () => setEditMode($('editMode').getAttribute('aria-pressed') !== 'true'));
-  for (const b of $('editTools').querySelectorAll('button')) b.addEventListener('click', () => setEditTool(b.dataset.tool));
+  for (const b of $('editTools').querySelectorAll('[data-tool]')) b.addEventListener('click', () => setEditTool(b.dataset.tool));
   // ---- undo and redo -----------------------------------------------------------------------
   // Every change to the dungeon on the page (a door, a hallway, stairs, a room name, a level built again) is kept as a step: DM.EditHistory
   // holds a copy of the dungeon from before it. Undo and Redo are the two buttons on the map and Ctrl+Z / Ctrl+Y (Ctrl+Shift+Z).
@@ -1888,7 +1921,7 @@
     } else if (key === 'f') {
       renderer.fit(); // (in Edit mode a double-click is for the doors and hallways, so this is how a mouse gets the whole map back)
     } else if (on && TOOL_KEYS[key]) {
-      const button = [...$('editTools').querySelectorAll('button')].find((b) => b.dataset.tool === TOOL_KEYS[key]);
+      const button = [...$('editTools').querySelectorAll('[data-tool]')].find((b) => b.dataset.tool === TOOL_KEYS[key]);
       if (!button || button.hidden) return;
       setEditTool(TOOL_KEYS[key]);
     } else {

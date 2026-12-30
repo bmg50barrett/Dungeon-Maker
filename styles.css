@@ -631,14 +631,25 @@ input[aria-invalid='true'] { border-color: var(--heading); box-shadow: inset 0 0
 #map.dragging { cursor: grabbing; }
 #map.editing { outline: 3px solid var(--c-arrow, var(--wine)); outline-offset: -3px; }
 
-/* above the legend card, so it never covers a button; the edit tools (while Edit is on) are a row under the buttons */
-.toolbar { --tool: 34px; position: absolute; top: calc(var(--frame-pad) + 14px); right: calc(var(--frame-pad) + 14px); z-index: 2; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+/* above the legend card, so it never covers a button; the edit tools (while Edit is on) are a column under the
+   Edit button, down the right side. The empty parts of these boxes let clicks through to the map */
+.toolbar { --tool: 34px; --menu: 116px; position: absolute; top: calc(var(--frame-pad) + 14px); right: calc(var(--frame-pad) + 14px); z-index: 2; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; pointer-events: none; }
+.toolbar button, .edit-controls { pointer-events: auto; }
 /* the map's buttons are smaller than the form's on a screen with a mouse; where there is a finger (a phone, a tablet) they keep the full tap size */
 @media (pointer: coarse), (max-width: 760px) { .toolbar { --tool: var(--tap); } }
 .toolbar-row, .edit-tools { display: flex; gap: 6px; }
-.edit-tools { flex-wrap: wrap; justify-content: flex-end; max-width: min(620px, 70vw); } /* (seven tools: a second row when the map is narrow) */
+.edit-menu { display: flex; flex-direction: row-reverse; align-items: flex-start; gap: 6px; }
+.edit-tools { flex: none; flex-direction: column; width: var(--menu); }
+.toolbar .edit-toggle { min-width: var(--menu); } /* (as wide as the column that hangs under it) */
+#roomNamesButton { margin-top: 8px; } /* a gap between the tools and the lists */
+/* set by fitEditMenu (app.js): a map too short for one column gets two, and the legend moves to the bottom left corner when the menu reaches it */
+.map-stack.menu-wide .edit-tools { display: grid; grid-template-columns: 1fr 1fr; width: calc(2 * var(--menu) + 6px); }
+.map-stack.menu-wide #roomNamesButton { margin-top: 0; }
+.map-stack.legend-aside .legend { right: auto; left: calc(var(--frame-pad) + 14px); }
+.map-stack.menu-wide .room-panel { width: min(640px, max(calc(100% - 276px), min(340px, calc(100% - 28px)))); }
+.map-stack.controls-covered .edit-controls { display: none; }
 .edit-tools[hidden] { display: none; }
-/* the controls of the picked tool, right-aligned under the tools: a card in the legend's style (a gold rule above and below) */
+/* the controls of the picked tool, to the left of the tools: a card in the legend's style (a gold rule above and below) */
 .edit-controls {
   margin: 0;
   padding: 6px 12px;
@@ -689,15 +700,14 @@ input[aria-invalid='true'] { border-color: var(--heading); box-shadow: inset 0 0
 .toolbar button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 /* the room names panel: a card over the left of the map, in the legend's style (a gold rule above and below). However many rooms there
    are, the panel keeps to the height of the map and its list scrolls inside it, in as many columns as fit */
-.toolbar .names-toggle[aria-pressed='true'] { color: var(--on-fill); background: var(--fill); border-color: var(--fill); }
-.toolbar .names-toggle[aria-pressed='true']:hover { background: var(--fill); }
 .room-panel {
   position: absolute;
   z-index: 3;
   top: 14px;
   bottom: 14px;
   left: 14px;
-  width: min(640px, calc(100% - 28px));
+  /* it leaves the Edit menu clear, down the right side, unless that would make it too narrow to use */
+  width: min(640px, max(calc(100% - 154px), min(340px, calc(100% - 28px))));
   display: flex;
   flex-direction: column;
   padding: 0 14px 10px;
@@ -850,11 +860,6 @@ details.sources { margin-top: 16px; border-top: 1px solid var(--tint); border-bo
 .dialog-buttons button.danger:hover { color: var(--heading); background: var(--tint); border-color: var(--wine); }
 .dialog-buttons button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
-/* when the map is too narrow for the legend and the row of buttons side by side, the buttons stack (as they do on a phone) */
-@container (max-width: 560px) {
-  .toolbar-row, .edit-tools { flex-direction: column; align-items: flex-end; } /* (each button keeps its own width, not the widest one's) */
-}
-
 @media (prefers-reduced-motion: reduce) {
   .switch .track, .switch .thumb, .chip-body, .blade, .blade-body, .blade.collapsed .blade-body { transition: none; }
   .blade-toggle, .blade.collapsed .blade-toggle { animation: none; }
@@ -869,6 +874,11 @@ details.sources { margin-top: 16px; border-top: 1px solid var(--tint); border-bo
   .map-frame { flex: none; height: 60vh; min-height: 300px; }
   .toolbar { position: static; align-items: stretch; margin-bottom: 10px; }
   .toolbar-row, .edit-tools { flex-flow: row wrap; justify-content: flex-start; }
+  .edit-menu { flex-direction: column; align-items: stretch; }
+  .edit-tools { width: auto; }
+  .room-panel { width: min(640px, calc(100% - 28px)); }
+  .toolbar .edit-toggle { min-width: var(--tool); }
+  #roomNamesButton { margin-top: 0; }
   .edit-controls { max-width: none; min-width: 0; }
   .legend { position: static; min-width: 0; margin-top: 10px; }
 

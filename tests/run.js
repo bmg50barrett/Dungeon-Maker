@@ -4596,6 +4596,11 @@ console.log('== edit mode');
     for (const [tool, k] of [['door', 'D'], ['draw', 'H'], ['room', 'R'], ['stairs', 'S'], ['treasure', 'T'], ['secret', 'C']]) {
       if (!new RegExp(`data-tool="${tool}"[^>]*aria-keyshortcuts="${k}"`).test(html)) fail('edit', `the ${tool} button does not say its key is ${k}`);
     }
+    // Room names and Encounters are in the Edit menu, after the tools, and close with it; the menu is a column down the right side
+    if (!/data-tool="secret"[^]*id="roomNamesButton"[^]*id="encounterButton"/.test(tools)) fail('edit', 'Room names and Encounters belong in the Edit menu, after the tools');
+    const leaving = app.slice(app.indexOf('function setEditMode('), app.indexOf('function fitEditMenu('));
+    if (!/setRoomNamesOpen\(false\)/.test(leaving) || !/setEncountersOpen\(false\)/.test(leaving)) fail('edit', 'leaving Edit mode should close the Room names and Encounters lists');
+    if (!/\.edit-tools \{ flex: none; flex-direction: column;/.test(css)) fail('edit', 'the Edit menu should be a column');
     const toolbarAt = html.indexOf('<div class="toolbar">');
     if (!(toolbarAt > 0 && html.indexOf('id="editMode"') > toolbarAt && html.indexOf('<div class="edit-tools"') > html.indexOf('id="fit"') && html.indexOf('<div class="edit-tools"') < html.indexOf('id="legend"'))) fail('edit', 'the edit tools belong in the toolbar, under the buttons');
     const at = (s) => html.indexOf(`src/${s}.js`);

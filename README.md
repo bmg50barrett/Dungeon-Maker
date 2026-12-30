@@ -297,11 +297,12 @@ into rooms, so the rooms share walls and the outside is a neat shape.
   A color is one value, `#rrggbb`; the colors that go with it are worked out in
   `src/palette.js`. Colors are remembered between visits (see Remembered settings).
 - Controls: scroll to zoom, drag to pan, double-click (or press **F**) to fit the map. The **+**, **−** and **Fit** buttons are only shown on a touch screen, which has no scroll wheel.
-- **Edit mode** (the **Edit** button on the map, left of the zoom buttons). Click it to start editing
+- **Edit mode** (the **Edit** button at the top right of the map). Click it to start editing
   doors, hallways, rooms and stairs, and click it again to stop. While it is on, the button stays pressed in, the map has a
-  coloured frame, and a row of tools appears under the buttons. Leaving edit mode keeps the edits,
+  coloured frame, and the Edit menu opens under it, down the right side of the map: the tools, then
+  **Room names** and **Encounters**, which open a list over the left of the map. Leaving edit mode closes an open list. Leaving edit mode keeps the edits,
   and turning it on again starts on **Doors**. The line at the bottom of the map says what the tool does, and a list
-  under the tools gives its mouse (or touch) controls. **Keys:** **E** turns Edit mode on and off, and in Edit mode **D**
+  beside the tools gives its mouse (or touch) controls. **Keys:** **E** turns Edit mode on and off, and in Edit mode **D**
   picks Doors, **H** Hallway, **R** Room and **S** Stairs (only with several levels). They are ignored while you type in a
   box, with Ctrl, Cmd or Alt held, and in the All view.
   - **Doors.** Adds, changes and removes doors, with the same controls as the other tools. Every door between rooms (and
@@ -383,7 +384,7 @@ into rooms, so the rooms share walls and the outside is a neat shape.
     Export column (hallway count, footprint and so on) follow them. **Copy link** does not: a link holds
     the settings and rebuilds the dungeon from them, so it gives the doors and hallways the generator made;
     the status line under the share buttons says so once something has been changed.
-  - **Undo and Redo** (the counter-clockwise and clockwise arrow buttons left of the zoom buttons, or **Ctrl+Z** and **Ctrl+Y**; **Ctrl+Shift+Z**
+  - **Undo and Redo** (the counter-clockwise and clockwise arrow buttons left of Edit, or **Ctrl+Z** and **Ctrl+Y**; **Ctrl+Shift+Z**
     also redoes; **Cmd** on a Mac). Each change is a step: a door changed, a hallway drawn or deleted, a room drawn, moved or deleted, stairs added
     or removed, a room named (typing in one box is one step, kept when you leave the box), the room names
     cleared, a level built again. Undo puts the dungeon back as it was before the last step and Redo makes it again;
@@ -417,8 +418,8 @@ into rooms, so the rooms share walls and the outside is a neat shape.
 - The **legend** is a small card in the bottom right corner of the map, not in a column, so it
   stays in view however many columns are collapsed. Click its title to fold it away if it
   is covering part of the dungeon, and again to bring it back. On a phone (a screen under 760 pixels wide) the
-  map is a small picture, 60% of the screen high, and nothing lies over it: its buttons (Edit, Room names, undo,
-  redo, zoom, Fit, and the Edit tools) are in a row above it, and the legend is below it.
+  map is a small picture, 60% of the screen high, and nothing lies over it: its buttons (undo, redo,
+  zoom, Fit, Edit, and the Edit menu) are in rows above it, and the legend is below it.
 
 ## Remembered settings
 
@@ -496,8 +497,8 @@ are reached by stairs only.
 
 Encounters put a fight in the rooms, from
 [Encounter Roller](https://github.com/bmg50barrett/duckweeds-encounter-roller). The settings are in the
-**Encounters** column (after Hallways, before Export; folded away on a first visit), and the **Encounters** button on the map
-opens a panel with what was rolled: each room's encounter, with Reroll, Reroll all and Save as note. Each room gets the roller's
+**Encounters** column (after Hallways, before Export; folded away on a first visit), and the **Encounters** button in the Edit menu
+on the map opens a panel with what was rolled: each room's encounter, with Reroll, Reroll all and Save as note. Each room gets the roller's
 encounter check. On a hit it gets what the roller makes: a themed group of creatures built to the party's XP budget, a find
 of loot, and who spots who. A room with an encounter has a small wine diamond beside its number on the map (and in the
 legend and the picture's key).
