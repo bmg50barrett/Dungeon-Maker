@@ -499,8 +499,8 @@ Encounters put a fight in the rooms, from
 **Encounters** column (after Hallways, before Export; folded away on a first visit), and the **Encounters** button on the map
 opens a panel with what was rolled: each room's encounter, with Reroll, Reroll all and Save as note. Each room gets the roller's
 encounter check. On a hit it gets what the roller makes: a themed group of creatures built to the party's XP budget, a find
-of loot, and who spots who. A room with an encounter has a small wine diamond beside its number on the map (and in the
-legend and the picture's key).
+of loot, and who spots who. A room with an encounter has two crossed swords in red (the Entrances color) beside its
+number on the map, and in the legend and the picture's key.
 
 - **The roller is not part of this app.** It lives in its own repo, and the page loads its headless build
   (`dist/encounters.js`) by itself: from a `duckweeds-encounter-roller` folder beside this one when the page is opened from a

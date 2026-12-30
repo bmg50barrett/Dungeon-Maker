@@ -532,7 +532,8 @@ input[aria-invalid='true'] { border-color: var(--heading); box-shadow: inset 0 0
   text-shadow: 0 0 2px var(--c-room, var(--tint2)), 0 0 2px var(--c-room, var(--tint2)), 0 0 3px var(--c-room, var(--tint2));
 }
 .sw-entrance { width: 16px; height: 8px; margin: 0 3px; background: var(--c-entrance, var(--wine)); border-color: var(--c-entrance-line, var(--ink)); }
-.sw-encounter { width: 10px; height: 10px; margin: 0 6px 0 6px; border: 0; background: var(--c-arrow, var(--wine)); transform: rotate(45deg); }
+/* two crossed swords, as beside a room's number (SWORD_LINES in src/render.js) */
+.sw-encounter { width: 16px; height: 16px; margin: 0 3px; border: 0; fill: none; stroke: var(--c-arrow, var(--wine)); stroke-width: 0.24; }
 /* a chest: a lid, a line where it meets the body, and a lock */
 .sw-treasure { position: relative; box-sizing: border-box; width: 16px; height: 14px; margin: 0 3px; background: linear-gradient(var(--c-door-line, var(--ink)), var(--c-door-line, var(--ink))) 0 4px / 100% 1.5px no-repeat var(--c-door, var(--gold)); border: 1.5px solid var(--c-door-line, var(--ink)); }
 .sw-treasure::after { content: ''; position: absolute; left: 50%; top: 3px; width: 3px; height: 4px; margin-left: -1.5px; background: var(--c-door-line, var(--ink)); }
