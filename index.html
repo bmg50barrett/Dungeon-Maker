@@ -420,13 +420,13 @@
                   <span class="track" aria-hidden="true"><span class="thumb"></span></span>
                   <span class="switch-state" id="playerVersionState" aria-hidden="true">Off</span>
                 </label>
-                <p class="info-tip" role="tooltip" id="playerVersionHint">On: the link, picture, data and printout leave out treasure, secrets and encounters. Secret doors look like wall, and locked doors like any door. Room names stay. The map on this page does not change.</p>
+                <p class="info-tip" role="tooltip" id="playerVersionHint">On: the link, picture, data and printout leave out treasure, secrets and encounters. Secret doors look like wall, and locked doors like any door. Room names stay. The page of room details is not printed. The map on this page does not change.</p>
               </div>
               <div class="export-buttons">
                 <button type="button" id="copyLink" title="Copy a link that opens this exact dungeon, with its settings and colors">Copy link</button>
                 <button type="button" id="downloadPng" title="Save the map as a picture">Picture (PNG)</button>
                 <button type="button" id="downloadJson" title="Save the dungeon as data that other programs can read">Data (JSON)</button>
-                <button type="button" id="printMap" title="Print the map on one page">Print</button>
+                <button type="button" id="printMap" title="Print the map on one page, then the details of its rooms">Print</button>
               </div>
               <div class="field toggle-field">
                 <label class="switch" for="exportLegend">
@@ -626,8 +626,10 @@
         </section>
       </div>
       <p class="canvas-hint" id="canvasHint">Scroll to zoom &middot; drag to pan &middot; double-click or press F to fit</p>
-      <!-- only shown when printing: the picture made by the Print button -->
-      <img id="printImage" alt="The dungeon map, for printing">
+      <!-- only shown when printing: a page for each level, made by the Print button -->
+      <div id="printPages"></div>
+      <!-- and after them, what is in each room (src/details.js); not in the player version -->
+      <section id="printDetails"></section>
     </main>
   </div>
 
@@ -657,6 +659,7 @@
   <script src="src/encounters.js"></script>
   <script src="src/treasure.js"></script>
   <script src="src/share.js"></script>
+  <script src="src/details.js"></script>
   <script src="src/hatch.js"></script>
   <script src="src/cave.js"></script>
   <script src="src/render.js"></script>

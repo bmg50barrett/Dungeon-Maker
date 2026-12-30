@@ -611,6 +611,8 @@ At the bottom of the Export column (Share & export). All of it is made in the pa
 - **Data (JSON)** saves the dungeon as data (see the model below) for other programs.
 - **Print** prints the map on one page, with the same picture (and the same legend switch), but no background round
   the dungeon: only the paper. Lines too pale to see on white (Lamplight's) are printed in dark ink there.
+  After the map comes a page of **room details** (`src/details.js`): each room's name, encounter, loot, treasure, secrets,
+  entrances, stairs, and secret and locked doors. It is left out of the player version, and when no room has any of it.
   Ctrl+P and the browser's own Print menu print the map too, but the picture is made at
   the last moment there, so the Print button is the more dependable way.
 
@@ -718,6 +720,7 @@ src/hatch.js             hatched edges, the pen strokes along the walls: `DM.hat
 src/cave.js              cave walls, the wavering outlines of walls and floors: `DM.caveOutline`
 src/palette.js           map colors: the ready-made choices per category, `DM.themeFrom`
 src/encounters.js        encounters in the rooms from the Encounter Roller (loaded from the user's copy): `DM.rollEncounters`, `DM.rerollRoom`, link keys, the Markdown note
+src/details.js           what is in each room, in words, for the printed page after the map: `DM.roomDetails`
 src/treasure.js          treasure on the map from the Loot Generator: `DM.addTreasure`, `DM.rollTreasureSpot`, link key, the Markdown note
 src/share.js             share links, file names, JSON and caption for exports: `DM.encodeShare`, `DM.decodeShare`
 src/edit.js              hallway and room editing on the data: `DM.planHallway`, `DM.addHallway`, `DM.deleteHallStretch`, `DM.planRoom`, `DM.addRoom`, `DM.planMoveRoom`, `DM.moveRoom`, `DM.planExpandRoom`, `DM.expandRoom`, `DM.deleteRoom`, `DM.editState`, `DM.walkCells`

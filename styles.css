@@ -421,7 +421,7 @@ input[aria-invalid='true'] { border-color: var(--heading); box-shadow: inset 0 0
 #shareUrl { margin-top: 6px; font-size: 14px; }
 #shareUrl[hidden] { display: none; }
 #exportStatus:empty { display: none; }
-#printImage { display: none; }
+#printPages, #printDetails { display: none; }
 
 /* ---- levels ------------------------------------------------------------------ */
 /* the level tabs are a segmented control, like the other choices: a wine outline with a rule between the options (the borders
@@ -889,7 +889,7 @@ details.sources { margin-top: 16px; border-top: 1px solid var(--tint); border-bo
 }
 
 /* ---- printing -------------------------------------------------------------- */
-/* the Print button puts a picture of the whole map in #printImage; that is all that is printed,
+/* the Print button fills #printPages and #printDetails; they are all that is printed,
    drawn in the map's own colors, with only the paper behind the dungeon (DM.paperTheme) */
 @media print {
   @page { margin: 10mm; }
@@ -901,12 +901,25 @@ details.sources { margin-top: 16px; border-top: 1px solid var(--tint); border-bo
   .stage { display: block; height: 100%; padding: 0; background: none; }
   /* nothing else takes ink or room: not the "Link has been copied" card or a dialog (outside .app), nor an empty
      box whose margin would push the picture down and its last strip onto a second page */
-  body > :not(.app), .stage > :not(#printImage, .print-extra) { display: none !important; }
-  #printImage:not([src]) { display: none; }
-  #printImage[src] { display: block; width: 100%; height: auto; max-height: 100%; object-fit: contain; break-after: page; }
-  /* a dungeon of several levels: one page for each, the first in #printImage and the rest after it */
-  .print-extra { display: block; width: 100%; height: auto; max-height: 100%; object-fit: contain; break-after: page; }
-  #printImage[src]:last-child, .print-extra:last-child { break-after: auto; }
+  body > :not(.app), .stage > :not(#printPages, #printDetails) { display: none !important; }
+  /* a page for each level: the map as large as fits over the strip, which is always as wide as the page */
+  #printPages { display: contents; } /* (so that the pages take their height from .stage, and the details follow the last) */
+  .print-page { display: flex; flex-direction: column; height: 100%; overflow: hidden; break-inside: avoid; }
+  .print-page + .print-page { break-before: page; }
+  .print-map { flex: 0 1 auto; width: 100%; min-height: 0; object-fit: contain; }
+  .print-strip { flex: none; width: 100%; }
+  /* what is in each room, after the maps: black on paper in both themes, in two columns; a room can run on into the next, but a fight or a hoard is kept whole */
+  #printDetails:not(:empty) { display: block; break-before: page; columns: 2; column-gap: 8mm; font: 10.5pt/1.3 var(--font-text); color: CanvasText; }
+  #printDetails h2, #printDetails h3, #printDetails h4 { margin: 0; font-family: var(--font-display); font-weight: 400; color: CanvasText; break-after: avoid; }
+  #printDetails h2 { column-span: all; margin-bottom: 4mm; font-size: 18pt; border-bottom: var(--stroke-chapter) solid var(--gold); }
+  #printDetails h3 { font-size: 14pt; border-bottom: var(--stroke-section) solid var(--gold); }
+  #printDetails h4 { margin-top: 1.5mm; font-size: 11.5pt; }
+  #printDetails p { margin: 0.5mm 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+  #printDetails ul { margin: 0.5mm 0; padding-left: 5mm; }
+  #printDetails li { overflow-wrap: anywhere; }
+  #printDetails .print-bare { column-span: all; margin: -2mm 0 4mm; }
+  .print-room { margin-bottom: 5mm; }
+  .print-part { break-inside: avoid; }
   .map-bar, .level-tabs, .all-levels { display: none !important; }
 }
 
