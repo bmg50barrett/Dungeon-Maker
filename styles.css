@@ -896,6 +896,9 @@ details.sources { margin-top: 16px; border-top: 1px solid var(--tint); border-bo
   .app { display: block; height: auto; }
   .panel, .map-head, .map-title, .map-frame, .map-area, .toolbar, .legend, .room-panel, .canvas-hint, #map { display: none !important; }
   .stage { display: block; padding: 0; background: none; }
+  /* nothing else takes ink or room: not the "Link has been copied" card or a dialog (outside .app), nor an empty
+     box whose margin would push the picture down and its last strip onto a second page */
+  body > :not(.app), .stage > :not(#printImage, .print-extra) { display: none !important; }
   #printImage:not([src]) { display: none; }
   #printImage[src] { display: block; width: 100%; height: auto; max-height: 100vh; object-fit: contain; break-after: page; }
   /* a dungeon of several levels: one page for each, the first in #printImage and the rest after it */
