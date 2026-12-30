@@ -20,6 +20,17 @@
     return (h ^= h >>> 16) >>> 0;
   }
 
+  /**
+   * A random number in [0, 1) that depends only on the four whole numbers given: for drawing, where a
+   * running sequence would make every mark depend on the ones before it.
+   */
+  function placeNoise(seed, x, y, n) {
+    let h = seed ^ Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(n + 1, 1274126177);
+    h = Math.imul(h ^ (h >>> 15), 2246822507);
+    h = Math.imul(h ^ (h >>> 13), 3266489909);
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  }
+
   class Rng {
     constructor(seed) {
       this.state = hashSeed(seed);
@@ -95,4 +106,5 @@
 
   DM.Rng = Rng;
   DM.hashSeed = hashSeed;
+  DM.placeNoise = placeNoise;
 })();

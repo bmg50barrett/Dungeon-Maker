@@ -43,7 +43,7 @@
       this.model = null;
       this.view = { scale: 10, tx: 0, ty: 0 };
       // labelPosition: 'inside' puts each room's number on the room, 'outside' just beyond one of its walls
-      this.options = { showGrid: true, showLabels: true, labelPosition: 'inside', hatching: false };
+      this.options = { showGrid: true, showLabels: true, labelPosition: 'inside', hatching: false, caveWalls: false };
       this.theme = DM.themeFrom(DM.defaultColors()); // what each thing is drawn in
       this._fitted = false; // is the view still the one fit() chose (not panned or zoomed since)?
       this.leftInset = 0; // px at the left of the canvas covered by a panel (the Encounters or Room names list)
@@ -319,6 +319,37 @@
         model.hatching = [...blocks.values()];
       }
       return model.hatching;
+    }
+
+    /** The walls and floors with cave walls (see src/cave.js), as the model has them for straight ones (cached per model). */
+    _caveShape() {
+      const model = this.model;
+      if (!model.cave) {
+        // the walls stay true at every opening (secret doors too: their S is on the wall) and round stairs
+        const still = [];
+        for (const o of [...model.edits, ...model.doors.filter((door) => door.entrance)]) {
+          const cells = [o];
+          const leaf = o.opening && DM.doubleLeaf(o.opening);
+          if (leaf) cells.push(leaf);
+          for (const { x, y } of cells) {
+            const x0 = o.d === 1 ? x + 1 : x;
+            const y0 = o.d === 2 ? y + 1 : y;
+            still.push([x0, y0, x0 + (DX[o.d] === 0 ? 1 : 0), y0 + (DY[o.d] === 0 ? 1 : 0)]);
+          }
+        }
+        for (const st of model.stairs) still.push([st.x, st.y, st.x + 1, st.y + 1]);
+        const { walls, rooms, halls } = DM.caveOutline({ ...model.grid, still });
+        const add = (path, line, closed) => {
+          line.forEach(([x, y], i) => (i === 0 ? path.moveTo(x, y) : path.lineTo(x, y)));
+          if (closed) path.closePath();
+        };
+        const cave = { wallPath: new Path2D(), roomFloor: new Path2D(), hallFloor: new Path2D(), allFloor: new Path2D() };
+        for (const line of walls) add(cave.wallPath, line, false);
+        for (const loop of rooms) for (const path of [cave.roomFloor, cave.allFloor]) add(path, loop, true);
+        for (const loop of halls) for (const path of [cave.hallFloor, cave.allFloor]) add(path, loop, true);
+        model.cave = cave;
+      }
+      return model.cave;
     }
 
     resize() {
@@ -936,7 +967,8 @@
         room: r, // (for the mark of an encounter, which can change without the map changing)
       }));
 
-      return { wallPath, roomFloor, hallFloor, allFloor, doors, secrets, edits, stairs, labels };
+      const grid = { w, h, region, wall }; // (for the cave walls)
+      return { grid, wallPath, roomFloor, hallFloor, allFloor, doors, secrets, edits, stairs, labels };
     }
 
     // ---- drawing ------------------------------------------------------------
@@ -952,6 +984,7 @@
 
       const s = view.scale;
       const px = 1 / s; // one screen pixel in world units
+      const shape = this.options.caveWalls ? this._caveShape() : model; // the walls and floors
       ctx.setTransform(s * dpr, 0, 0, s * dpr, view.tx * dpr, view.ty * dpr);
 
       // visible range in cells
@@ -986,14 +1019,14 @@
 
       // floors
       ctx.fillStyle = this.theme.roomFloor;
-      ctx.fill(model.roomFloor);
+      ctx.fill(shape.roomFloor);
       ctx.fillStyle = this.theme.hallFloor;
-      ctx.fill(model.hallFloor);
+      ctx.fill(shape.hallFloor);
 
       // the 5 ft grid on the floors
       if (this.options.showGrid && s >= 5) {
         ctx.save();
-        ctx.clip(model.allFloor);
+        ctx.clip(shape.allFloor);
         ctx.strokeStyle = this.theme.gridFloor;
         ctx.lineWidth = px;
         ctx.beginPath();
@@ -1016,9 +1049,9 @@
       // walls
       ctx.strokeStyle = this.theme.wall;
       ctx.lineWidth = Math.min(Math.max(s * 0.13, 1.6), 7) * px;
-      ctx.lineCap = 'square';
-      ctx.lineJoin = 'miter';
-      ctx.stroke(model.wallPath);
+      ctx.lineCap = this.options.caveWalls ? 'round' : 'square';
+      ctx.lineJoin = this.options.caveWalls ? 'round' : 'miter';
+      ctx.stroke(shape.wallPath);
 
       this._drawDoors(model.doors, s);
       this._drawStairs(model.stairs, s);

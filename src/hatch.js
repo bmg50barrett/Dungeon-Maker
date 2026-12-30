@@ -25,14 +25,6 @@
   const ENTRANCE_CLEAR = 0.62; // half the width of the way kept clear in front of an entrance, for its arrow
   const HATCH_MARGIN = BAND + RAGGED + HALF * Math.SQRT2; // the furthest a stroke can be from a floor
 
-  /** A random number in [0, 1) that depends only on the four whole numbers given. */
-  function noise(seed, x, y, n) {
-    let h = seed ^ Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(n + 1, 1274126177);
-    h = Math.imul(h ^ (h >>> 15), 2246822507);
-    h = Math.imul(h ^ (h >>> 13), 3266489909);
-    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-  }
-
   /** The angle between two directions of stroke, 0 to a quarter turn (a stroke has no front or back). */
   function between(a, b) {
     const d = Math.abs(a - b) % Math.PI;
@@ -102,8 +94,8 @@
         for (let cx = 0; cx < w; cx++) {
           const i = cy * w + cx;
           if (!near[i]) continue;
-          const x = cx - pad + noise(seed, cx, cy, n * 8);
-          const y = cy - pad + noise(seed, cx, cy, n * 8 + 1);
+          const x = cx - pad + DM.placeNoise(seed, cx, cy, n * 8);
+          const y = cy - pad + DM.placeNoise(seed, cx, cy, n * 8 + 1);
           let free = true;
           for (const c of around(cx, cy, 1)) {
             if ((c.x - x) * (c.x - x) + (c.y - y) * (c.y - y) < GAP * GAP) {
@@ -122,13 +114,13 @@
 
     // the ones that are drawn, and the angle of each: of a few, the one least like its neighbours'
     for (const c of clusters) {
-      const reach = BAND + RAGGED * (2 * noise(seed, c.cx, c.cy, c.n * 8 + 2) - 1);
+      const reach = BAND + RAGGED * (2 * DM.placeNoise(seed, c.cx, c.cy, c.n * 8 + 2) - 1);
       if (toFloor(c.cx, c.cy, c.x, c.y) > reach || onWayIn(c.x, c.y)) continue;
       const beside = [];
       for (const o of around(c.cx, c.cy, 1)) if (o.angle !== null && Math.hypot(o.x - c.x, o.y - c.y) < GAP * 2) beside.push(o.angle);
       let best = -1;
       for (let k = 0; k < 4; k++) {
-        const angle = noise(seed, c.cx, c.cy, c.n * 8 + 3 + k) * Math.PI;
+        const angle = DM.placeNoise(seed, c.cx, c.cy, c.n * 8 + 3 + k) * Math.PI;
         const apart = beside.reduce((m, a) => Math.min(m, between(a, angle)), Math.PI);
         if (apart > best) {
           best = apart;
@@ -150,8 +142,8 @@
         const ox = -uy * k * LINE_GAP;
         const oy = ux * k * LINE_GAP;
         // ends a little uneven, as a hand leaves them
-        let t0 = -HALF * (0.8 + 0.2 * noise(seed ^ 1, c.cx, c.cy, c.n * 32 + k + 8));
-        let t1 = HALF * (0.8 + 0.2 * noise(seed ^ 2, c.cx, c.cy, c.n * 32 + k + 8));
+        let t0 = -HALF * (0.8 + 0.2 * DM.placeNoise(seed ^ 1, c.cx, c.cy, c.n * 32 + k + 8));
+        let t1 = HALF * (0.8 + 0.2 * DM.placeNoise(seed ^ 2, c.cx, c.cy, c.n * 32 + k + 8));
         // keep the part nearer to this point than to any other
         for (const [bx, by] of others) {
           const along = ux * bx + uy * by;

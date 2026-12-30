@@ -271,6 +271,10 @@ into rooms, so the rooms share walls and the outside is a neat shape.
   the one [Watabou describes](https://www.patreon.com/watawatabou/posts/hatching-in-1pdg-31716880) for One Page Dungeon).
   The way in to an entrance is kept clear. The same map always gets the same strokes. It only changes how the map is
   drawn, so it applies at once, and the picture and printout have it too.
+- **Cave walls** (Display column, off to start with) draws the walls and floors as a cave has them: wavering, with rounded
+  corners (`src/cave.js`). Only the drawing changes: rooms, hallways, doors and stairs keep their squares, and the walls run
+  straight at every door and round stairs. The same map always gets the same walls. It goes well with Hatched edges, and
+  like it applies at once and is in the picture and printout.
 - **Colors** (Display column) has a row for each kind of thing on the map, each with four
   ready-made colors and a free color picker (the dashed square with a plus on the end; once you use
   it, it shows your color). The ready-made colors are the brand's own. The first one in every row is the
@@ -409,7 +413,7 @@ into rooms, so the rooms share walls and the outside is a neat shape.
 The page keeps your settings in this browser and puts them back on your next visit:
 every input in the Layout, Rooms and Hallways columns (the layout, spacing, counts, sizes, shapes, hallway types, doors,
 entrances, the outer-edge switch), the display choices (label position, the grid, room-number
-and hatched-edges switches) and every color. They are saved as you change them. Which columns are collapsed is
+hatched-edges and cave-walls switches) and every color. They are saved as you change them. Which columns are collapsed is
 remembered too, separately, and so is the theme (Parchment or Lamplight, under `duckweed.theme`, shared by the three tools). The
 theme is about the viewer, not the dungeon, so a share link does not hold it and **Reset all** leaves it alone.
 
@@ -579,13 +583,13 @@ room shapes reads like
 ```
 
 Whatever a link leaves out has its usual value (opening a link puts the usual value back in every input it does not name).
-It can also carry `label`, `grid`, `nums`, `hatch` and `color.<category>` for how the map is drawn, again only where that is not the
+It can also carry `label`, `grid`, `nums`, `hatch`, `cave` and `color.<category>` for how the map is drawn, again only where that is not the
 usual. The keys for the inputs are `rooms`, `size`, `minw`, `minl`, `var`, `ent`, `rand`, `hallw`, `levels`, `lstairs`,
 `conn`, `edge`, `shapes`, `halls`, `doors`, `spacing`, `layout` and `seed`. A key with a value the page cannot use is
 ignored, and a link with no seed asks for a random dungeon. The usual values are `DM.FORM_DEFAULTS` in `src/share.js`; a
 test checks them against the page and the MCP server.
 
-The display keys (`label`, `grid`, `nums`, `hatch`, `color.<row>`) appear only when they differ from
+The display keys (`label`, `grid`, `nums`, `hatch`, `cave`, `color.<row>`) appear only when they differ from
 the usual look, so what a link leaves out is the usual. (Links made before the brand colors came in leave out the colors the map then started in, so they now open in the parchment look; to bring the old tan map back, add `color.background=e6dbc0&color.hallways=e2c9a8&color.doors=d9a45a&color.entrances=c0392b&color.lines=2a2018&color.grid=78623e`.) Anything in a link that is not
 valid is ignored, key by key, so a damaged link still opens with what is left. Links
 need the page they were made on to still exist: one made from a file on your computer
@@ -637,7 +641,7 @@ the map, then writes the content for each room by the numbers printed on it.
 | `roll_encounters` | Encounters in the rooms from [Encounter Roller](https://github.com/bmg50barrett/duckweeds-encounter-roller) (see Encounters above): `encounters` (`party`, `difficulty`, `chance`, `table`, `env`, `types`; rooms are rolled as in the roller's neutral faction zone) rolls every room, `reroll` (room numbers like `"5"` or `"2-5"`) rolls those again, `off` takes them away. `generate_dungeon` takes `encounters` too. The description then lists each room's creatures, XP, who spots who and roller seed code. The server finds the roller at `ENCOUNTER_ROLLER` (the path of its `dist/encounters.js`, set in the `"env"` of the server entry) or in a `duckweeds-encounter-roller` folder beside this app's folder. |
 | `undo_edit` | Takes back the last change made with `edit_dungeon` or `regenerate_level` (it can be called again to go further back). Answers with what was undone, the new description and picture. |
 | `redo_edit` | Makes a change again that `undo_edit` took back. A new edit after an undo ends what could be redone. |
-| `draw_map` | The picture alone, with the legend, grid, room numbers, number position, hatched edges and colors as chosen. For a dungeon of several levels, `level` draws just that one (the default is all, one above the other). |
+| `draw_map` | The picture alone, with the legend, grid, room numbers, number position, hatched edges, cave walls and colors as chosen. For a dungeon of several levels, `level` draws just that one (the default is all, one above the other). |
 | `save_dungeon` | Writes the picture (`.png`) and the data (`.json`) to the maps folder. A name already used gets `-2`, `-3`, ... unless `overwrite` is set. |
 | `list_dungeons` | The dungeons in use, and the saved maps. |
 
@@ -671,6 +675,7 @@ src/building.js          Building mode: footprints, circulation, and the floor c
 src/generator.js         layout: placement, hallway routing (A*), entrances, output model
 src/labels.js            where room numbers go (inside, or outside the walls): `DM.placeOutsideLabels`
 src/hatch.js             hatched edges, the pen strokes along the walls: `DM.hatchStrokes`
+src/cave.js              cave walls, the wavering outlines of walls and floors: `DM.caveOutline`
 src/palette.js           map colors: the ready-made choices per category, `DM.themeFrom`
 src/encounters.js        encounters in the rooms from the Encounter Roller (loaded from the user's copy): `DM.rollEncounters`, `DM.rerollRoom`, link keys, the Markdown note
 src/share.js             share links, file names, JSON and caption for exports: `DM.encodeShare`, `DM.decodeShare`

@@ -466,6 +466,15 @@
               </label>
             </div>
 
+            <div class="field toggle-field">
+              <label class="switch" for="caveWalls">
+                <span class="switch-title">Cave walls</span>
+                <input type="checkbox" id="caveWalls" role="switch">
+                <span class="track" aria-hidden="true"><span class="thumb"></span></span>
+                <span class="switch-state" id="caveWallsState" aria-hidden="true">Off</span>
+              </label>
+            </div>
+
             <!-- one row per colour category, built by app.js from DM.COLOR_CATEGORIES (src/palette.js) -->
             <section class="colors">
               <h3>Colors <button type="button" class="link-btn" id="resetColors" title="Go back to the original colors">Reset</button></h3>
@@ -605,6 +614,7 @@
   <script src="src/encounters.js"></script>
   <script src="src/share.js"></script>
   <script src="src/hatch.js"></script>
+  <script src="src/cave.js"></script>
   <script src="src/render.js"></script>
   <script src="src/app.js"></script>
 </body>

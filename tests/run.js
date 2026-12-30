@@ -994,14 +994,68 @@ console.log('== hatched edges');
   console.log('  done');
 }
 
+console.log('== cave walls');
+{
+  require('../src/cave.js');
+  const fs = require('fs');
+  const path = require('path');
+  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  if (!(html.indexOf('src/cave.js') > 0 && html.indexOf('src/cave.js') < html.indexOf('src/render.js'))) fail('cave', 'cave.js must be loaded before render.js');
+  const { DX, DY } = DM.DIRS;
+  for (const extra of [{}, { building: true, footprint: 'courtyard', circulation: 'mix' }, { roomShapes: ['L', 'plus', 'chamfer', 'U'], hallTypes: ['curly', 'branching'], hallWidth: 1 }]) {
+    for (const seed of ['c1', 'c2', 'c3', 'c4']) {
+      const d = DM.generateDungeon({ roomCount: 14, avgRoomSize: 25, sizeVariance: 40, entrances: 3, connectionType: 'hall', ...extra, seed });
+      const id = `${JSON.stringify(extra)} ${seed}`;
+      const { width: w, height: h } = d;
+      const region = new Int32Array(w * h);
+      for (const r of d.rooms) for (const [x, y] of r.cells) region[y * w + x] = r.id + 1;
+      for (const r of d.halls) for (const [x, y] of r.cells) region[y * w + x] = -(r.id + 1);
+      const at = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? 0 : region[y * w + x]);
+      const wall = { h: new Uint8Array((h + 1) * w), v: new Uint8Array(h * (w + 1)) };
+      for (let y = 0; y <= h; y++) for (let x = 0; x < w; x++) if (at(x, y) !== at(x, y - 1)) wall.h[y * w + x] = 1;
+      for (let y = 0; y < h; y++) for (let x = 0; x <= w; x++) if (at(x, y) !== at(x - 1, y)) wall.v[y * (w + 1) + x] = 1;
+      const still = [];
+      for (const o of [...d.connections.flatMap((c) => c.openings), ...d.entrances.filter((e) => e.kind !== 'stairs')]) {
+        const x0 = o.d === 1 ? o.x + 1 : o.x;
+        const y0 = o.d === 2 ? o.y + 1 : o.y;
+        still.push([x0, y0, x0 + (DX[o.d] === 0 ? 1 : 0), y0 + (DY[o.d] === 0 ? 1 : 0)]);
+        (DX[o.d] === 0 ? wall.h : wall.v)[DX[o.d] === 0 ? y0 * w + x0 : y0 * (w + 1) + x0] = 0;
+      }
+      const make = () => DM.caveOutline({ w, h, region, wall, still });
+      const cave = make();
+      if (JSON.stringify(make()) !== JSON.stringify(cave)) fail('cave', `${id}: the same map has other walls the second time`);
+      const count = wall.h.reduce((a, b) => a + b, 0) + wall.v.reduce((a, b) => a + b, 0);
+      if (cave.walls.length !== count) fail('cave', `${id}: ${cave.walls.length} sides with a wall, not ${count}`);
+      const known = new Set(cave.walls.flat().map(String));
+      // every opening has its two ends on the outline of a floor exactly where they were, so a door fits its gap
+      const onFloor = new Set([...cave.rooms, ...cave.halls].flat().map(String));
+      for (const [x0, y0, x1, y1] of still) for (const p of [`${x0},${y0}`, `${x1},${y1}`]) if (!onFloor.has(p) && !known.has(p)) fail('cave', `${id}: the wall moved at the opening by ${p}`);
+      // the floors keep about their size, and the middle of every square of a room but its corners is still in it
+      const area = (loops) => loops.reduce((sum, l) => sum + l.reduce((a, [x, y], i) => a + x * l[(i + 1) % l.length][1] - l[(i + 1) % l.length][0] * y, 0) / 2, 0);
+      const cells = d.rooms.reduce((n, r) => n + r.cells.length, 0);
+      if (Math.abs(area(cave.rooms) / cells - 1) > 0.12) fail('cave', `${id}: the rooms went from ${cells} squares to ${area(cave.rooms).toFixed(1)}`);
+      const within = (px, py) => {
+        let n = 0;
+        for (const l of cave.rooms) for (let i = 0, j = l.length - 1; i < l.length; j = i++) if (l[i][1] > py !== l[j][1] > py && px < ((l[j][0] - l[i][0]) * (py - l[i][1])) / (l[j][1] - l[i][1]) + l[i][0]) n++;
+        return n % 2 === 1;
+      };
+      for (const r of d.rooms) if (!within(r.labelCell[0] + 0.5, r.labelCell[1] + 0.5) && r.cells.length > 4) fail('cave', `${id}: the number of room ${r.id} is not on its floor`);
+      // it does look like a cave: hardly any wall away from the doors is still straight
+      const straight = cave.walls.filter((l) => l.every((p) => p[0] === l[0][0]) || l.every((p) => p[1] === l[0][1])).length;
+      if (straight > still.length * 3) fail('cave', `${id}: ${straight} of ${count} sides are still straight`);
+    }
+  }
+  console.log('  done');
+}
+
 console.log('== share and export');
 {
   const fs = require('fs');
   const path = require('path');
   const read = (...p) => fs.readFileSync(path.join(__dirname, '..', ...p), 'utf8');
-  const usual = { labelPosition: 'inside', showGrid: true, showLabels: true, hatching: false, colors: DM.defaultColors() };
+  const usual = { labelPosition: 'inside', showGrid: true, showLabels: true, hatching: false, caveWalls: false, colors: DM.defaultColors() };
   // a look that differs from the usual in every way a link can carry
-  const odd = { labelPosition: 'outside', showGrid: false, showLabels: false, hatching: true, colors: Object.fromEntries(DM.COLOR_CATEGORIES.map((c) => [c.id, c.presets[1].hex])) };
+  const odd = { labelPosition: 'outside', showGrid: false, showLabels: false, hatching: true, caveWalls: true, colors: Object.fromEntries(DM.COLOR_CATEGORIES.map((c) => [c.id, c.presets[1].hex])) };
 
   // a link brings back the very same dungeon: from the inputs the dungeon was really built with (a blank seed box included)
   const samples = [
@@ -1040,7 +1094,7 @@ console.log('== share and export');
         const got = dun.params.building ? DM.validateParams({ ...DM.formDefaults(), ...link.form }).params : { doubleDoors: DM.DEFAULT_DOUBLE_DOORS, ...DM.formDefaults(), ...link.form };
         if (JSON.stringify(Object.entries(got).sort()) !== JSON.stringify(Object.entries(want).sort())) fail('share', `sample ${i}: the link gave back other inputs: ${JSON.stringify(link.form)}`);
         for (const [k, v] of Object.entries(link.form)) if (k !== 'seed' && JSON.stringify(v) === JSON.stringify(DM.FORM_DEFAULTS[k])) fail('share', `sample ${i}: the link names ${k}, which has its usual value`);
-        const gotLook = { labelPosition: link.display.labelPosition || 'inside', showGrid: link.display.showGrid !== false, showLabels: link.display.showLabels !== false, hatching: link.display.hatching === true, colors: { ...DM.defaultColors(), ...link.display.colors } };
+        const gotLook = { labelPosition: link.display.labelPosition || 'inside', showGrid: link.display.showGrid !== false, showLabels: link.display.showLabels !== false, hatching: link.display.hatching === true, caveWalls: link.display.caveWalls === true, colors: { ...DM.defaultColors(), ...link.display.colors } };
         if (JSON.stringify(gotLook) !== JSON.stringify(look)) fail('share', `sample ${i}: the look did not survive: ${JSON.stringify(gotLook)}`);
       }
     }
@@ -1061,9 +1115,9 @@ console.log('== share and export');
     if (DM.encodeShare({ params: { roomCount: '12', avgRoomSize: '30', entrances: '2' } }) !== `v=${DM.LINK_VERSION}&ent=2`) fail('share', 'typed text with the usual value should be left out');
   }
   const plain = DM.encodeShare({ params: DM.generateDungeon(samples[0]).params, display: usual });
-  if (/label=|grid=|nums=|hatch=|color\./.test(plain)) fail('share', `the usual look should add nothing to a link: ${plain}`);
+  if (/label=|grid=|nums=|hatch=|cave=|color\./.test(plain)) fail('share', `the usual look should add nothing to a link: ${plain}`);
   const fancy = DM.encodeShare({ params: DM.generateDungeon(samples[0]).params, display: odd });
-  for (const want of ['label=outside', 'grid=0', 'nums=0', 'hatch=1', ...DM.COLOR_CATEGORIES.map((c) => `color.${c.id}=${odd.colors[c.id].slice(1)}`)]) if (!fancy.includes(want)) fail('share', `the link lacks ${want}`);
+  for (const want of ['label=outside', 'grid=0', 'nums=0', 'hatch=1', 'cave=1', ...DM.COLOR_CATEGORIES.map((c) => `color.${c.id}=${odd.colors[c.id].slice(1)}`)]) if (!fancy.includes(want)) fail('share', `the link lacks ${want}`);
   if (DM.encodeShare({ params: samples[0], display: { colors: { rooms: 'red', nonsense: '#ffffff', doors: '#FFAA00' } } }).match(/color\.[a-z]+=[^&]*/g).join() !== 'color.doors=ffaa00') fail('share', 'only real colors of real categories belong in a link');
 
   // the names of the keys are the format: a link written with them must keep decoding (a leading "v=1", from the first links, is ignored)
@@ -1105,7 +1159,7 @@ console.log('== share and export');
     'size=0', 'size=1000', 'minw=31', 'minl=0', 'var=101', 'ent=0', 'ent=11', 'rand=101',
     'conn=teleport', 'conn=', 'doors=sometimes', 'spacing=roomy', 'spacing=', 'spacing=Normal', 'spacing=normal,spaced', 'spacing=0', 'halls=loop', 'halls=short,loop', 'shapes=hexagon', 'shapes=rect,hexagon', 'shapes=', 'shapes=,,',
     'edge=2', 'edge=true', 'seed=', 'seed=%20%20', `seed=${'x'.repeat(101)}`,
-    'label=sideways', 'label=', 'grid=2', 'grid=off', 'nums=yes', 'hatch=0', 'hatch=yes', 'color.rooms=red', 'color.rooms=fff', 'color.rooms=%23ffffff', 'color.rooms=gggggg', 'color.rooms=ffffffff', 'color.nonsense=ffffff', 'color.=ffffff',
+    'label=sideways', 'label=', 'grid=2', 'grid=off', 'nums=yes', 'hatch=0', 'hatch=yes', 'cave=0', 'cave=yes', 'color.rooms=red', 'color.rooms=fff', 'color.rooms=%23ffffff', 'color.rooms=gggggg', 'color.rooms=ffffffff', 'color.nonsense=ffffff', 'color.=ffffff',
     'v=1', 'v=99', 'x=1', '__proto__=1', 'constructor=1', 'rooms[]=5', '<script>alert(1)</script>', '%E0%A4%A', '&&&', '===', '', '#', '?', 'rooms=5%', '%00', 'seed',
   ];
   for (const text of dropped) {
@@ -2206,7 +2260,7 @@ console.log('== page layout');
     rooms: ['id="roomCount"', 'id="avgRoomSize"', 'id="minRoomWidth"', 'id="minRoomLength"', 'id="sizeVariance"', 'name="roomShape"'],
     hallways: ['name="connectionType"', 'id="connectionRandomness"', 'name="hallType"', 'id="hallWidth"', 'name="hallDoors"'],
     export: ['id="summary"'],
-    display: ['name="labelPosition"', 'id="showGrid"', 'id="showLabels"', 'id="hatching"', 'id="colorPickers"', 'id="resetColors"'],
+    display: ['name="labelPosition"', 'id="showGrid"', 'id="showLabels"', 'id="hatching"', 'id="caveWalls"', 'id="colorPickers"', 'id="resetColors"'],
   };
   for (const [col, needles] of Object.entries(expected)) {
     for (const needle of needles) if (columnOf(needle) !== col) fail('layout', `${needle} should be in the ${col} column, not ${columnOf(needle)}`);

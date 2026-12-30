@@ -131,6 +131,7 @@ const LOOK = {
   showRoomNumbers: { type: 'boolean', description: 'Draw the room numbers (default true).' },
   level: int(1, 20, 'A dungeon of several levels: draw only this level (default: every level, one above the other).'),
   hatching: { type: 'boolean', description: 'Hatched edges: short pen strokes in the rock along the walls, like a hand-drawn map (default false).' },
+  caveWalls: { type: 'boolean', description: 'Cave walls: wavering walls with rounded corners instead of straight ones (default false). Only the picture changes; the rooms keep their squares.' },
   showCoordinates: { type: 'boolean', description: 'Number the squares along the top (x) and left (y) edges of the map, the same x and y that edit_dungeon takes (default false). Use it to read off where a door or hallway should go.' },
   colors: {
     type: 'object',
@@ -168,7 +169,7 @@ function readLook(args) {
     if (!Number.isInteger(args.level) || args.level < 1) throw new ToolError('"level" must be a whole number from 1.');
     look.level = args.level;
   }
-  for (const [from, to] of [['showGrid', 'showGrid'], ['showRoomNumbers', 'showLabels'], ['hatching', 'hatching'], ['showCoordinates', 'showCoordinates']]) {
+  for (const [from, to] of [['showGrid', 'showGrid'], ['showRoomNumbers', 'showLabels'], ['hatching', 'hatching'], ['caveWalls', 'caveWalls'], ['showCoordinates', 'showCoordinates']]) {
     if (args[from] === undefined) continue;
     if (typeof args[from] !== 'boolean') throw new ToolError(`"${from}" must be true or false.`);
     look[to] = args[from];
