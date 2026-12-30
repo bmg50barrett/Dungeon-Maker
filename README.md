@@ -302,7 +302,7 @@ into rooms, so the rooms share walls and the outside is a neat shape.
   coloured frame, and the Edit menu opens under it, down the right side of the map: the tools, then
   **Room names** and **Encounters**, which open a list over the left of the map. Leaving edit mode closes an open list. Leaving edit mode keeps the edits,
   and turning it on again starts on **Doors**. The line at the bottom of the map says what the tool does, and a list
-  beside the tools gives its mouse (or touch) controls. **Keys:** **E** turns Edit mode on and off, and in Edit mode **D**
+  beside the tools gives its mouse (or touch) controls: it shows for two seconds when a tool is picked, and again while you point at that tool's button. **Keys:** **E** turns Edit mode on and off, and in Edit mode **D**
   picks Doors, **H** Hallway, **R** Room and **S** Stairs (only with several levels). They are ignored while you type in a
   box, with Ctrl, Cmd or Alt held, and in the All view.
   - **Doors.** Adds, changes and removes doors, with the same controls as the other tools. Every door between rooms (and
