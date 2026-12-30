@@ -1906,19 +1906,22 @@
     /**
      * Draw the whole map, as it looks now (colors, grid, room numbers, label position), on a new
      * canvas made for printing or sharing. With `legend`, a strip under the map gives `caption`,
-     * a scale bar and a key to the colors. With `paper`, nothing is behind the dungeon but white (for printing). Returns the canvas, or null if there is no dungeon yet.
+     * a scale bar and a key to the colors. With `paper`, nothing is behind the dungeon but white (for printing).
+     * `part` gives one half, for a page that sets them itself: 'map' (with a scale bar of its own under it, if `legend`),
+     * or 'strip', always as wide for its text, whatever the map's shape. Returns the canvas, or null if there is no dungeon yet.
      */
-    exportImage({ legend = true, caption = '', size = 3920, paper = false } = {}) {
+    exportImage({ legend = true, caption = '', size = 3920, paper = false, part = 'all' } = {}) {
       if (!this.dungeon || !this.model) return null;
       if (paper) {
         const theme = this.theme;
         try {
           this.theme = DM.paperTheme(theme);
-          return this.exportImage({ legend, caption, size });
+          return this.exportImage({ legend, caption, size, part });
         } finally {
           this.theme = theme;
         }
       }
+      if (part === 'strip') return this._stripImage(caption);
       const MARGIN = 40; // px of paper round the map
       const MIN_WIDTH = 900; // so the strip under the map always has room for its details
       // as many pixels per cell as keep the longer side near 4000 px, but between 8 and 48
@@ -1930,9 +1933,11 @@
       const b = this._bounds(s);
       const ui = Math.max(1, s / 24); // text and thin lines grow with the picture
       const mapH = Math.ceil((b.y1 - b.y0) * s) + 2 * MARGIN;
-      const W = Math.max(legend ? MIN_WIDTH : 0, Math.ceil((b.x1 - b.x0) * s) + 2 * MARGIN);
-      const key = legend ? this._legendLayout(W, MARGIN, ui, s, caption) : null;
-      const H = mapH + (key ? key.height : 0);
+      const whole = legend && part === 'all';
+      const W = Math.max(whole ? MIN_WIDTH : 0, Math.ceil((b.x1 - b.x0) * s) + 2 * MARGIN);
+      const key = whole ? this._legendLayout(W, MARGIN, ui, s, caption) : null;
+      const bar = legend && !whole ? 30 * ui : 0; // room for a scale bar under the map
+      const H = mapH + (key ? key.height : Math.ceil(bar));
 
       const canvas = document.createElement('canvas');
       canvas.width = W;
@@ -1959,7 +1964,57 @@
         this._entranceLabels = saved.labels;
       }
       if (key) key.draw(ctx, mapH);
+      if (bar) {
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.font = `${13 * ui}px system-ui, sans-serif`;
+        const b2 = this._scaleBar(ctx, s, ui);
+        this._drawBar(ctx, b2, (W - b2.width) / 2, mapH, ui);
+      }
       return canvas;
+    }
+
+    /** The strip under the map on its own (details and key, no scale bar: that is under the map, whose scale it shows). */
+    _stripImage(caption) {
+      const ui = 3;
+      const canvas = document.createElement('canvas');
+      canvas.width = 900 * ui;
+      const strip = this._legendLayout(canvas.width, 20 * ui, ui, 24 * ui, caption, false);
+      canvas.height = strip.height;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = this.theme.background;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      strip.draw(ctx, 2 * ui);
+      return canvas;
+    }
+
+    /** A scale bar as long as a round number of cells that comes to at least about 100 px: { len, label, gap, width } (the font is set on ctx). */
+    _scaleBar(ctx, s, ui) {
+      let cells = 1;
+      for (const n of [1, 2, 5, 10, 20, 50, 100, 200]) {
+        cells = n;
+        if (n * s >= 100 * ui) break;
+      }
+      const label = `${cells * 5} ft`;
+      const len = cells * s;
+      const gap = 8 * ui;
+      return { len, label, gap, width: len + gap + ctx.measureText(label).width };
+    }
+
+    /** Draw a scale bar with its left end at x, its middle at y. */
+    _drawBar(ctx, bar, x, y, ui) {
+      ctx.strokeStyle = this.theme.outside;
+      ctx.fillStyle = this.theme.outside;
+      ctx.lineWidth = 2 * ui;
+      ctx.lineCap = 'butt';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.beginPath();
+      ctx.moveTo(x, y - 6 * ui);
+      ctx.lineTo(x, y + 4 * ui);
+      ctx.lineTo(x + bar.len, y + 4 * ui);
+      ctx.lineTo(x + bar.len, y - 6 * ui);
+      ctx.stroke();
+      ctx.fillText(bar.label, x + bar.len + bar.gap, y);
     }
 
     /** The picture (see exportImage) of another dungeon than the one on show, such as one floor of several; the view is not touched. */
@@ -1981,7 +2036,7 @@
      * then a key to what the colors mean (only the things this dungeon has).
      * Returns { height, draw(ctx, top) }.
      */
-    _legendLayout(W, margin, ui, s, caption) {
+    _legendLayout(W, margin, ui, s, caption, withBar = true) {
       const d = this.dungeon;
       const font = `${13 * ui}px system-ui, sans-serif`;
       const scratch = document.createElement('canvas').getContext('2d');
@@ -2019,8 +2074,12 @@
         x += w + between;
         return at;
       });
+      const bar = withBar ? this._scaleBar(scratch, s, ui) : null;
+      // at the right of the details if there is room, otherwise on a line of its own under them
+      const barBelow = !!bar && margin + scratch.measureText(caption).width + between > W - margin - bar.width;
+
       const padTop = 18 * ui;
-      const captionH = 24 * ui;
+      const captionH = (barBelow ? 48 : 24) * ui;
       const padBetween = 12 * ui;
       // the names of the rooms that have one, as a table: "1 - Foyer", reading down the columns
       const named = d.rooms.filter((r) => typeof r.name === 'string' && r.name.trim() !== '').sort((a, b) => a.label - b.label);
@@ -2040,13 +2099,6 @@
       const keyH = entries.length > 0 ? 14 * ui + keyHeader + keyRows * rowH : 0;
       const height = Math.ceil(padTop + captionH + padBetween + (row + 1) * rowH + keyH + 18 * ui);
 
-      // a scale bar as long as a round number of cells that comes to at least about 100 px
-      let cells = 1;
-      for (const n of [1, 2, 5, 10, 20, 50, 100, 200]) {
-        cells = n;
-        if (n * s >= 100 * ui) break;
-      }
-
       const draw = (ctx, top) => {
         const T = this.theme;
         ctx.save();
@@ -2064,22 +2116,10 @@
         ctx.stroke();
         ctx.globalAlpha = 1;
 
-        const capY = top + padTop + captionH / 2;
+        const capY = top + padTop + 12 * ui;
         ctx.fillStyle = T.outside;
         ctx.fillText(caption, margin, capY);
-        const label = `${cells * 5} ft`;
-        const barLen = cells * s;
-        const barX = W - margin - scratch.measureText(label).width - gap - barLen;
-        ctx.strokeStyle = T.outside;
-        ctx.lineWidth = 2 * ui;
-        ctx.lineCap = 'butt';
-        ctx.beginPath();
-        ctx.moveTo(barX, capY - 6 * ui);
-        ctx.lineTo(barX, capY + 4 * ui);
-        ctx.lineTo(barX + barLen, capY + 4 * ui);
-        ctx.lineTo(barX + barLen, capY - 6 * ui);
-        ctx.stroke();
-        ctx.fillText(label, barX + barLen + gap, capY);
+        if (bar) this._drawBar(ctx, bar, barBelow ? margin : W - margin - bar.width, barBelow ? capY + 24 * ui : capY, ui);
 
         for (const it of placed) {
           const y = top + padTop + captionH + padBetween + it.row * rowH + rowH / 2;

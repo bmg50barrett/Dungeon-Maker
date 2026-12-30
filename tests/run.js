@@ -22,6 +22,7 @@ require('../src/labels.js');
 require('../src/palette.js');
 require('../src/encounters.js');
 require('../src/treasure.js');
+require('../src/details.js');
 require('../src/share.js');
 const DM = globalThis.DM;
 const { DX, DY, OPP } = DM.DIRS;
@@ -864,6 +865,29 @@ console.log('== room labels');
   console.log('  done');
 }
 
+console.log('== room details (printed after the map)');
+{
+  const d = DM.generateDungeon({ ...DM.formDefaults(), seed: 'details', levels: 2 });
+  if (DM.roomDetails(d, [1, 2]).rooms.length) fail('details', 'a dungeon with nothing noted in its rooms should print no details');
+  const [a, b, c] = DM.floorView(d, 1).rooms;
+  a.name = 'Gallery';
+  a.encounter = { ok: true, theme: 'Rats', text: 'They gnaw.', xp: 100, difficulty: 'Low', creatures: [{ count: 2, name: 'Giant Rat', cr: '1/8', source: 'MM', xp: 50 }], treasure: { summary: '5 GP', list: [{ text: '5 GP coins' }] } };
+  a.treasure = [
+    { x: a.bbox.x, y: a.bbox.y, options: DM.cleanTreasureOptions(), seed: 'x', check: { skill: 'insight', dc: 12 }, loot: { title: 'Hoard, CR 3', total: 1240, list: [{ text: 'A ruby' }] } },
+    { x: a.bbox.x + a.bbox.w - 1, y: a.bbox.y + a.bbox.h - 1, type: 'secret', check: { skill: 'perception', dc: 17 }, text: 'A loose brick.' },
+  ];
+  const door = DM.floorView(d, 1).connections.find((x) => x.type === 'door' && x.openings.length);
+  if (door) door.openings[0].style = 'secret';
+  const all = JSON.stringify(DM.roomDetails(d, [1]));
+  for (const want of ['Gallery', 'Encounter: Rats', '2× Giant Rat (CR 1/8, MM), 50 XP each', '100 XP, Low.', '5 GP coins', 'Secret treasure (upper left)', 'Insight (WIS) DC 12', '1,240 GP', 'A ruby', 'Secret (lower right)', 'Perception (WIS) DC 17', 'A loose brick.']) if (!all.includes(want)) fail('details', `the details leave out "${want}"`);
+  if (door && (all.match(/Secret door to room/g) || []).length < 2) fail('details', 'a secret door should be noted in both its rooms');
+  if (DM.roomDetails(d, [1]).rooms.length + DM.roomDetails(d, [1]).bare.length !== DM.floorView(d, 1).rooms.length) fail('details', 'every room should be told of or listed as empty');
+  if (DM.roomDetails(d, [2]).rooms.length) fail('details', "one level's details should not hold another's");
+  const app = require('fs').readFileSync(require('path').join(__dirname, '..', 'src', 'app.js'), 'utf8');
+  if (!/forPlayers\(\) \? \{ rooms: \[\], bare: \[\] \} : DM\.roomDetails/.test(app)) fail('details', 'the player version should print no room details');
+  console.log('  done');
+}
+
 console.log('== colors');
 {
   const fs = require('fs');
@@ -1394,12 +1418,13 @@ console.log('== share and export');
   if (!(mapActions.indexOf('id="shareButton"') >= 0 && mapActions.indexOf('id="shareButton"') < mapActions.indexOf('id="generate"'))) fail('share', '#shareButton should sit left of Generate Dungeon');
   if (!/\$\('shareButton'\)\.addEventListener\('click'[^]*?data-blade="export"[^]*?setBlade\(exportBlade, true\)[^]*?copyLink\(\)/.test(appJs)) fail('share', '#shareButton should open the Export column and copy the link');
   if (!/id="shareToast"[^>]*>Link has been copied to the clipboard</.test(html) || !/\.share-toast\.fading\s*\{[^}]*animation:[^;]*\b4s\b/.test(css) || !appJs.includes('showShareToast()')) fail('share', 'Share should show "Link has been copied to the clipboard", fading over four seconds');
-  if (html.indexOf('id="printImage"') < html.indexOf('<main class="stage">')) fail('share', 'the print picture should be inside the map area');
+  if (html.indexOf('id="printPages"') < html.indexOf('<main class="stage">')) fail('share', 'the print picture should be inside the map area');
   if (blade('display').includes('id="copyLink"')) fail('share', 'the share buttons are in the display column');
   const printCss = css.slice(css.indexOf('@media print'));
   if (!printCss.startsWith('@media print')) fail('share', 'styles.css has no print layout');
   for (const hidden of ['.panel', '.toolbar', '.legend', '#map']) if (!printCss.includes(hidden)) fail('share', `the print layout does not hide ${hidden}`);
-  if (!/#printImage\[src\]\s*\{[^}]*display:\s*block/.test(printCss) || !/#printImage\s*\{\s*display:\s*none/.test(css.slice(0, css.indexOf('@media print')))) fail('share', 'the print picture should show only when printing');
+  if (!/#printPages\s*\{\s*display:\s*contents/.test(printCss) || !/#printPages, #printDetails\s*\{\s*display:\s*none/.test(css.slice(0, css.indexOf('@media print')))) fail('share', 'the printed pages should show only when printing');
+  if (!/\.print-strip\s*\{[^}]*width:\s*100%/.test(printCss)) fail('share', 'the strip under the printed map should be as wide as the page');
   if (/\bfetch\s*\(|XMLHttpRequest|sendBeacon|WebSocket|new Image\(|\.src\s*=\s*['"`]http/.test(appJs + read('src', 'share.js'))) fail('share', 'a dungeon should never be sent anywhere: the page must not make requests');
   if (!appJs.includes('hashchange') || !appJs.includes('fromLink')) fail('share', 'app.js does not open links');
   console.log(`  ${samples.length} dungeons through the link both ways, ${dropped.length} bad links, longest link ${longest} characters`);
@@ -2624,8 +2649,8 @@ console.log('== brand style (Duckweed’s Aeldara)');
   // print: the picture alone, and its page is light whatever the page theme is
   const printCss = css.slice(css.indexOf('@media print'));
   for (const hidden of ['.map-head', '.map-frame']) if (!printCss.includes(hidden)) fail('brand', `the print layout does not hide ${hidden}`);
-  if (!printCss.includes('body > :not(.app), .stage > :not(#printImage, .print-extra) { display: none !important; }')) fail('brand', 'the print layout should hide all but the pictures (the copied-link card printed once, and an empty box pushed the map onto a second page)');
-  if (/\dvh/.test(printCss.replace(/\/\*[^]*?\*\//g, ''))) fail('brand', 'the print layout should not use vh: in Firefox it is not the height of the page, and long maps ran onto a second one');
+  if (!printCss.includes('body > :not(.app), .stage > :not(#printPages, #printDetails) { display: none !important; }')) fail('brand', 'the print layout should hide all but the pictures (the copied-link card printed once, and an empty box pushed the map onto a second page)');
+  if (/\dvh/.test(printCss.slice(0, printCss.indexOf('\n}')).replace(/\/\*[^]*?\*\//g, ''))) fail('brand', 'the print layout should not use vh: in Firefox it is not the height of the page, and long maps ran onto a second one');
   if (!/:root\s*\{\s*color-scheme:\s*light/.test(printCss)) fail('brand', 'the printout should be light even when the page is Dark');
 
   // the theme: Parchment or Lamplight, chosen in the top bar shared by the three tools (aeldara.js), set before the page

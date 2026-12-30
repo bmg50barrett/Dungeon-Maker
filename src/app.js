@@ -2392,12 +2392,12 @@
     return levels === 1 ? DM.exportCaption(d) : `Level ${n} of ${levels} · ${DM.exportCaption(DM.floorView(d, n))}`;
   }
 
-  /** A picture of the whole of each level asked for (not just what is on screen), a canvas each; `size` is the longer side, in px; `paper` leaves out the background, for printing. */
-  function pictureCanvases(size, paper = false) {
+  /** A picture of the whole of each level asked for (not just what is on screen), a canvas each; `size` is the longer side, in px. */
+  function pictureCanvases(size) {
     if (!DM.current) return [];
     const d = dungeonToExport();
     const legend = $('exportLegend').checked;
-    return levelsToDraw().map((n) => renderer.imageOf(DM.floorView(d, n), { legend, caption: levelCaption(n), size, paper }));
+    return levelsToDraw().map((n) => renderer.imageOf(DM.floorView(d, n), { legend, caption: levelCaption(n), size }));
   }
 
   /** The pictures one above the other, in one canvas (one picture of a dungeon of several levels). */
@@ -2510,68 +2510,107 @@
     return copied;
   }
 
-  // Print: the whole map is drawn into a picture, which is the only thing on the printed page
-  // (see @media print). The picture is made when asked for, and dropped once printing is done.
+  // Print: a page for each level, with the whole map as a picture and the strip under it as another, as wide as the page
+  // whatever the map's shape; then the details of the rooms. That is all there is on paper (see @media print). The pages are
+  // made when asked for, and dropped once printing is done.
   let printUrls = [];
 
-  /** The pictures on the printed pages: #printImage, and one more after it for each further level. */
-  function printImages() {
-    return [$('printImage'), ...document.querySelectorAll('.print-extra')];
+  /** What goes on the pages, a level each: [map] or, with the legend, [map, strip] (canvases; null for one the browser could not make). */
+  function printCanvases() {
+    if (!DM.current) return [];
+    const d = dungeonToExport();
+    const legend = $('exportLegend').checked;
+    const size = levelsToDraw().length === 1 ? 3920 : 2400;
+    return levelsToDraw().map((n) => (legend ? ['map', 'strip'] : ['map']).map((part) => renderer.imageOf(DM.floorView(d, n), { legend, caption: levelCaption(n), size, paper: true, part })));
   }
 
-  function clearPrintImage() {
-    for (const img of printImages()) {
-      img.removeAttribute('src');
-      if (img.classList.contains('print-extra')) img.remove();
+  /** The page after the maps: what is in each room of the levels printed. Empty for the players, or with nothing to tell. */
+  function fillPrintDetails() {
+    const box = $('printDetails');
+    box.textContent = '';
+    const { rooms, bare } = forPlayers() ? { rooms: [], bare: [] } : DM.roomDetails(DM.current, levelsToDraw());
+    if (!rooms.length) return;
+    const add = (parent, tag, text) => {
+      const el = document.createElement(tag);
+      el.textContent = text;
+      parent.append(el);
+      return el;
+    };
+    add(box, 'h2', `Rooms of dungeon ${DM.current.seed}`);
+    if (bare.length) add(box, 'p', `Nothing noted in ${bare.length === 1 ? 'room' : 'rooms'} ${bare.join(', ')}.`).className = 'print-bare';
+    for (const room of rooms) {
+      const whole = add(box, 'div', '');
+      whole.className = 'print-room';
+      const div = add(whole, 'div', ''); // the heading and the first part, kept together
+      div.className = 'print-part';
+      add(div, 'h3', `${room.tag}${room.name ? ` - ${room.name}` : ''}`);
+      if (room.ways.length) add(div, 'p', `${room.ways.join('. ')}.`);
+      room.parts.forEach((part, i) => {
+        const box = i === 0 ? div : add(whole, 'div', '');
+        box.className = 'print-part';
+        add(box, 'h4', part.title);
+        for (const line of part.lines) add(box, 'p', line);
+        if (part.list.length) {
+          const ul = add(box, 'ul', '');
+          for (const item of part.list) add(ul, 'li', item);
+        }
+        for (const line of part.after || []) add(box, 'p', line);
+      });
     }
+  }
+
+  function clearPrintPages() {
+    $('printPages').textContent = '';
+    $('printDetails').textContent = '';
     for (const url of printUrls) URL.revokeObjectURL(url);
     printUrls = [];
   }
 
-  /** Put one picture (a URL) in the printed pages for each level: the first in #printImage, the others after it. */
-  function setPrintImages(urls) {
-    let after = $('printImage');
-    urls.forEach((url, i) => {
-      let img = $('printImage');
-      if (i > 0) {
-        img = document.createElement('img');
-        img.className = 'print-extra';
-        img.alt = 'The dungeon map, for printing';
-        after.after(img);
-      }
-      img.src = url;
-      after = img;
-    });
+  /** Lay out the pages: `levels` has the pictures (URLs) of each level, as printCanvases gives them. */
+  function setPrintPages(levels) {
+    for (const urls of levels) {
+      const page = document.createElement('div');
+      page.className = 'print-page';
+      urls.forEach((url, i) => {
+        const img = document.createElement('img');
+        img.className = i === 0 ? 'print-map' : 'print-strip';
+        img.alt = i === 0 ? 'The dungeon map' : 'The details of the map and its key';
+        img.src = url;
+        page.append(img);
+      });
+      $('printPages').append(page);
+    }
+    fillPrintDetails();
   }
 
   async function printMap() {
     if (!DM.current) return setExportStatus(NO_DUNGEON);
     setExportStatus('Getting the page ready…');
     await pause(30);
-    const list = pictureCanvases(levelsToDraw().length === 1 ? 3920 : 2400, true);
-    const blobs = list.length === 0 || list.some((c) => !c) ? [] : await Promise.all(list.map((c) => new Promise((resolve) => c.toBlob(resolve, 'image/png'))));
-    if (blobs.length === 0 || blobs.some((b) => !b)) return setExportStatus(NO_PICTURE);
-    clearPrintImage();
-    printUrls = blobs.map((b) => URL.createObjectURL(b));
-    setPrintImages(printUrls);
+    const toBlob = (c) => new Promise((resolve) => (c ? c.toBlob(resolve, 'image/png') : resolve(null)));
+    const levels = await Promise.all(printCanvases().map((list) => Promise.all(list.map(toBlob))));
+    if (levels.length === 0 || levels.flat().some((b) => !b)) return setExportStatus(NO_PICTURE);
+    clearPrintPages();
+    const urls = levels.map((list) => list.map((b) => URL.createObjectURL(b)));
+    printUrls = urls.flat();
+    setPrintPages(urls);
     try {
-      await Promise.all(printImages().map((img) => img.decode())); // printing before the pictures are ready would give blank pages
+      await Promise.all([...$('printPages').querySelectorAll('img')].map((img) => img.decode())); // printing before the pictures are ready would give blank pages
     } catch (err) {
-      clearPrintImage();
+      clearPrintPages();
       return setExportStatus(NO_PICTURE);
     }
     setExportStatus('');
     window.print();
   }
 
-  // Ctrl+P and the browser's own Print menu skip the button: make the pictures right then
+  // Ctrl+P and the browser's own Print menu skip the button: make the pages right then
   window.addEventListener('beforeprint', () => {
-    if (!$('printImage').getAttribute('src') && DM.current) {
-      const list = pictureCanvases(levelsToDraw().length === 1 ? 3920 : 2400, true);
-      if (list.length > 0 && list.every((c) => c)) setPrintImages(list.map((c) => c.toDataURL('image/png')));
-    }
+    if ($('printPages').childElementCount || !DM.current) return;
+    const levels = printCanvases();
+    if (levels.length > 0 && levels.flat().every((c) => c)) setPrintPages(levels.map((list) => list.map((c) => c.toDataURL('image/png'))));
   });
-  window.addEventListener('afterprint', clearPrintImage);
+  window.addEventListener('afterprint', clearPrintPages);
 
   $('downloadPng').addEventListener('click', downloadPicture);
   $('downloadJson').addEventListener('click', downloadData);
