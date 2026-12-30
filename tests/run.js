@@ -4626,7 +4626,7 @@ console.log('== edit mode');
     // each button underlines the letter of its key (E for Edit, D H R S for the tools)
     for (const [m, k] of [...tools.matchAll(/data-tool="(\w+)"[^>]*aria-keyshortcuts="(\w)"[^>]*><u>(\w)<\/u>/g)].map((x) => [x[1], x[2]])) if (!m) fail('edit', `no tool for key ${k}`);
     if ([...tools.matchAll(/aria-keyshortcuts="(\w)"[^>]*><u>(\w)<\/u>/g)].some((x) => x[1] !== x[2]) || [...tools.matchAll(/aria-keyshortcuts="\w"/g)].length !== [...tools.matchAll(/<u>\w<\/u>/g)].length) fail('edit', 'the underlined letter of a tool button is not its key');
-    if (buttons.join() !== 'door|true|Doors,draw|false|Hallway,room|false|Room,treasure|false|Treasure,secret|false|Secret') fail('edit', `the edit tools are [${buttons}]`);
+    if (buttons.join() !== 'door|true|Doors,draw|false|Hallway,room|false|Room,treasure|false|Treasure,secret|false|Secret,encounter|false|Encounter') fail('edit', `the edit tools are [${buttons}]`);
     if (!/id="editTools"[^>]*\shidden/.test(tools)) fail('edit', 'the edit tools should be hidden until Edit is on');
     if (!/id="editControls"[^>]*\shidden/.test(html) || html.indexOf('id="editControls"') < html.indexOf('id="editTools"')) fail('edit', 'the controls list should be under the tools, hidden until Edit is on');
     for (const tool of ['door', 'draw', 'room', 'stairs', 'treasure', 'secret']) {
@@ -4635,7 +4635,7 @@ console.log('== edit mode');
     }
     if (!/\$\('editControls'\)\.hidden = !on/.test(app)) fail('edit', 'the controls list is not shown and hidden with Edit mode');
     // the keys: E for Edit mode, D H R S for the tools (not while typing, not with Ctrl, Cmd or Alt, and the tools only in Edit mode)
-    if (!/TOOL_KEYS = \{ d: 'door', h: 'draw', r: 'room', s: 'stairs', t: 'treasure', c: 'secret' \}/.test(app) || !/key === 'e'[^]{0,40}setEditMode\(!on\)/.test(app) || !/on && TOOL_KEYS\[key\][^]{0,300}setEditTool\(TOOL_KEYS\[key\]\)/.test(app)) fail('edit', 'the tool keys are not wired up in app.js');
+    if (!/TOOL_KEYS = \{ d: 'door', h: 'draw', r: 'room', s: 'stairs', t: 'treasure', c: 'secret', n: 'encounter' \}/.test(app) || !/key === 'e'[^]{0,40}setEditMode\(!on\)/.test(app) || !/on && TOOL_KEYS\[key\][^]{0,300}setEditTool\(TOOL_KEYS\[key\]\)/.test(app)) fail('edit', 'the tool keys are not wired up in app.js');
     const keyHandler = app.slice(app.indexOf('const TOOL_KEYS'), app.indexOf('renderer.onDoorChange = '));
     if (!/e\.ctrlKey \|\| e\.metaKey \|\| e\.altKey/.test(keyHandler) || !/'INPUT'/.test(keyHandler) || !/discardDialog/.test(keyHandler)) fail('edit', 'the tool keys must leave typing, Ctrl/Cmd/Alt chords and open boxes alone');
     for (const [tool, k] of [['door', 'D'], ['draw', 'H'], ['room', 'R'], ['stairs', 'S'], ['treasure', 'T'], ['secret', 'C']]) {
@@ -5209,6 +5209,33 @@ console.log('== statistics');
     DM.rerollAllEncounters(stub, d, { ...on, chance: 'certain' });
     if (d.encounters.removed || DM.allRooms(d).some((r) => !r.encounter)) fail('encounters remove', 'Reroll all rolls every room');
     if (DM.decodeShare('v=6&seed=5&enc=1&encx=zz,1-1,1-1,<b>').encounters.removed.join() !== '1-1') fail('encounters remove', 'bad room keys in a link should be left out');
+  }
+  // an encounter placed by hand: always one, only in that room, undone in one step, back from a link, and kept by Reroll all
+  {
+    const make = () => DM.generateDungeon({ roomCount: 10, avgRoomSize: 30, sizeVariance: 30, entrances: 1, connectionType: 'hall', levels: 2, seed: 'enc-place' });
+    const rare = { ...on, chance: 'wilderness' };
+    const d = make();
+    const history = new DM.EditHistory();
+    const was = history.snapshot(d);
+    const room = DM.allRooms(d)[4];
+    const k = DM.encounterRoomKey(room);
+    const only = (x, id) => DM.encounterList(x).rooms.map(DM.encounterRoomKey).join() === id;
+    if (!DM.placeEncounter(stub, d, room, { ...rare, on: false }) || !DM.isPlacedEncounter(room) || !only(d, k)) fail('encounters place', 'only the room clicked should have an encounter');
+    if (d.encounters.settings.on !== true || d.encounters.settings.chance !== 'wilderness') fail('encounters place', 'the dungeon should have encounters on, with the chance it was set to');
+    const replay = make();
+    DM.rollEncounters(stub, replay, DM.decodeShare(DM.encodeShare({ params: d.params, encounters: d.encounters })).encounters);
+    if (lines(replay) !== lines(d)) fail('encounters place', 'a link should bring back the placed encounter and nothing else');
+    for (let i = 0; i < 12; i++) if (!DM.placeEncounter(stub, d, room, rare) || !only(d, k)) fail('encounters place', 'rolling a placed encounter again should always give one');
+    for (let i = 0; i < 12; i++) {
+      DM.rerollAllEncounters(stub, d, rare);
+      if (!DM.isPlacedEncounter(room)) fail('encounters place', 'Reroll all should keep an encounter in the room it was placed in');
+    }
+    if (DM.allRooms(d).filter(DM.isPlacedEncounter).length !== 1) fail('encounters place', 'rolled encounters are not placed ones');
+    history.push(d, 'Place', was);
+    history.undo(d);
+    if (history.snapshot(d) !== was) fail('encounters place', 'undo should leave the dungeon as it was');
+    const none = { ...stub, roll: (ask) => ({ ...stub.roll(ask), encounter: null }) };
+    if (DM.placeEncounter(none, d, DM.allRooms(d)[0], rare) || history.snapshot(d) !== was) fail('encounters place', 'when nothing fits, the dungeon should stay as it was');
   }
   // loot in rooms, with a stand-in for the Loot Generator (and the real one below, when there is a copy)
   {

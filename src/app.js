@@ -434,7 +434,7 @@
   let floorsAsBuilt = [];
   const floorStates = (d) => DM.editState(d).split('||').slice(0, DM.levelCount(d));
   /** Has anything been changed (and not changed back) since the dungeon was built? (Its name is not an edit: see below.) */
-  const editsMade = () => !!DM.current && DM.editState(DM.current) !== editsAsBuilt;
+  const editsMade = () => !!DM.current && (DM.editState(DM.current) !== editsAsBuilt || DM.allRooms(DM.current).some(DM.isPlacedEncounter)); // (rolled encounters are not edits, but placed ones are)
   const worthKeeping = () => editsMade() || !!(DM.current && dungeonName());
   let builtMs = 0; // how long the dungeon on the map took to build, for the summary
 
@@ -1325,6 +1325,50 @@
     if (reroll) reroll.focus({ preventScroll: true }); // (the link that was pressed is gone)
   }
 
+  // the Encounter tool of Edit mode: a click anywhere in a room places an encounter there, rolled with the column's settings
+  // (always one, whatever the chance per room), or shows the one it has in the list; a right click removes it
+  const NOTHING_FITS = 'Nothing fits the settings in the Encounters column, so there is no encounter here. Switch on more creature types, habitats or sources.';
+  renderer.onEncounter = ({ kind, room }) => {
+    const d = DM.current;
+    const hint = $('canvasHint');
+    if (!d) return;
+    if (kind === 'remove') return removeRoomEncounter(d, room);
+    if (room.encounter) return showEncounterOf(room);
+    if (!roller) return void (hint.textContent = 'The Encounter Roller is not loaded, so encounters cannot be rolled. The Encounters column says how to load it.');
+    if (encounterMissing().length) return void (hint.textContent = encounterMissing()[0][2]);
+    const token = snapshotNow();
+    const first = !d.encounters;
+    const placed = DM.placeEncounter(roller, d, room, encSettings);
+    if (!placed) {
+      encountersChanged();
+      return void (hint.textContent = NOTHING_FITS);
+    }
+    matchEncounterSwitch();
+    const tag = DM.roomTag(room);
+    recordEdit(`Place an encounter in room ${tag}`, token);
+    encountersChanged(first ? null : room);
+    hint.textContent = `Encounter in room ${tag}: ${DM.encounterLine(placed)}.`;
+  };
+
+  /** Open the Encounters list at a room's encounter. */
+  function showEncounterOf(room) {
+    if (!encPanelOpen()) setEncountersOpen(true);
+    const row = $('encounterList').querySelector(`[data-room="${DM.encounterRoomKey(room)}"]`);
+    if (!row) return;
+    for (const old of $('encounterList').querySelectorAll('.here')) old.classList.remove('here');
+    row.classList.add('here');
+    row.scrollIntoView({ block: 'nearest' });
+  }
+
+  /** Placing the first encounter, or undoing that, switches the dungeon's encounters on or off: the column's switch follows. */
+  function matchEncounterSwitch() {
+    const on = !!(DM.current && DM.current.encounters);
+    if (on === encSettings.on) return;
+    encSettings = { ...encSettings, on };
+    showEncounterSettings();
+    saveSettings();
+  }
+
   /** One room's row in the panel: its encounter, a Reroll button and, when it has one, Remove. */
   function encounterRow(d, room) {
     const e = room.encounter;
@@ -1370,7 +1414,8 @@
     btn.title = encounterMissing().length ? encounterMissing()[0][1] : btn.dataset.title;
     btn.addEventListener('click', () => {
       if (encounterMissing().length) return;
-      DM.rerollRoom(roller, d, room, encSettings);
+      if (!DM.isPlacedEncounter(room)) DM.rerollRoom(roller, d, room, encSettings);
+      else if (!DM.placeEncounter(roller, d, room, encSettings)) $('canvasHint').textContent = NOTHING_FITS; // (a placed encounter gives way only to another)
       encountersChanged(room);
     });
     row.dataset.room = DM.encounterRoomKey(room);
@@ -1526,15 +1571,15 @@
     showPlaceButton();
   }
 
-  // Place treasure and Place secret turn on their tool of Edit mode, and are pressed in while it is on (there is no editing in the All view)
-  const PLACE_BUTTONS = [['placeTreasure', 'treasure', 'Place treasure'], ['placeSecret', 'secret', 'Place secret']];
+  // Place encounter, Place treasure and Place secret turn on their tool of Edit mode, and are pressed in while it is on (there is no editing in the All view)
+  const PLACE_BUTTONS = [['placeEncounter', 'encounter', 'Place encounter'], ['placeTreasure', 'treasure', 'Place treasure'], ['placeSecret', 'secret', 'Place secret']];
   function showPlaceButton() {
     const all = !!DM.current && DM.levelCount(DM.current) > 1 && viewLevel === 'all';
     for (const [id, tool, text] of PLACE_BUTTONS) {
       const b = $(id);
       const on = renderer.editMode && renderer.editTool === tool;
       b.disabled = all;
-      b.title = all ? 'Pick a level first' : `Turn on the ${bigFirst(tool)} tool of Edit mode, then click a square inside a room`;
+      b.title = all ? 'Pick a level first' : `Turn on the ${bigFirst(tool)} tool of Edit mode, then click ${tool === 'encounter' ? 'a room' : 'a square inside a room'}`;
       b.setAttribute('aria-pressed', String(on));
       b.textContent = on ? 'Done placing' : text;
     }
@@ -1864,12 +1909,14 @@
     treasureTouch: 'Tap a room square to place treasure · tap treasure for its settings · drag it to move it · press and hold to remove it',
     secret: 'Click a room square to place a secret · click a secret for its details · drag it to move it · right-click to remove it',
     secretTouch: 'Tap a room square to place a secret · tap a secret for its details · drag it to move it · press and hold to remove it',
+    encounter: 'Click a room to place an encounter · click a room that has one to see it in the list · right-click to remove it · drag to pan',
+    encounterTouch: 'Tap a room to place an encounter · tap a room that has one to see it in the list · press and hold to remove it · drag to pan',
   };
 
   /** What the hint says for a tool: a touch screen has no Space key, so there it says how else to pan. */
   function toolHint(tool) {
     const touch = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
-    return TOOL_HINTS[touch && ['door', 'draw', 'room', 'treasure', 'secret'].includes(tool) ? `${tool}Touch` : tool];
+    return TOOL_HINTS[touch && ['door', 'draw', 'room', 'treasure', 'secret', 'encounter'].includes(tool) ? `${tool}Touch` : tool];
   }
 
   // The controls of each tool, as a list beside the tools (the same rows for a mouse, and for a touch screen, which has no right or middle button)
@@ -1886,6 +1933,8 @@
     treasureTouch: [['Tap', 'Place treasure, or open its settings'], ['Drag treasure', 'Move it'], ['Press and hold', 'Remove treasure'], ['Drag', 'Pan']],
     secret: [['Left click', 'Place a secret, or open its details'], ['Drag secret', 'Move it'], ['Right click', 'Remove a secret'], ['Drag', 'Pan (left or middle button)']],
     secretTouch: [['Tap', 'Place a secret, or open its details'], ['Drag secret', 'Move it'], ['Press and hold', 'Remove a secret'], ['Drag', 'Pan']],
+    encounter: [['Left click', 'Place an encounter, or see it listed'], ['Right click', 'Remove an encounter'], ['Drag', 'Pan (left or middle button)']],
+    encounterTouch: [['Tap', 'Place an encounter, or see it listed'], ['Press and hold', 'Remove an encounter'], ['Drag', 'Pan']],
   };
 
   /** Fill the controls list for a tool (a touch screen gets the touch rows). */
@@ -1905,7 +1954,7 @@
     }
   }
 
-  /** Pick what a click or a drag on the map does in edit mode: 'door', 'draw', 'room', 'stairs', 'treasure' or 'secret'. */
+  /** Pick what a click or a drag on the map does in edit mode: 'door', 'draw', 'room', 'stairs', 'treasure', 'secret' or 'encounter'. */
   function setEditTool(tool) {
     renderer.setEditTool(tool);
     showToolControls(renderer.editTool);
@@ -1998,7 +2047,8 @@
     showDungeonName();
     showSummary(d, builtMs);
     if (namePanelOpen()) showRoomNames(d);
-    if (encPanelOpen()) showEncounters();
+    matchEncounterSwitch();
+    showEncounters();
     showTreasure();
     $('canvasHint').textContent = `${verb}: ${res.label}`;
     updateHistoryButtons();
@@ -2020,8 +2070,8 @@
     e.preventDefault();
   });
 
-  // Keys: E turns Edit mode on and off, F fits the map to the screen, and in Edit mode D, H, R, S, T and C pick the Doors, Hallway, Room, Stairs, Treasure and Secret tools
-  const TOOL_KEYS = { d: 'door', h: 'draw', r: 'room', s: 'stairs', t: 'treasure', c: 'secret' };
+  // Keys: E turns Edit mode on and off, F fits the map to the screen, and in Edit mode D, H, R, S, T, C and N pick the Doors, Hallway, Room, Stairs, Treasure, Secret and Encounter tools
+  const TOOL_KEYS = { d: 'door', h: 'draw', r: 'room', s: 'stairs', t: 'treasure', c: 'secret', n: 'encounter' };
   window.addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
     const tag = e.target && e.target.tagName;
@@ -2162,10 +2212,10 @@
       $('canvasHint').textContent = `Level ${n} built again${res.kept ? `, with ${res.kept} stair${res.kept === 1 ? '' : 's'} kept` : ''}.`;
       $('regenLevel').focus();
     };
-    if (floorStates(d)[n - 1] === floorsAsBuilt[n - 1]) return go();
+    if (floorStates(d)[n - 1] === floorsAsBuilt[n - 1] && !DM.allRooms(d).some((r) => (r.level || 1) === n && DM.isPlacedEncounter(r))) return go();
     askToDiscardEdits({
       title: 'Lose your edits to this level?',
-      text: `Building level ${n} again will lose the edits you made to its doors and hallways, the treasure and secrets you placed, and the room names you typed on it. The other levels stay as they are.`,
+      text: `Building level ${n} again will lose the edits you made to its doors and hallways, the treasure, secrets and encounters you placed, and the room names you typed on it. The other levels stay as they are.`,
       button: 'Generate Level',
     }).then((yes) => yes && go());
   }

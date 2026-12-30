@@ -16,7 +16,7 @@
   const MAX_SCALE = 80;
   const CLICK_SLOP = 4; // px a pointer may travel and still count as a click (not a drag) in edit mode
   const MAX_STROKE = 5000; // squares one hallway stroke may cover
-  const EDIT_TOOLS = ['door', 'draw', 'stairs', 'room', 'treasure', 'secret'];
+  const EDIT_TOOLS = ['door', 'draw', 'stairs', 'room', 'treasure', 'secret', 'encounter'];
   const SPOT_TOOLS = ['treasure', 'secret']; // both work on the spots of treasure.js; they differ in what a click on an empty square places
   const DRAG_TOOLS = ['draw', 'room']; // a drag with these does something, so panning takes Space (or the middle button)
 
@@ -74,6 +74,7 @@
       this._hoverRoom = null; // the room under the pointer (room tool)
       this._space = false; // Space is held: dragging pans even while drawing
       this.onTreasure = null; // called with { kind: 'click'|'remove', cell } or { kind: 'move', cell, to } (treasure tool)
+      this.onEncounter = null; // called with { kind: 'click'|'remove', room } (encounter tool)
       this.selectedTreasure = null; // the treasure spot whose settings are open in the column: it has a ring round it
       this._spotDrag = null; // a treasure spot being moved (treasure tool): { from: [x, y], to: [x, y], sx, sy, moved }
       this._inside = false; // is the pointer over the map?
@@ -140,7 +141,7 @@
       const tool = this.editMode ? this.editTool : '';
       cl.toggle('over-door', tool === 'door' && (!!this._hover || !!(this._hoverWall && (this._hoverWall.plan.ok || this._hoverWall.plan.entrance))));
       cl.toggle('tool-draw', (tool === 'draw' || (tool === 'room' && !this._hoverRoom)) && !this._space);
-      cl.toggle('over-hall', (tool === 'stairs' && !!this._hoverStair && this._hoverStair.can) || (SPOT_TOOLS.includes(tool) && !!this._hoverCell && this._treasureTip(this._hoverCell).can) || (tool === 'room' && !!this._hoverRoom && !this._space));
+      cl.toggle('over-hall', (tool === 'stairs' && !!this._hoverStair && this._hoverStair.can) || (SPOT_TOOLS.includes(tool) && !!this._hoverCell && this._treasureTip(this._hoverCell).can) || (tool === 'room' && !!this._hoverRoom && !this._space) || (tool === 'encounter' && !!this._hoverRoom));
     }
 
     /**
@@ -414,7 +415,7 @@
       c.addEventListener('pointerdown', (e) => {
         c.setPointerCapture(e.pointerId);
         // with the room, door and draw tools the right button deletes (below, in contextmenu): it neither draws, pans nor clicks
-        if (this.editMode && (this.editTool === 'room' || this.editTool === 'door' || this.editTool === 'draw' || SPOT_TOOLS.includes(this.editTool)) && e.button === 2) return;
+        if (this.editMode && (this.editTool === 'room' || this.editTool === 'door' || this.editTool === 'draw' || this.editTool === 'encounter' || SPOT_TOOLS.includes(this.editTool)) && e.button === 2) return;
         // with the draw tool a drag draws a hallway; the middle button, or Space held, pans as usual
         if (this.editMode && this.editTool === 'draw' && e.button === 0 && !this._space) {
           this._stroke = { cells: [this._cellAt(e)], plan: null };
@@ -533,6 +534,14 @@
           this.requestDraw();
           return;
         }
+        if (this.editTool === 'encounter') {
+          e.preventDefault();
+          this._drag = null; // (a long press: letting go is not a click too)
+          const room = this.dungeon && DM.roomAt(this.dungeon, ...this._cellAt(e));
+          if (room && this.onEncounter) this.onEncounter({ kind: 'remove', room });
+          this.requestDraw();
+          return;
+        }
         if (this.editTool !== 'room') return;
         e.preventDefault();
         this._roomDrag = null;
@@ -614,7 +623,7 @@
         this._hoverCell = cell;
         this._hoverShift = e.shiftKey;
         this._hoverStretch = this.editTool === 'draw' ? DM.hallStretchAt(this.dungeon, cell[0], cell[1]) : null;
-        this._hoverRoom = this.editTool === 'room' ? DM.roomAt(this.dungeon, cell[0], cell[1]) : null;
+        this._hoverRoom = this.editTool === 'room' || this.editTool === 'encounter' ? DM.roomAt(this.dungeon, cell[0], cell[1]) : null;
       }
       this._cursor();
       this.requestDraw();
@@ -633,6 +642,11 @@
     _clickAt(e) {
       if (SPOT_TOOLS.includes(this.editTool)) {
         if (this.onTreasure) this.onTreasure({ kind: 'click', cell: this._cellAt(e) });
+        return;
+      }
+      if (this.editTool === 'encounter') {
+        const room = this.dungeon && DM.roomAt(this.dungeon, ...this._cellAt(e));
+        if (room && this.onEncounter) this.onEncounter({ kind: 'click', room });
         return;
       }
       if (this.editTool === 'stairs') {
@@ -1245,6 +1259,10 @@
         const { text } = this._treasureTip(this._hoverCell);
         if (text) this._drawTip((this._hoverCell[0] + 0.5) * s + view.tx, this._hoverCell[1] * s + view.ty - 14, text.charAt(0).toUpperCase() + text.slice(1));
       }
+      if (edit && this.editTool === 'encounter' && this._hoverRoom && this._hoverCell) {
+        const { encounter } = this._hoverRoom;
+        this._drawTip((this._hoverCell[0] + 0.5) * s + view.tx, this._hoverCell[1] * s + view.ty - 14, encounter ? DM.encounterLine(encounter) : `Click to place an encounter in room ${DM.roomTag(this._hoverRoom)}`);
+      }
       if (scaleBar) this._drawScaleBar();
     }
 
@@ -1386,7 +1404,7 @@
      * it will open into rooms), the square under the pointer, or the stretch a click would delete.
      */
     _drawHallEditing(s) {
-      if (this.editTool === 'room') {
+      if (this.editTool === 'room' || this.editTool === 'encounter') { // (the encounter tool lights up the room under the pointer)
         this._drawRoomEditing(s);
         return;
       }
@@ -1543,7 +1561,7 @@
         const lost = plan.dropHall + plan.dropDoors.size + plan.dropEntrances.length;
         return { x: to[0] + 0.5, y: to[1], text: `Move room ${DM.roomTag(room)}${lost > 0 ? ` · ${lost} door${lost === 1 ? '' : 's'} will go` : ''}` };
       }
-      if (this._hoverRoom && this._hoverCell) {
+      if (this.editTool === 'room' && this._hoverRoom && this._hoverCell) {
         const room = this._hoverRoom;
         const x = this._hoverCell[0] + 0.5;
         const y = this._hoverCell[1];

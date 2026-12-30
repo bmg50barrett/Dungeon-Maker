@@ -300,7 +300,7 @@ into rooms, so the rooms share walls and the outside is a neat shape.
 - **Edit mode** (the **Edit** button at the top right of the map). Click it to start editing
   doors, hallways, rooms and stairs, and click it again to stop. While it is on, the button stays pressed in, the map has a
   coloured frame, and the Edit menu opens under it, down the right side of the map: the tools, then
-  **Room names** and **Encounters**, which open a list over the left of the map. Leaving edit mode closes an open list. Leaving edit mode keeps the edits,
+  **Room names** and **Encounters**, which open a list over the left of the map (the tools for treasure, secrets and encounters are under Treasure and secrets, and Encounters, below). Leaving edit mode closes an open list. Leaving edit mode keeps the edits,
   and turning it on again starts on **Doors**. The line at the bottom of the map says what the tool does, and a list
   beside the tools gives its mouse (or touch) controls. **Keys:** **E** turns Edit mode on and off, and in Edit mode **D**
   picks Doors, **H** Hallway, **R** Room and **S** Stairs (only with several levels). They are ignored while you type in a
@@ -527,6 +527,11 @@ number on the map, and in the legend and the picture's key.
 - **Sources** (folded, at the foot of the settings): the source books creatures come from, from the roller's own list, with All, None,
   Default (the core books the roller starts with), 5e and 5.5e. It is this page's own choice, kept with its settings and in
   share links; a link that names none uses the default books, as links always have.
+- **Place encounter** (at the top of the column) turns on the **Encounter** tool of Edit mode (key **N**). Click anywhere in a room to give it an
+  encounter, rolled with the column's settings; it always gets one, whatever the chance per room. The swords go beside the room's number.
+  Click a room that has one to see it in the panel, right-click it (on a touch screen, press and hold) to remove it. When the dungeon has no encounters,
+  the first one placed switches Encounters in rooms on and leaves the other rooms empty. Placing is an edit: undo takes it back, and the
+  dungeon is kept on this device. A placed encounter (`room.encounter.placed`) rerolled, also by Reroll all, always gives another. A share link brings it back.
 - When the settings can't make an encounter (for example the Crypt theme with only Fiend creatures for a level 3 party),
   the column warns as soon as they are picked, from 24 trial rolls, before any room is rolled.
 - A room whose roll fits nothing in the budget, or only a crowd of more than 20 small creatures, has its 2d6 rolled again
@@ -733,7 +738,7 @@ src/labels.js            where room numbers go (inside, or outside the walls): `
 src/hatch.js             hatched edges, the pen strokes along the walls: `DM.hatchStrokes`
 src/cave.js              cave walls, the wavering outlines of walls and floors: `DM.caveOutline`
 src/palette.js           map colors: the ready-made choices per category, `DM.themeFrom`
-src/encounters.js        encounters in the rooms from the Encounter Roller (loaded from the user's copy): `DM.rollEncounters`, `DM.rerollRoom`, link keys, the Markdown note
+src/encounters.js        encounters in the rooms from the Encounter Roller (loaded from the user's copy): `DM.rollEncounters`, `DM.rerollRoom`, `DM.placeEncounter`, link keys, the Markdown note
 src/details.js           what is in each room, in words, for the printed page after the map: `DM.roomDetails`
 src/treasure.js          treasure on the map from the Loot Generator: `DM.addTreasure`, `DM.rollTreasureSpot`, link key, the Markdown note
 src/share.js             share links, file names, JSON and caption for exports: `DM.encodeShare`, `DM.decodeShare`

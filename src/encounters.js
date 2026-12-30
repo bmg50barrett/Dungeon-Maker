@@ -393,11 +393,42 @@
     return true;
   }
 
-  /** Roll every room again with fresh dice and these settings, which become the dungeon's (for every room). */
+  /** Was this room's encounter placed by hand (placeEncounter)? */
+  const isPlaced = (room) => !!(room.encounter && room.encounter.placed);
+  /** These settings, for a room that is to have an encounter whatever the chance per room is. */
+  const certainly = (settings) => ({ ...cleanSettings(settings), on: true, chance: 'certain' });
+
+  /**
+   * Place an encounter in a room (or roll a placed one again): rolled with these settings, but always one. In a dungeon with
+   * no encounters yet this switches them on, with every other room left empty (as if each had been removed). The encounter
+   * is marked `placed`: rolled again, that room always gets another. A link holds the room's own settings, so it brings the
+   * encounter back. Returns the encounter, or null if nothing fits the settings (the room then has none).
+   */
+  function placeEncounter(E, dungeon, room, settings) {
+    if (!usableRoller(E)) throw new Error('The encounter roller is not loaded.');
+    const fresh = !dungeon.encounters;
+    if (fresh) dungeon.encounters = { settings: { ...cleanSettings(settings), on: true }, rerolls: {}, removed: cleanRemoved(DM.allRooms(dungeon).map(roomKey)) };
+    for (let i = 0; i < 5; i++) if ((rerollRoom(E, dungeon, room, certainly(settings)) || {}).ok) break;
+    if (room.encounter && room.encounter.ok) {
+      room.encounter.placed = true;
+      return room.encounter;
+    }
+    if (fresh) {
+      delete room.encounter;
+      delete dungeon.encounters;
+    } else removeEncounter(dungeon, room);
+    return null;
+  }
+
+  /** Roll every room again with fresh dice and these settings, which become the dungeon's (a room with a placed encounter always gets another). */
   function rerollAll(E, dungeon, settings) {
     const rerolls = { ...((dungeon.encounters && dungeon.encounters.rerolls) || {}) };
+    const placed = DM.allRooms(dungeon).filter(isPlaced);
     for (const room of DM.allRooms(dungeon)) rerolls[roomKey(room)] = (rerolls[roomKey(room)] || 0) + 1;
-    return rollEncounters(E, dungeon, { settings: { ...cleanSettings(settings), on: true }, rerolls, treasure: {} });
+    const rooms = Object.fromEntries(placed.map((room) => [roomKey(room), certainly(settings)]));
+    const n = rollEncounters(E, dungeon, { settings: { ...cleanSettings(settings), on: true }, rerolls, rooms, treasure: {} });
+    for (const room of placed) if (room.encounter) room.encounter.placed = true;
+    return n;
   }
 
   // ---- loot ---------------------------------------------------------------------------------------------------------
@@ -555,6 +586,8 @@
   DM.rollEncounters = rollEncounters;
   DM.rerollRoom = rerollRoom;
   DM.removeEncounter = removeEncounter;
+  DM.placeEncounter = placeEncounter;
+  DM.isPlacedEncounter = isPlaced;
   DM.ENCOUNTER_RANDOM_TABLE = RANDOM_TABLE;
   DM.ENCOUNTER_SHAPES_TABLE = SHAPES_TABLE;
   DM.ENCOUNTER_LINK_DIFFICULTY = LINK_DIFFICULTY;

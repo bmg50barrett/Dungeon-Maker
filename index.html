@@ -320,6 +320,11 @@
           <div class="blade-body" id="blade-encounters-body">
             <p class="encounter-roller" id="rollerStatus"></p>
             <input type="file" id="rollerFile" accept=".js,text/javascript" hidden>
+            <div class="treasure-place">
+              <button type="button" class="outline-btn" id="placeEncounter" aria-pressed="false" aria-describedby="placeEncounterHint">Place encounter</button>
+              <button type="button" class="info" aria-controls="placeEncounterHint" aria-expanded="false" aria-label="About placing encounters">i</button>
+              <p class="info-tip" role="tooltip" id="placeEncounterHint">Click anywhere in a room to give it an encounter, rolled with the settings below (always one, whatever Chance per room says). Its crossed swords go beside the room's number. Click a room that has one to see it in the list; right-click to remove it. With Encounters in rooms off, placing one switches it on and leaves the other rooms empty.</p>
+            </div>
             <div class="field toggle-field">
               <label class="switch" for="encOn">
                 <span class="switch-title">Encounters in rooms<button type="button" class="info" aria-controls="encOnHint" aria-expanded="false" aria-label="About Encounters in rooms">i</button></span>
@@ -564,6 +569,7 @@
             <button type="button" data-tool="stairs" id="stairsTool" aria-pressed="false" aria-keyshortcuts="S" title="Stairs (S): click a room square to put stairs down to the next level (Shift: up); click stairs to remove them" hidden><u>S</u>tairs</button>
             <button type="button" data-tool="treasure" aria-pressed="false" aria-keyshortcuts="T" title="Treasure (T): click a square inside a room to put treasure there; click treasure for its settings; drag it to move it; right-click it to remove it. Drag elsewhere to pan"><u>T</u>reasure</button>
             <button type="button" data-tool="secret" aria-pressed="false" aria-keyshortcuts="C" title="Secret (C): click a square inside a room to put a secret there; click a secret for its details; drag it to move it; right-click it to remove it. Drag elsewhere to pan">Se<u>c</u>ret</button>
+            <button type="button" data-tool="encounter" aria-pressed="false" aria-keyshortcuts="N" title="Encounter (N): click a room to place an encounter in it; click a room that has one to see it in the list; right-click to remove it. Drag to pan">E<u>n</u>counter</button>
             <!-- these two open a list over the map instead of picking a tool -->
             <button type="button" id="roomNamesButton" aria-pressed="false" aria-controls="roomPanel" title="Give the rooms names, for the key under the picture">Room names</button>
             <button type="button" id="encounterButton" aria-pressed="false" aria-controls="encounterPanel" title="Encounters in the rooms, from the Encounter Roller">Encounters</button>
@@ -647,7 +653,7 @@
   <dialog id="discardDialog" aria-labelledby="discardTitle" aria-describedby="discardText">
     <form method="dialog">
       <h2 id="discardTitle">Lose your edits?</h2>
-      <p id="discardText">Re-generating the dungeon will lose all edits you made to its doors and hallways, any treasure and secrets you placed, and any room names you typed. To keep them, save the picture or the data first.</p>
+      <p id="discardText">Re-generating the dungeon will lose all edits you made to its doors and hallways, any treasure, secrets and encounters you placed, and any room names you typed. To keep them, save the picture or the data first.</p>
       <div class="dialog-buttons">
         <button type="submit" value="cancel" id="discardKeep" autofocus>Keep editing</button>
         <button type="submit" value="discard" id="discardConfirm" class="danger">Generate anyway</button>
