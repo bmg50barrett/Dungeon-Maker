@@ -313,32 +313,147 @@
     return `dungeon-${safe || 'map'}.${extension}`;
   }
 
+  const floorsOf = (d) => [d, ...(d.floors || [])];
+
   /**
-   * A copy of the dungeon that is safe to show the players: no treasure, secrets or encounters, a secret door is only wall
-   * (nothing in the copy says it is there), and a locked door is an ordinary door. The dungeon itself is not touched.
+   * What the players can walk to without finding a secret door: for each level, a Set of the rooms and hallways (the objects
+   * themselves). It starts at every entrance (or, in a dungeon with none, at the lowest numbered room of the first level that has
+   * rooms) and goes through every opening but a secret door, and up and down the stairs. A locked door does not stop it: the
+   * players see that door. So a room with two ways in, one of them secret, is found by the other.
+   */
+  function openAreas(dungeon) {
+    const floors = floorsOf(dungeon);
+    const key = (x, y) => `${x},${y}`;
+    const at = floors.map((f) => {
+      const map = new Map();
+      for (const area of [...f.rooms, ...f.halls]) for (const [x, y] of area.cells) map.set(key(x, y), area);
+      return map;
+    });
+    const next = new Map(); // an area -> the areas beside it, as [level index, area]
+    const link = (i, a, j, b) => {
+      if (!a || !b) return;
+      for (const [from, to] of [[a, [j, b]], [b, [i, a]]]) next.set(from, [...(next.get(from) || []), to]);
+    };
+    const { DX, DY } = DM.DIRS;
+    floors.forEach((f, i) => {
+      for (const c of f.connections) {
+        for (const o of c.openings) if (o.style !== 'secret') link(i, at[i].get(key(o.x, o.y)), i, at[i].get(key(o.x + DX[o.d], o.y + DY[o.d])));
+      }
+    });
+    for (const s of dungeon.stairs || []) {
+      if (at[s.upper - 1] && at[s.lower - 1]) link(s.upper - 1, at[s.upper - 1].get(key(s.x, s.y)), s.lower - 1, at[s.lower - 1].get(key(s.x, s.y)));
+    }
+    let todo = floors.flatMap((f, i) => f.entrances.map((e) => [i, at[i].get(key(e.x, e.y))])).filter(([, area]) => area);
+    if (todo.length === 0) {
+      const i = floors.findIndex((f) => f.rooms.length > 0);
+      if (i >= 0) todo = [[i, floors[i].rooms.reduce((a, b) => (b.label < a.label ? b : a))]];
+    }
+    const seen = floors.map(() => new Set());
+    while (todo.length > 0) {
+      const [i, area] = todo.pop();
+      if (seen[i].has(area)) continue;
+      seen[i].add(area);
+      todo.push(...(next.get(area) || []));
+    }
+    return seen;
+  }
+
+  /** How many rooms the player version leaves out, on every level. */
+  function hiddenRooms(dungeon) {
+    const seen = openAreas(dungeon);
+    return floorsOf(dungeon).reduce((n, f, i) => n + f.rooms.filter((r) => !seen[i].has(r)).length, 0);
+  }
+
+  /**
+   * A copy of the dungeon that is safe to show the players. Rooms and hallways that can only be reached through a secret door are
+   * not in it, and nothing says they are missing: no room has a number or a name, the map is only as big as what is left, and the
+   * seed and the settings (which build the whole dungeon) are gone. Nor does it have treasure, secrets or encounters; a secret
+   * door is only wall, and a locked door an ordinary door. The dungeon itself is not touched. A level with nothing left has no rooms.
    */
   function playerVersion(dungeon) {
     const d = JSON.parse(JSON.stringify(dungeon));
-    delete d.encounters;
-    for (const floor of [d, ...(d.floors || [])]) {
-      delete floor.encounters;
-      for (const room of floor.rooms) {
-        delete room.treasure;
-        delete room.encounter;
-      }
-      floor.connections = floor.connections.filter((c) => {
-        const had = c.openings.length;
-        c.openings = c.openings.filter((o) => o.style !== 'secret');
-        for (const o of c.openings) if (o.style === 'locked') o.style = 'door';
-        return c.openings.length > 0 || had === 0;
+    const seen = openAreas(d);
+    const floors = floorsOf(d);
+    for (const key of ['seed', 'params', 'building']) delete d[key];
+    const cellsOf = (area) => new Set(area.cells.map(([x, y]) => `${x},${y}`));
+    const { DX, DY } = DM.DIRS;
+    floors.forEach((f, i) => {
+      for (const key of ['encounters', 'stats', 'warnings']) delete f[key];
+      f.rooms = f.rooms.filter((r) => seen[i].has(r));
+      f.halls = f.halls.filter((h) => seen[i].has(h));
+      f.rooms.forEach((r, id) => {
+        r.id = id;
+        for (const key of ['label', 'name', 'treasure', 'encounter']) delete r[key];
       });
+      f.halls.forEach((h, id) => (h.id = id));
+      const squares = f.rooms.map(cellsOf);
+      const hallSquares = f.halls.map(cellsOf);
+      const find = (list, x, y) => list.findIndex((set) => set.has(`${x},${y}`));
+      f.entrances.forEach((e) => (e.room = find(squares, e.x, e.y)));
+      // the connections name only what is left (a hallway goes on past a secret door, and must not say to where)
+      f.connections = f.connections.filter((c) => {
+        const rooms = new Set();
+        let hall = -1;
+        c.openings = c.openings.filter((o) => {
+          if (o.style === 'secret') return false;
+          const sides = [[o.x, o.y], [o.x + DX[o.d], o.y + DY[o.d]]];
+          const inRooms = sides.map(([x, y]) => find(squares, x, y));
+          const inHalls = sides.map(([x, y]) => find(hallSquares, x, y));
+          if (sides.some((_, k) => inRooms[k] < 0 && inHalls[k] < 0)) return false;
+          if (o.style === 'locked') o.style = 'door';
+          if (o.room !== undefined) o.room = inRooms[0] >= 0 ? inRooms[0] : inRooms[1];
+          inRooms.filter((id) => id >= 0).forEach((id) => rooms.add(id));
+          hall = Math.max(hall, ...inHalls);
+          return true;
+        });
+        c.rooms = [...rooms];
+        if (c.hall !== undefined && c.hall !== null) c.hall = hall;
+        return c.openings.length > 0;
+      });
+      f.connections.forEach((c, id) => (c.id = id));
+      for (const h of f.halls) {
+        const own = f.connections.filter((c) => c.hall === h.id);
+        h.rooms = [...new Set(own.flatMap((c) => c.rooms))];
+        h.connection = own.length ? own[0].id : null;
+      }
+    });
+    if (d.stairs) {
+      const roomAt = (level, s) => floors[level - 1].rooms.findIndex((r) => r.cells.some(([x, y]) => x === s.x && y === s.y));
+      d.stairs = d.stairs.map((s) => ({ ...s, upperRoom: roomAt(s.upper, s), lowerRoom: roomAt(s.lower, s) })).filter((s) => s.upperRoom >= 0 && s.lowerRoom >= 0);
+      d.stairs.forEach((s, i) => Object.assign(s, { id: i, letter: DM.stairLetter(i) })); // (a missing letter would tell)
     }
+    // levels with nothing left, below the last one the players can reach, are not there at all
+    while (d.floors && d.floors.length > 0 && d.floors[d.floors.length - 1].rooms.length === 0) d.floors.pop();
+    if (d.floors) {
+      d.levels = d.floors.length + 1;
+      if (d.levels === 1) for (const key of ['floors', 'levels', 'stairs']) delete d[key];
+    }
+    fitToWhatIsLeft(d);
     return d;
+  }
+
+  /** Make the map as big as its rooms and hallways, on every level together (so that the stairs stay over each other). */
+  function fitToWhatIsLeft(d) {
+    const floors = floorsOf(d);
+    const cells = floors.flatMap((f) => [...f.rooms, ...f.halls].flatMap((area) => area.cells));
+    if (cells.length === 0) return;
+    const span = (k) => cells.reduce(([lo, hi], c) => [Math.min(lo, c[k]), Math.max(hi, c[k])], [Infinity, -Infinity]);
+    const [x0, x1] = span(0);
+    const [y0, y1] = span(1);
+    for (const f of floors) {
+      DM.moveFloor(f, -x0, -y0);
+      f.width = x1 - x0 + 1;
+      f.height = y1 - y0 + 1;
+    }
+    for (const s of d.stairs || []) {
+      s.x -= x0;
+      s.y -= y0;
+    }
   }
 
   /** How many secret doors the dungeon has, on every level. */
   function secretDoors(dungeon) {
-    return [dungeon, ...(dungeon.floors || [])].flatMap((f) => f.connections.flatMap((c) => c.openings)).filter((o) => o.style === 'secret').length;
+    return floorsOf(dungeon).flatMap((f) => f.connections.flatMap((c) => c.openings)).filter((o) => o.style === 'secret').length;
   }
 
   /** The dungeon as JSON text, with each part (rooms, halls, ...) on its own line. */
@@ -351,7 +466,8 @@
   function exportCaption(dungeon) {
     const ft = (n) => n * dungeon.cellSizeFt;
     const rooms = dungeon.rooms.length;
-    return `Seed ${dungeon.seed} · ${rooms} ${rooms === 1 ? 'room' : 'rooms'} · ${dungeon.width}×${dungeon.height} squares (${ft(dungeon.width)}×${ft(dungeon.height)} ft)`;
+    const seed = dungeon.seed === undefined ? '' : `Seed ${dungeon.seed} · `; // (the player version has none)
+    return `${seed}${rooms} ${rooms === 1 ? 'room' : 'rooms'} · ${dungeon.width}×${dungeon.height} squares (${ft(dungeon.width)}×${ft(dungeon.height)} ft)`;
   }
 
   DM.FORM_DEFAULTS = FORM_DEFAULTS;
@@ -365,6 +481,7 @@
   DM.decodeKept = decodeKept;
   DM.exportFileName = exportFileName;
   DM.playerVersion = playerVersion;
+  DM.hiddenRooms = hiddenRooms;
   DM.secretDoors = secretDoors;
   DM.dungeonJson = dungeonJson;
   DM.exportCaption = exportCaption;

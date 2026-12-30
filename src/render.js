@@ -1910,8 +1910,17 @@
      * `part` gives one half, for a page that sets them itself: 'map' (with a scale bar of its own under it, if `legend`),
      * or 'strip', always as wide for its text, whatever the map's shape. Returns the canvas, or null if there is no dungeon yet.
      */
-    exportImage({ legend = true, caption = '', size = 3920, paper = false, part = 'all' } = {}) {
+    exportImage({ legend = true, caption = '', size = 3920, paper = false, part = 'all', numbers = true } = {}) {
       if (!this.dungeon || !this.model) return null;
+      if (!numbers) {
+        const options = this.options;
+        try {
+          this.options = { ...options, showLabels: false };
+          return this.exportImage({ legend, caption, size, paper, part });
+        } finally {
+          this.options = options;
+        }
+      }
       if (paper) {
         const theme = this.theme;
         try {

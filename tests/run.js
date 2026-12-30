@@ -5449,12 +5449,45 @@ console.log('Treasure');
     const was = JSON.stringify(p);
     const out = DM.playerVersion(p);
     const text = JSON.stringify(out);
-    if (/"treasure":|encounter|secret|locked|hush|survival/.test(text)) bad('the player version gives something away');
+    if (/"treasure"|encounter|secret|locked|hush|survival|"seed"|"label":\d|"name"|"params"|"stats"/.test(text)) bad('the player version gives something away');
     if (JSON.stringify(p) !== was) bad('making the player version changed the dungeon');
     if (DM.secretDoors(p) !== 2 || DM.secretDoors(out) !== 0) bad('secret doors are not counted on every level');
-    const left = [out, out.floors[0]].map((f) => f.connections.flatMap((c) => c.openings).length);
-    if (left[0] !== doors[0].length - 1 || left[1] !== doors[1].length - 1) bad('the player version loses more than the secret doors');
-    if (out.rooms.length !== p.rooms.length || out.halls.length !== p.halls.length) bad('the player version loses rooms or hallways');
+    if (/seed/i.test(DM.exportCaption(out))) bad('the caption of the player version names the seed');
+
+    // rooms behind secret doors. Nick's dungeon (2026-12-30): a secret door south of room 1 hides rooms 2, 3 and 5 and their hallway
+    const nicks = () => DM.generateDungeon({ ...DM.formDefaults(), ...DM.decodeShare('v=8&rooms=5&size=40&minw=4&minl=4&rand=0&shapes=rect,L,chamfer&halls=short,spine&doors=none&dbl=all&layout=long&seed=468510751').form });
+    const n = nicks();
+    const whole = DM.playerVersion(n);
+    if (DM.hiddenRooms(n) !== 0 || whole.rooms.length !== n.rooms.length || whole.halls.length !== n.halls.length || whole.width !== n.width || whole.height !== n.height) bad('with no secret door the players should get every room');
+    const spine = n.connections.find((c) => c.openings.length > 2);
+    const first = n.entrances[0].room;
+    const door = spine.openings.find((o) => o.room === first);
+    door.style = 'secret';
+    const cut = DM.playerVersion(n);
+    if (DM.hiddenRooms(n) !== spine.rooms.length - 1 || cut.rooms.length !== n.rooms.length - spine.rooms.length + 1) bad('rooms behind a secret door are still on the player version');
+    if (cut.halls.length !== n.halls.length - 1 || cut.height >= n.height) bad('the hallway behind a secret door, or the room it took, is still on the player version');
+    if (cut.connections.some((c) => c.rooms.some((id) => !cut.rooms[id]) || c.openings.some((o) => !cut.rooms[o.room]))) bad('the player version names a room it does not have');
+    door.style = 'locked';
+    if (DM.hiddenRooms(n) !== 0) bad('a locked door should not hide the rooms behind it');
+    // a second way in that is not secret: the rooms stay, and the secret door does not
+    door.style = 'secret';
+    n.entrances.push({ ...n.entrances[0], id: 1, label: 'E2', room: spine.openings.find((o) => o !== door).room });
+    const far = n.rooms.find((r) => r.id === n.entrances[1].room);
+    [n.entrances[1].x, n.entrances[1].y] = far.cells[0];
+    if (DM.hiddenRooms(n) !== 0 || DM.playerVersion(n).connections.flatMap((c) => c.openings).length !== n.connections.flatMap((c) => c.openings).length - 1) bad('rooms with another way in should stay');
+
+    // levels: every secret door round the stairs hides the level below; the stairs are lettered without a gap
+    for (let i = 0; i < 12; i++) {
+      const m = DM.generateDungeon({ ...DM.formDefaults(), roomCount: 7, levels: 3, levelStairs: 2, seed: `pl${i}` });
+      const all = DM.playerVersion(m);
+      if (DM.hiddenRooms(m) !== 0 || all.levels !== 3 || all.stairs.length !== m.stairs.length || all.width !== m.width) bad(`seed pl${i}: levels with no secret doors lose something`);
+      for (const f of [m, ...m.floors]) for (const c of f.connections) for (const o of c.openings) o.style = 'secret';
+      const few = DM.playerVersion(m);
+      const count = [few, ...(few.floors || [])].reduce((k, f) => k + f.rooms.length, 0);
+      if (count !== [m, ...m.floors].reduce((k, f) => k + f.rooms.length, 0) - DM.hiddenRooms(m) || count === 0) bad(`seed pl${i}: rooms are not counted right`);
+      if ((few.stairs || []).some((st, k) => st.letter !== DM.stairLetter(k))) bad(`seed pl${i}: a gap in the stairs' letters`);
+      if ([few, ...(few.floors || [])].some((f) => f.rooms.some((r) => r.cells.some(([x, y]) => x < 0 || y < 0 || x >= few.width || y >= few.height)))) bad(`seed pl${i}: a room is off the map`);
+    }
   }
   console.log('  settings, placing, moving with rooms and map, joins, links, note, player version');
 }

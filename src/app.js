@@ -2394,24 +2394,31 @@
 
   const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-  /** The levels the picture and the printout cover: the one level, or (of several) the one on the map or all of them. */
+  /** The levels the picture and the printout cover: the one level, or (of several) the one on the map or all of them. (To the players, a level they cannot reach is not there.) */
   function levelsToDraw() {
+    const d = dungeonToExport();
     const n = DM.levelCount(DM.current);
-    if (n === 1) return [1];
-    if (viewLevel !== 'all' && $('exportScopeSelect').value === 'this') return [viewLevel];
-    return Array.from({ length: n }, (_, i) => i + 1);
+    const reached = (level) => !forPlayers() || (level <= DM.levelCount(d) && DM.floorView(d, level).rooms.length > 0);
+    if (n > 1 && viewLevel !== 'all' && $('exportScopeSelect').value === 'this') return [viewLevel].filter(reached);
+    return Array.from({ length: n }, (_, i) => i + 1).filter(reached);
   }
 
   /** Is the Player version switch on? Then the link, the picture, the data and the printout are all made for the players. */
   const forPlayers = () => $('playerVersion').checked;
   /** The dungeon as it goes out: the one on the page, or its player version. */
   const dungeonToExport = () => (forPlayers() ? DM.playerVersion(DM.current) : DM.current);
-  /** The file name of what goes out, such as "dungeon-482910337-player.png". */
-  const exportName = (extension) => DM.exportFileName(DM.current, extension).replace(/\.(\w+)$/, forPlayers() ? '-player.$1' : '.$1');
+  /** The file name of what goes out, such as "dungeon-482910337.png". The players' has no seed in it: "dungeon-player.png". */
+  const exportName = (extension) => DM.exportFileName(forPlayers() ? { seed: 'player' } : DM.current, extension);
+  /** What the player version leaves out, for the status line ('' for nothing, or for your own version). */
+  function leftOut() {
+    const n = forPlayers() ? DM.hiddenRooms(DM.current) : 0;
+    return n ? ` ${n} ${n === 1 ? 'room' : 'rooms'} behind secret doors left out.` : '';
+  }
 
   function levelCaption(n) {
-    const d = DM.current;
+    const d = dungeonToExport();
     const levels = DM.levelCount(d);
+    if (forPlayers() && levels > 1) return `Level ${n} · ${DM.exportCaption(DM.floorView(d, n))}`; // (not of how many)
     return levels === 1 ? DM.exportCaption(d) : `Level ${n} of ${levels} · ${DM.exportCaption(DM.floorView(d, n))}`;
   }
 
@@ -2420,7 +2427,7 @@
     if (!DM.current) return [];
     const d = dungeonToExport();
     const legend = $('exportLegend').checked;
-    return levelsToDraw().map((n) => renderer.imageOf(DM.floorView(d, n), { legend, caption: levelCaption(n), size }));
+    return levelsToDraw().map((n) => renderer.imageOf(DM.floorView(d, n), { legend, caption: levelCaption(n), size, numbers: !forPlayers() }));
   }
 
   /** The pictures one above the other, in one canvas (one picture of a dungeon of several levels). */
@@ -2459,24 +2466,27 @@
   const NO_DUNGEON = 'Generate a dungeon first.';
   const NO_PICTURE = 'The browser could not make the picture. Try it without the legend, or with a smaller dungeon.';
 
+  const NO_LEVEL = 'The players cannot reach this level without a secret door, so there is nothing of it to give them.';
+
   async function downloadPicture() {
     if (!DM.current) return setExportStatus(NO_DUNGEON);
+    if (levelsToDraw().length === 0) return setExportStatus(NO_LEVEL);
     setExportStatus('Making the picture…');
     await pause(30); // let that show before the picture is drawn
     const blob = await pictureBlob();
     if (!blob) return setExportStatus(NO_PICTURE);
     let name = exportName('png');
     const drawn = levelsToDraw();
-    if (DM.levelCount(DM.current) > 1 && drawn.length === 1) name = name.replace(/\.png$/, `-level${drawn[0]}.png`);
+    if (DM.levelCount(dungeonToExport()) > 1 && drawn.length === 1) name = name.replace(/\.png$/, `-level${drawn[0]}.png`);
     download(blob, name);
-    setExportStatus(`Saved ${name}`);
+    setExportStatus(`Saved ${name}${leftOut() ? `.${leftOut()}` : ''}`);
   }
 
   function downloadData() {
     if (!DM.current) return setExportStatus(NO_DUNGEON);
     const name = exportName('json');
     download(new Blob([DM.dungeonJson(dungeonToExport())], { type: 'application/json' }), name);
-    setExportStatus(`Saved ${name}`);
+    setExportStatus(`Saved ${name}${leftOut() ? `.${leftOut()}` : ''}`);
   }
 
   /** The treasure a link can name: the spots in rooms that are as the generator built them (a link builds the dungeon without the edits). */
@@ -2490,7 +2500,9 @@
   /** The link for the dungeon on show: its inputs (with the seed it really used) and how it is drawn. */
   function shareLink() {
     const contents = forPlayers() ? {} : { encounters: DM.current.encounters, treasure: linkTreasure().spots };
-    const text = DM.encodeShare({ params: DM.current.params, display: currentDisplay(), ...contents });
+    const display = currentDisplay();
+    if (forPlayers()) display.showLabels = false; // (the players' copy never has room numbers)
+    const text = DM.encodeShare({ params: DM.current.params, display, ...contents });
     return `${location.href.split('#')[0]}#${text}`;
   }
 
@@ -2544,7 +2556,7 @@
     const d = dungeonToExport();
     const legend = $('exportLegend').checked;
     const size = levelsToDraw().length === 1 ? 3920 : 2400;
-    return levelsToDraw().map((n) => (legend ? ['map', 'strip'] : ['map']).map((part) => renderer.imageOf(DM.floorView(d, n), { legend, caption: levelCaption(n), size, paper: true, part })));
+    return levelsToDraw().map((n) => (legend ? ['map', 'strip'] : ['map']).map((part) => renderer.imageOf(DM.floorView(d, n), { legend, caption: levelCaption(n), size, paper: true, part, numbers: !forPlayers() })));
   }
 
   /** The page after the maps: what is in each room of the levels printed. Empty for the players, or with nothing to tell. */
@@ -2608,6 +2620,7 @@
 
   async function printMap() {
     if (!DM.current) return setExportStatus(NO_DUNGEON);
+    if (levelsToDraw().length === 0) return setExportStatus(NO_LEVEL);
     setExportStatus('Getting the page ready…');
     await pause(30);
     const toBlob = (c) => new Promise((resolve) => (c ? c.toBlob(resolve, 'image/png') : resolve(null)));
@@ -2623,12 +2636,25 @@
       clearPrintPages();
       return setExportStatus(NO_PICTURE);
     }
-    setExportStatus('');
+    setExportStatus(leftOut().trim());
     window.print();
   }
 
+  // Browsers print the page's address in the margin, and a link holds the seed and every secret: on the players' printout it has none
+  let addressBefore = null;
+  function hideAddress() {
+    if (!forPlayers() || !location.hash) return;
+    addressBefore = location.href;
+    history.replaceState(history.state, '', location.href.split('#')[0]);
+  }
+  window.addEventListener('afterprint', () => {
+    if (addressBefore) history.replaceState(history.state, '', addressBefore);
+    addressBefore = null;
+  });
+
   // Ctrl+P and the browser's own Print menu skip the button: make the pages right then
   window.addEventListener('beforeprint', () => {
+    hideAddress();
     if ($('printPages').childElementCount || !DM.current) return;
     const levels = printCanvases();
     if (levels.length > 0 && levels.flat().every((c) => c)) setPrintPages(levels.map((list) => list.map((c) => c.toDataURL('image/png'))));
