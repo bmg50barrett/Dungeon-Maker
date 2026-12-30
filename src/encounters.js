@@ -129,7 +129,7 @@
   // (environment), encb (source books, see encounterBooks; none means the roller's starting ones), ench (0 or 1: rolled with older habitat rules, `habitats` false or true, from links before version 5 or 6, see share.js), encr
   // (rerolls: level-id.count, by commas) and encs (rooms rolled with other settings: level-id~code, by commas, the code as
   // settingsCode makes it) and encl (loot rolled in rooms: level-id.<i or h><times>, by commas, i individual and h hoard,
-  // see rollTreasure). Pages from before encounters
+  // see rollTreasure) and encx (rooms whose encounter was removed: level-id, by commas, see removeEncounter). Pages from before encounters
   // ignore these keys, and nothing about the dungeon itself changes, so no link version is needed.
 
   /** The link pairs for the encounters, or [] when they are off. */
@@ -154,6 +154,8 @@
     if (rooms.length) parts.push(['encs', rooms.sort(([a], [b]) => byRoomKey(a, b)).map(([k, o]) => `${k}~${settingsCode(o)}`).join(',')]);
     const loot = Object.entries(cleanTreasure(enc.treasure));
     if (loot.length) parts.push(['encl', loot.sort(([a], [b]) => byRoomKey(a, b)).map(([k, t]) => `${k}.${t.kind === 'hoard' ? 'h' : 'i'}${t.n}`).join(',')]);
+    const removed = cleanRemoved(enc.removed);
+    if (removed.length) parts.push(['encx', removed.join(',')]);
     return parts;
   }
 
@@ -191,6 +193,8 @@
       if (m && Number(m[3]) > 0) treasure[m[1]] = { kind: m[2] === 'h' ? 'hoard' : 'individual', n: Number(m[3]) };
     }
     if (Object.keys(treasure).length) out.treasure = treasure;
+    const removed = cleanRemoved(String(q.get('encx') || '').split(','));
+    if (removed.length) out.removed = removed;
     return out;
   }
 
@@ -249,6 +253,9 @@
     const [lb, ib] = b.split('-').map(Number);
     return la - lb || ia - ib;
   }
+
+  /** The keys of rooms whose encounter was removed, in order, each once; what is not a room key is left out. */
+  const cleanRemoved = (list) => [...new Set(Array.isArray(list) ? list : [])].filter((k) => /^\d{1,2}-\d{1,4}$/.test(k)).sort(byRoomKey);
 
   /** The text a room's roll is seeded from: the dungeon's seed, the room, and how many times it has been rerolled. */
   const rollSeedText = (dungeon, room, rerolls = 0) => `${dungeon.seed}|encounter|${roomKey(room)}|${rerolls}`;
@@ -311,9 +318,10 @@
    * Roll (or roll again) the encounters of a dungeon, every level, and keep them on it: `dungeon.encounters`
    * ({ settings, rerolls, rooms }) and each room's `encounter` (none where the check came up empty). `rooms` holds the
    * settings of rooms rolled with other settings than the dungeon's (by room key). With the settings off, every encounter
-   * is taken away. With `only` (a room key), just that room is rolled. Returns how many rooms have one.
+   * is taken away. `removed` lists the rooms (by room key) whose encounter was removed: they get none. With `only` (a room
+   * key), just that room is rolled. Returns how many rooms have one.
    */
-  function rollEncounters(E, dungeon, { settings, rerolls = {}, rooms = {}, only = null, treasure = null, loot = null } = {}) {
+  function rollEncounters(E, dungeon, { settings, rerolls = {}, rooms = {}, only = null, treasure = null, loot = null, removed = [] } = {}) {
     const s = cleanSettings(settings);
     const all = DM.allRooms(dungeon);
     if (!s.on) {
@@ -329,9 +337,11 @@
     const prize = cleanTreasure(treasure || (dungeon.encounters && dungeon.encounters.treasure));
     dungeon.encounters = { settings: s, rerolls: keep };
     if (Object.keys(own).length) dungeon.encounters.rooms = own;
+    const gone = cleanRemoved(removed);
+    if (gone.length) dungeon.encounters.removed = gone;
     for (const room of all) {
       if (only && roomKey(room) !== only) continue;
-      const enc = rollRoom(E, dungeon, room, own[roomKey(room)] || s, keep[roomKey(room)] || 0);
+      const enc = gone.includes(roomKey(room)) ? null : rollRoom(E, dungeon, room, own[roomKey(room)] || s, keep[roomKey(room)] || 0);
       if (enc) room.encounter = enc;
       else delete room.encounter;
     }
@@ -348,7 +358,8 @@
 
   /**
    * Roll one room again (the next reroll of it), keeping the count in dungeon.encounters.rerolls for the link. With
-   * `settings`, the room is rolled with those (kept in dungeon.encounters.rooms when they are not the dungeon's).
+   * `settings`, the room is rolled with those (kept in dungeon.encounters.rooms when they are not the dungeon's). A room whose
+   * encounter was removed can have one again.
    */
   function rerollRoom(E, dungeon, room, settings = null) {
     const enc = dungeon.encounters;
@@ -361,8 +372,25 @@
       if (sameSettings(settings, enc.settings)) delete rooms[k];
       else rooms[k] = settings;
     }
-    rollEncounters(E, dungeon, { settings: enc.settings, rerolls: enc.rerolls, rooms, only: k });
+    rollEncounters(E, dungeon, { settings: enc.settings, rerolls: enc.rerolls, rooms, only: k, removed: cleanRemoved(enc.removed).filter((x) => x !== k) });
     return room.encounter || null;
+  }
+
+  /**
+   * Take a room's encounter away, with its loot. The room is kept in dungeon.encounters.removed, so that a link leaves it
+   * empty too; rerolling it (or every room) rolls it again. Returns whether there was one.
+   */
+  function removeEncounter(dungeon, room) {
+    const enc = dungeon.encounters;
+    if (!enc || !room.encounter) return false;
+    const k = roomKey(room);
+    delete room.encounter;
+    if (enc.treasure) {
+      delete enc.treasure[k];
+      if (!Object.keys(enc.treasure).length) delete enc.treasure;
+    }
+    enc.removed = cleanRemoved([...(enc.removed || []), k]);
+    return true;
   }
 
   /** Roll every room again with fresh dice and these settings, which become the dungeon's (for every room). */
@@ -526,6 +554,7 @@
   DM.usableRoller = usableRoller;
   DM.rollEncounters = rollEncounters;
   DM.rerollRoom = rerollRoom;
+  DM.removeEncounter = removeEncounter;
   DM.ENCOUNTER_RANDOM_TABLE = RANDOM_TABLE;
   DM.ENCOUNTER_SHAPES_TABLE = SHAPES_TABLE;
   DM.ENCOUNTER_LINK_DIFFICULTY = LINK_DIFFICULTY;

@@ -930,12 +930,12 @@
    * Roll the encounters of a dungeon (or take them away, when the column has them off): with the settings, rerolls and
    * rooms given (a link's, or the dungeon's own), else the column's settings.
    */
-  function applyEncounters(d, { settings = encSettings, rerolls = {}, rooms = {}, treasure = {} } = {}) {
+  function applyEncounters(d, { settings = encSettings, rerolls = {}, rooms = {}, treasure = {}, removed = [] } = {}) {
     if (!d) return;
     const s = { ...DM.cleanEncounterSettings(settings), on: true };
     if (!encSettings.on) DM.rollEncounters(null, d, { settings: encSettings });
-    else if (roller) DM.rollEncounters(roller, d, { settings: s, rerolls, rooms, treasure, loot: lootGen });
-    else d.encounters = { settings: s, rerolls: { ...rerolls }, ...(Object.keys(rooms).length ? { rooms: { ...rooms } } : {}), ...(Object.keys(treasure).length ? { treasure: { ...treasure } } : {}) }; // (rolled once the roller is loaded)
+    else if (roller) DM.rollEncounters(roller, d, { settings: s, rerolls, rooms, treasure, removed, loot: lootGen });
+    else d.encounters = { settings: s, rerolls: { ...rerolls }, ...(Object.keys(rooms).length ? { rooms: { ...rooms } } : {}), ...(Object.keys(treasure).length ? { treasure: { ...treasure } } : {}), ...(removed.length ? { removed: [...removed] } : {}) }; // (rolled once the roller is loaded)
   }
 
   /**
@@ -1221,7 +1221,19 @@
     return bar;
   }
 
-  /** One room's row in the panel: its encounter and a Reroll button. */
+  /** Take one room's encounter away: a step for undo, as removing treasure or a secret is. */
+  function removeRoomEncounter(d, room) {
+    const token = snapshotNow();
+    if (!DM.removeEncounter(d, room)) return;
+    const tag = DM.roomTag(room);
+    recordEdit(`Remove the encounter from room ${tag}`, token); // (also fills the panel again)
+    encountersChanged(room);
+    $('canvasHint').textContent = `Removed the encounter from room ${tag}.`;
+    const reroll = $('encounterList').querySelector(`[data-room="${DM.encounterRoomKey(room)}"] .encounter-reroll`);
+    if (reroll) reroll.focus({ preventScroll: true }); // (the link that was pressed is gone)
+  }
+
+  /** One room's row in the panel: its encounter, a Reroll button and, when it has one, Remove. */
   function encounterRow(d, room) {
     const e = room.encounter;
     const row = document.createElement('div');
@@ -1271,6 +1283,15 @@
     });
     row.dataset.room = DM.encounterRoomKey(room);
     row.append(tag, what, btn);
+    if (e) {
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'link-btn encounter-remove';
+      remove.textContent = 'Remove';
+      remove.title = `Take the encounter out of room ${DM.roomTag(room)}`;
+      remove.addEventListener('click', () => removeRoomEncounter(d, room));
+      row.append(remove);
+    }
     return row;
   }
 
