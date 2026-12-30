@@ -463,6 +463,7 @@ input[aria-invalid='true'] { border-color: var(--heading); box-shadow: inset 0 0
 .map-actions #shareButton svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
 .all-levels {
   position: absolute; inset: 0; overflow: auto; z-index: 3; padding: 12px; background: var(--map-bg);
+  border-top: calc(var(--name-h) + 12px) solid var(--map-bg); /* (room for the dungeon's name, which the pictures scroll under) */
   display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; align-content: start;
 }
 .all-levels[hidden] { display: none; }
@@ -631,6 +632,26 @@ input[aria-invalid='true'] { border-color: var(--heading); box-shadow: inset 0 0
 #map.dragging { cursor: grabbing; }
 #map.editing { outline: 3px solid var(--c-arrow, var(--wine)); outline-offset: -3px; }
 
+/* the dungeon's name, in the top left corner of the map (over the pictures of the All view too): text until it is pointed at or clicked.
+   The span under the box has the same text and gives it its width; app.js keeps it clear of the buttons (--name-room) */
+.map-stack { --name-h: 40px; }
+.dungeon-name {
+  position: absolute; z-index: 4; top: calc(var(--frame-pad) + 11px); left: calc(var(--frame-pad) + 14px);
+  display: grid; max-width: var(--name-room, 50%); height: var(--name-h);
+  font-family: var(--font-display); font-size: var(--name-size, 27px); font-weight: 400; line-height: calc(var(--name-h) - 2px);
+  background: var(--card); cursor: text;
+}
+.dungeon-name > * { grid-area: 1 / 1; min-width: 0; box-sizing: border-box; padding: 0 9px; border: 1px solid transparent; }
+.dungeon-name > span { visibility: hidden; overflow: hidden; white-space: pre; }
+.dungeon-name > input[type='text'] {
+  width: 0; min-width: 100%; height: 100%; min-height: 0; margin: 0; padding: 0 9px; font: inherit; color: var(--heading);
+  background: transparent; border-radius: 0; text-overflow: ellipsis; cursor: text;
+  border-color: transparent;
+}
+.dungeon-name > input[type='text']::placeholder { color: var(--muted); opacity: 1; }
+.dungeon-name > input[type='text']:hover { border-color: var(--write-in); }
+.dungeon-name > input[type='text']:focus { border-color: var(--gold); outline: 2px solid var(--focus); outline-offset: 0; }
+
 /* above the legend card, so it never covers a button; the edit tools (while Edit is on) are a column under the
    Edit button, down the right side. The empty parts of these boxes let clicks through to the map */
 .toolbar { --tool: 34px; --menu: 116px; position: absolute; top: calc(var(--frame-pad) + 14px); right: calc(var(--frame-pad) + 14px); z-index: 2; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; pointer-events: none; }
@@ -703,7 +724,7 @@ input[aria-invalid='true'] { border-color: var(--heading); box-shadow: inset 0 0
 .room-panel {
   position: absolute;
   z-index: 3;
-  top: 14px;
+  top: calc(var(--name-h) + 18px); /* (under the dungeon's name) */
   bottom: 14px;
   left: 14px;
   /* it leaves the Edit menu clear, down the right side, unless that would make it too narrow to use */
@@ -873,6 +894,10 @@ details.sources { margin-top: 16px; border-top: 1px solid var(--tint); border-bo
   .map-stack { flex: none; }
   .map-frame { flex: none; height: 60vh; min-height: 300px; }
   .toolbar { position: static; align-items: stretch; margin-bottom: 10px; }
+  .map-stack { --name-h: var(--tap); }
+  .dungeon-name { position: static; justify-self: start; align-self: flex-start; max-width: 100%; margin-bottom: 10px; }
+  .room-panel { top: 14px; }
+  .all-levels { border-top: 0; }
   .toolbar-row, .edit-tools { flex-flow: row wrap; justify-content: flex-start; }
   .edit-menu { flex-direction: column; align-items: stretch; }
   .edit-tools { width: auto; }
@@ -907,7 +932,7 @@ details.sources { margin-top: 16px; border-top: 1px solid var(--tint); border-bo
   /* 100% all the way down to the pictures is the height of the page. (100vh is not in Firefox: a tall map ran onto a second page) */
   html, body { height: 100%; background: none; }
   .app { display: block; height: 100%; }
-  .panel, .map-head, .map-title, .map-frame, .map-area, .toolbar, .legend, .room-panel, .canvas-hint, #map { display: none !important; }
+  .panel, .map-head, .map-title, .map-frame, .map-area, .toolbar, .dungeon-name, .legend, .room-panel, .canvas-hint, #map { display: none !important; }
   .stage { display: block; height: 100%; padding: 0; background: none; }
   /* nothing else takes ink or room: not the "Link has been copied" card or a dialog (outside .app), nor an empty
      box whose margin would push the picture down and its last strip onto a second page */
@@ -916,6 +941,7 @@ details.sources { margin-top: 16px; border-top: 1px solid var(--tint); border-bo
   #printPages { display: contents; } /* (so that the pages take their height from .stage, and the details follow the last) */
   .print-page { display: flex; flex-direction: column; height: 100%; overflow: hidden; break-inside: avoid; }
   .print-page + .print-page { break-before: page; }
+  .print-page h1 { flex: none; margin: 0 0 3mm; font: 400 22pt/1.15 var(--font-display); color: CanvasText; overflow-wrap: anywhere; }
   .print-map { flex: 0 1 auto; width: 100%; min-height: 0; object-fit: contain; }
   .print-strip { flex: none; width: 100%; }
   /* what is in each room, after the maps: black on paper in both themes, in two columns; the left one filled first, then the right; a room can run on into the next, but a fight or a hoard is kept whole */

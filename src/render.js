@@ -1906,17 +1906,17 @@
     /**
      * Draw the whole map, as it looks now (colors, grid, room numbers, label position), on a new
      * canvas made for printing or sharing. With `legend`, a strip under the map gives `caption`,
-     * a scale bar and a key to the colors. With `paper`, nothing is behind the dungeon but white (for printing).
+     * a scale bar and a key to the colors, and `title` (the dungeon's name) is written over it. With `paper`, nothing is behind the dungeon but white (for printing).
      * `part` gives one half, for a page that sets them itself: 'map' (with a scale bar of its own under it, if `legend`),
      * or 'strip', always as wide for its text, whatever the map's shape. Returns the canvas, or null if there is no dungeon yet.
      */
-    exportImage({ legend = true, caption = '', size = 3920, paper = false, part = 'all', numbers = true } = {}) {
+    exportImage({ legend = true, caption = '', title = '', size = 3920, paper = false, part = 'all', numbers = true } = {}) {
       if (!this.dungeon || !this.model) return null;
       if (!numbers) {
         const options = this.options;
         try {
           this.options = { ...options, showLabels: false };
-          return this.exportImage({ legend, caption, size, paper, part });
+          return this.exportImage({ legend, caption, title, size, paper, part });
         } finally {
           this.options = options;
         }
@@ -1925,7 +1925,7 @@
         const theme = this.theme;
         try {
           this.theme = DM.paperTheme(theme);
-          return this.exportImage({ legend, caption, size, part });
+          return this.exportImage({ legend, caption, title, size, part });
         } finally {
           this.theme = theme;
         }
@@ -1941,8 +1941,9 @@
       }
       const b = this._bounds(s);
       const ui = Math.max(1, s / 24); // text and thin lines grow with the picture
-      const mapH = Math.ceil((b.y1 - b.y0) * s) + 2 * MARGIN;
       const whole = legend && part === 'all';
+      const titleH = whole && title ? Math.ceil(40 * ui) : 0; // room for the name, clear of the dungeon
+      const mapH = Math.ceil((b.y1 - b.y0) * s) + 2 * MARGIN + titleH;
       const W = Math.max(whole ? MIN_WIDTH : 0, Math.ceil((b.x1 - b.x0) * s) + 2 * MARGIN);
       const key = whole ? this._legendLayout(W, MARGIN, ui, s, caption) : null;
       const bar = legend && !whole ? 30 * ui : 0; // room for a scale bar under the map
@@ -1961,7 +1962,7 @@
         this.canvas = { width: W, height: mapH, clientWidth: W, clientHeight: mapH };
         this.ctx = ctx;
         this.dpr = 1;
-        this.view = { scale: s, tx: (W - (b.x1 - b.x0) * s) / 2 - b.x0 * s, ty: MARGIN - b.y0 * s };
+        this.view = { scale: s, tx: (W - (b.x1 - b.x0) * s) / 2 - b.x0 * s, ty: MARGIN + titleH - b.y0 * s };
         this._ui = ui;
         this.draw({ scaleBar: false, edit: false }); // a picture never shows the editing rings
       } finally {
@@ -1972,6 +1973,7 @@
         this._ui = saved.ui;
         this._entranceLabels = saved.labels;
       }
+      if (titleH) this._drawTitle(ctx, title, MARGIN, MARGIN / 2 + titleH / 2, W - 2 * MARGIN, ui);
       if (key) key.draw(ctx, mapH);
       if (bar) {
         ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -1980,6 +1982,21 @@
         this._drawBar(ctx, b2, (W - b2.width) / 2, mapH, ui);
       }
       return canvas;
+    }
+
+    /** The dungeon's name at the top left of a picture, its middle at y: smaller if that is what it takes to fit in `width`. */
+    _drawTitle(ctx, title, x, y, width, ui) {
+      const font = (px) => `${px}px "IM Fell English SC", Georgia, serif`;
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.font = font(30 * ui);
+      const need = ctx.measureText(title).width;
+      if (need > width) ctx.font = font((30 * ui * width) / need);
+      ctx.fillStyle = this.theme.outside;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(title, x, y);
+      ctx.restore();
     }
 
     /** The strip under the map on its own (details and key, no scale bar: that is under the map, whose scale it shows). */

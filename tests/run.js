@@ -1376,6 +1376,28 @@ console.log('== share and export');
   for (const [seed, want] of names) if (named(seed) !== want) fail('share', `file name for seed "${seed}" is ${named(seed)}, not ${want}`);
   if (DM.exportFileName({}, 'json') !== 'dungeon-map.json' || DM.exportFileName(null, 'json') !== 'dungeon-map.json') fail('share', 'a missing dungeon should still give a file name');
 
+  // a dungeon's name: tidied, in the file names, and in a link without changing what the link builds
+  {
+    const file = (name, ...rest) => DM.exportFileName({ name, seed: 7 }, ...rest);
+    for (const [got, want] of [
+      [DM.cleanName('  The\n Sunken   Crypt '), 'The Sunken Crypt'], [DM.cleanName(7), ''], [DM.cleanName('x'.repeat(90)).length, 60],
+      [file('The Sunken Crypt', 'png'), 'The-Sunken-Crypt.png'], [file("Rocko\u2019s Château", 'png', 'player'), 'Rockos-Chateau-player.png'],
+      [file('Crypt', 'md', 'treasure'), 'Crypt-treasure.md'], [file('', 'md', 'treasure'), 'treasure-7.md'], [file('../..', 'png'), 'dungeon-7.png'],
+      [file('', 'png', 'player'), 'dungeon-player.png'], [file('日本語', 'png', 'player'), 'dungeon-player.png'],
+    ]) if (got !== want) fail('share', `a named dungeon gives "${got}", not "${want}"`);
+    const params = DM.generateDungeon(samples[0]).params;
+    const text = DM.encodeShare({ params, name: ' Rocko & Sons = 100%, "Crypt" #2 ' });
+    const back = DM.decodeShare(`#${text}`);
+    if (back.name !== 'Rocko & Sons = 100%, "Crypt" #2') fail('share', `the name comes back from a link as "${back.name}"`);
+    if (text.replace(/&name=[^&]*/, '') !== DM.encodeShare({ params }) || DM.decodeShare(DM.encodeShare({ params })).name !== '') fail('share', 'a name should be all that a named link adds');
+    const d = DM.generateDungeon(samples[0]);
+    const state = DM.editState(d);
+    d.name = 'The Sunken Crypt';
+    if (DM.editState(d) !== state) fail('share', 'a name should not count as an edit');
+    if (DM.playerVersion(d).name !== d.name) fail('share', 'the player version should keep the name');
+    if (!DM.treasureMarkdown(d).includes('dungeon: "The Sunken Crypt"') || !DM.encounterMarkdown(d).includes('# Encounters, The Sunken Crypt')) fail('share', 'the notes do not have the name');
+  }
+
   // the data file is the dungeon, whole, one part to a line
   for (const p of samples.slice(0, 3)) {
     const dun = DM.generateDungeon(p);
@@ -2537,7 +2559,7 @@ console.log('== keeping the edited dungeon between visits');
   if (!/const KEPT_KEY = 'dungeonMaker\.dungeon'/.test(app)) fail('keep', 'the kept dungeon needs its own storage key');
   if (['dungeonMaker.settings', 'dungeonMaker.collapsedColumns'].some((k) => app.includes(`KEPT_KEY = '${k}'`))) fail('keep', 'the kept dungeon shares a storage key');
   const save = fn('saveDungeon');
-  if (!/editsMade\(\)/.test(save) || !/localStorage\.setItem\(KEPT_KEY, DM\.encodeKept\(/.test(save) || !/forgetDungeon\(\)/.test(save) || !/catch/.test(save) || !/could not be kept/.test(save)) fail('keep', 'saveDungeon must keep only a changed dungeon, drop it otherwise, and say so if storage fails');
+  if (!/worthKeeping\(\)/.test(save) || !/const worthKeeping = \(\) => editsMade\(\) \|\|/.test(app) || !/localStorage\.setItem\(KEPT_KEY, DM\.encodeKept\(/.test(save) || !/forgetDungeon\(\)/.test(save) || !/catch/.test(save) || !/could not be kept/.test(save)) fail('keep', 'saveDungeon must keep only a changed or named dungeon, drop it otherwise, and say so if storage fails');
   for (const where of ['recordEdit', 'showHistoryStep']) if (!/saveDungeon\(\);/.test(fn(where))) fail('keep', `${where} does not keep the dungeon after a change`);
   if (!/room\.name = name;[^]*?saveDungeon\(\);/.test(app)) fail('keep', 'a name being typed is not kept until the box is left');
   const restore = fn('restoreDungeon');
