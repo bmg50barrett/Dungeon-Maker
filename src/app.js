@@ -1475,6 +1475,32 @@
     field('DC', dc);
   }
 
+  /** Close an open spot. Its card is made again, shorter: keep it in sight, with the keyboard on its Edit link. */
+  function closeSpot() {
+    const i = [...$('treasureList').children].findIndex((card) => card.classList.contains('open'));
+    openTreasure(null);
+    const card = $('treasureList').children[i];
+    if (!card) return;
+    card.querySelector('[data-edit]').focus({ preventScroll: true });
+    card.scrollIntoView({ block: 'nearest' });
+  }
+
+  /** The top line of a spot's card: its room and, while it is open, a Done link (the one under the fields can be far down the page). */
+  function spotHead(tag, open) {
+    const row = document.createElement('div');
+    row.className = 'spot-head';
+    const head = document.createElement('h3');
+    head.textContent = `Room ${tag}`;
+    row.append(head);
+    if (open) {
+      const done = document.createElement('button');
+      Object.assign(done, { type: 'button', className: 'link-btn', textContent: 'Done', title: 'Close the fields' });
+      done.addEventListener('click', closeSpot);
+      row.append(done);
+    }
+    return row;
+  }
+
   /** One secret: its room, the check that finds it, its details, and (when open) the fields for them. */
   function secretCard(room, spot) {
     const open = spot === openSpot;
@@ -1482,13 +1508,11 @@
     const card = document.createElement('section');
     card.className = `spot${open ? ' open' : ''}`;
     card.setAttribute('aria-label', `Secret in room ${tag}`);
-    const head = document.createElement('h3');
-    head.textContent = `Room ${tag}`;
     const what = document.createElement('p');
     what.className = 'spot-what';
     const refresh = () => (what.textContent = DM.treasureLine(spot));
     refresh();
-    card.append(head, what);
+    card.append(spotHead(tag, open), what);
     if (open) {
       const box = document.createElement('div');
       box.className = 'spot-settings';
@@ -1520,11 +1544,12 @@
     const bar = document.createElement('div');
     bar.className = 'spot-btns';
     for (const [text, title, action] of [
-      [open ? 'Done' : 'Edit', open ? 'Close the fields' : 'Change the skill check and the details', () => openTreasure(open ? null : spot)],
+      [open ? 'Done' : 'Edit', open ? 'Close the fields' : 'Change the skill check and the details', () => (open ? closeSpot() : openTreasure(spot))],
       ['Remove', 'Take this secret off the map', () => removeSpot(room, spot)],
     ]) {
       const b = document.createElement('button');
       Object.assign(b, { type: 'button', className: 'link-btn', textContent: text, title });
+      if (text !== 'Remove') b.dataset.edit = '';
       b.addEventListener('click', action);
       bar.append(b);
     }
@@ -1539,12 +1564,10 @@
     card.className = `spot${open ? ' open' : ''}`;
     const tag = DM.roomTag(room);
     card.setAttribute('aria-label', `Treasure in room ${tag}`);
-    const head = document.createElement('h3');
-    head.textContent = `Room ${tag}`;
     const what = document.createElement('p');
     what.className = 'spot-what';
     what.textContent = DM.treasureLine(spot);
-    card.append(head, what);
+    card.append(spotHead(tag, open), what);
     const found = document.createElement('p');
     found.className = 'spot-check-line';
     card.append(found);
@@ -1582,8 +1605,8 @@
       if (again) again.focus({ preventScroll: true }); // (the card was made again)
     });
     roll.dataset.roll = `${spot.x},${spot.y},${tag}`;
-    const settings = button('Settings', 'What this spot is rolled with', () => openTreasure(open ? null : spot));
-    settings.setAttribute('aria-expanded', String(open));
+    const edit = button(open ? 'Done' : 'Edit', open ? 'Close the fields' : 'Change what this spot is rolled with', () => (open ? closeSpot() : openTreasure(spot)));
+    edit.dataset.edit = '';
     button('Remove', 'Take this treasure off the map', () => removeSpot(room, spot));
     if (spot.loot) {
       const a = linkText('Open in Loot Generator', spot.loot.link);

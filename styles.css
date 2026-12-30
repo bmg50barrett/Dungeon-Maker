@@ -761,6 +761,8 @@ details.sources { margin-top: 16px; border-top: 1px solid var(--tint); border-bo
 .treasure-head[hidden] { display: none; }
 .spot { padding: 12px 0 4px; border-bottom: 1px solid var(--tint); }
 .spot h3 { margin: 0; font-family: var(--font-display); font-size: 18px; font-weight: 400; color: var(--heading); }
+.spot-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.spot-head .link-btn { margin: -8px 0; } /* (the line stays as high as the room's name) */
 .spot p { margin: 2px 0 0; }
 .spot .spot-what { font-weight: 600; }
 .spot ul { margin: 4px 0 0; padding: 0; list-style: none; font-size: 15px; }

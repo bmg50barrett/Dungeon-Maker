@@ -559,7 +559,7 @@ The **Treasure & Secrets** column (after Encounters; folded away on a first visi
 - **Place treasure** turns on the **Treasure** tool of Edit mode (key **T**). Click a square inside a room to put treasure there; it is
   rolled at once. Click a chest to open its settings, drag it to another square to move it, right-click it (on a touch screen,
   press and hold) to remove it. Treasure cannot share a square with stairs or other treasure. A room's number keeps clear of its chests.
-- **Settings** are each spot's own, and are the generator's options for its kind: **Hoard** (monster CR, party level, theme,
+- **Edit** opens a spot's own settings, and **Done**, above and below them, closes them. For treasure they are the generator's options for its kind: **Hoard** (monster CR, party level, theme,
   multiplier, average coins, hoarder, coins only), **Individual** (monster CR, number of creatures, multiplier, average coins) or **Magic
   items** (number of items, rarity, party level, theme). A new spot starts with the settings used last; the first is a hoard for the
   party of the Encounters column. Changing a setting does not roll: press **Roll**. **Reroll** rolls fresh dice.
