@@ -128,6 +128,14 @@
   // inputs that are fine on their own, used to check one value at a time (it takes a whole set to validate)
   const BASE = { roomCount: 12, avgRoomSize: 30, sizeVariance: 30, entrances: 2, connectionType: 'door', connectionRandomness: 0 };
 
+  const MAX_DUNGEON_NAME = 60;
+
+  /** A dungeon's name as it is kept: one line of text, no spaces round it, not too long ('' for anything that is not a name). */
+  function cleanName(name) {
+    const text = typeof name === 'string' ? name.replace(/[\s\u0000-\u001f\u007f]+/g, ' ').trim() : '';
+    return [...text].slice(0, MAX_DUNGEON_NAME).join('').trim();
+  }
+
   const pair = (key, value) => `${key}=${encodeURIComponent(value).replace(/%2C/g, ',')}`;
 
   /**
@@ -137,8 +145,9 @@
    * @param {object} [state.display] { labelPosition, showGrid, showLabels, hatching, caveWalls, colors: { categoryId: '#rrggbb' } }
    * @param {object} [state.encounters] { settings, rerolls } (see src/encounters.js): only named when switched on
    * @param {object[]} [state.treasure] the treasure spots, as DM.treasureForLink gives them (see src/treasure.js)
+   * @param {string} [state.name]  the dungeon's name, if it has one (it does not change the map, so it needs no link version)
    */
-  function encodeShare({ params = {}, display = {}, encounters = null, treasure = null } = {}) {
+  function encodeShare({ params = {}, display = {}, encounters = null, treasure = null, name = '' } = {}) {
     // every link starts with the version of the starting values it leaves out (see VERSIONS)
     const parts = [`v=${LINK_VERSION}`];
     // an input is left out when it has the usual value (or none)
@@ -171,6 +180,7 @@
     if (params.spacing && differs('spacing')) parts.push(pair('spacing', params.spacing));
     if (params.layout && differs('layout')) parts.push(pair('layout', params.layout));
     if (params.seed !== undefined && params.seed !== null && String(params.seed) !== '') parts.push(pair('seed', params.seed));
+    if (cleanName(name)) parts.push(pair('name', cleanName(name)));
     // the encounters in the rooms (see src/encounters.js): they do not change the map
     if (DM.encodeEncounters) for (const [key, value] of DM.encodeEncounters(encounters)) parts.push(pair(key, value));
     if (DM.encodeTreasure) for (const [key, value] of DM.encodeTreasure(treasure)) parts.push(pair(key, value));
@@ -204,7 +214,8 @@
    * a dungeon, so with `kept` an input left at its starting value takes today's (only what was changed is kept).
    * @returns {{ form, display, encounters, hasSettings, version, newer, tileMode }}  newer: made by a later version of the page than this one;
    *   tileMode: made with Tile mode, removed in December 2026, so it builds an ordinary dungeon and the page says so;
-   *   encounters: { settings, rerolls } when the link switches encounters on, else null; treasure: the treasure spots it names
+   *   encounters: { settings, rerolls } when the link switches encounters on, else null; treasure: the treasure spots it names;
+   *   name: the dungeon's name, or ''
    */
   function decodeShare(text, { kept = false } = {}) {
     const form = {};
@@ -213,7 +224,7 @@
     try {
       q = new URLSearchParams(String(text || '').replace(/^[#?]/, ''));
     } catch (err) {
-      return { form, display, encounters: null, treasure: [], hasSettings: false, version: 1, newer: false, tileMode: false };
+      return { form, display, encounters: null, treasure: [], name: '', hasSettings: false, version: 1, newer: false, tileMode: false };
     }
     const vText = q.get('v');
     const version = vText !== null && /^\d{1,4}$/.test(vText) && Number(vText) >= 1 ? Number(vText) : 1;
@@ -273,7 +284,7 @@
         if (form[name] === undefined && !isUsual(name, value)) form[name] = Array.isArray(value) ? value.slice() : value;
       }
     }
-    return { form, display, encounters, treasure: DM.decodeTreasure ? DM.decodeTreasure(q) : [], hasSettings, version, newer: version > LINK_VERSION, tileMode: q.get('tile') === '1' };
+    return { form, display, encounters, treasure: DM.decodeTreasure ? DM.decodeTreasure(q) : [], name: cleanName(q.get('name')), hasSettings, version, newer: version > LINK_VERSION, tileMode: q.get('tile') === '1' };
   }
 
   const KEPT_VERSION = 1;
@@ -304,13 +315,24 @@
     return { dungeon: d, asBuilt: kept.asBuilt, floors: kept.floors, builtMs: Number.isFinite(kept.builtMs) ? kept.builtMs : 0 };
   }
 
-  /** A file name for an export, such as "dungeon-482910337.png": the seed, made safe for a file name. */
-  function exportFileName(dungeon, extension) {
-    const safe = String(dungeon && dungeon.seed !== undefined ? dungeon.seed : '')
+  const fileSafe = (text, length) =>
+    text
       .replace(/[^A-Za-z0-9_-]+/g, '-')
       .replace(/^-+|-+$/g, '')
-      .slice(0, 40);
-    return `dungeon-${safe || 'map'}.${extension}`;
+      .slice(0, length);
+
+  /**
+   * A file name for an export, made safe: a dungeon with a name has it, such as "The-Sunken-Crypt.png", and one without has its
+   * seed, "dungeon-482910337.png". `kind` tells one file of a dungeon from another: "The-Sunken-Crypt-treasure.md" or
+   * "treasure-482910337.md". The players' kind is 'player', which never has the seed: "dungeon-player.png".
+   */
+  function exportFileName(dungeon, extension, kind = '') {
+    // (letters lose their accents; an apostrophe goes, so that "Rocko's Hall" is "Rockos-Hall")
+    const name = fileSafe(cleanName(dungeon && dungeon.name).normalize('NFD').replace(/[\u0300-\u036f'\u2019]/g, ''), 60);
+    if (name) return `${name}${kind && `-${kind}`}.${extension}`;
+    if (kind === 'player') return `dungeon-player.${extension}`;
+    const seed = fileSafe(String(dungeon && dungeon.seed !== undefined ? dungeon.seed : ''), 40);
+    return `${kind || 'dungeon'}-${seed || 'map'}.${extension}`;
   }
 
   const floorsOf = (d) => [d, ...(d.floors || [])];
@@ -366,7 +388,7 @@
 
   /**
    * A copy of the dungeon that is safe to show the players. Rooms and hallways that can only be reached through a secret door are
-   * not in it, and nothing says they are missing: no room has a number or a name, the map is only as big as what is left, and the
+   * not in it, and nothing says they are missing: no room has a number or a name (the dungeon keeps its own, as a title), the map is only as big as what is left, and the
    * seed and the settings (which build the whole dungeon) are gone. Nor does it have treasure, secrets or encounters; a secret
    * door is only wall, and a locked door an ordinary door. The dungeon itself is not touched. A level with nothing left has no rooms.
    */
@@ -479,6 +501,8 @@
   DM.decodeShare = decodeShare;
   DM.encodeKept = encodeKept;
   DM.decodeKept = decodeKept;
+  DM.MAX_DUNGEON_NAME = MAX_DUNGEON_NAME;
+  DM.cleanName = cleanName;
   DM.exportFileName = exportFileName;
   DM.playerVersion = playerVersion;
   DM.hiddenRooms = hiddenRooms;

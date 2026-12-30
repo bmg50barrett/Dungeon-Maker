@@ -274,7 +274,8 @@
 
   /** The treasure as a Markdown note (for Obsidian), room by room. */
   function treasureMarkdown(dungeon) {
-    const out = ['---', 'type: dungeon-treasure', `seed: ${JSON.stringify(String(dungeon.seed))}`, '---', '', '# Treasure and secrets', ''];
+    const name = DM.cleanName(dungeon.name);
+    const out = ['---', 'type: dungeon-treasure', ...(name ? [`dungeon: ${JSON.stringify(name)}`] : []), `seed: ${JSON.stringify(String(dungeon.seed))}`, '---', '', `# Treasure and secrets${name ? `, ${name}` : ''}`, ''];
     let last = null;
     for (const { room, spot } of treasureList(dungeon)) {
       if (room !== last) out.push(`## Room ${DM.roomTag(room)}${room.name ? `: ${room.name}` : ''}`, '');

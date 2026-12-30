@@ -414,6 +414,12 @@ into rooms, so the rooms share walls and the outside is a neat shape.
   click its tab to open it again (a collapsed column shows only its arrow and its picture: two rooms for Layout, a room for Rooms, a hallway's two walls for Hallways, a sword for Encounters, an arrow out of a tray for Export, a screen for Display); the open columns stay side by side, in their usual order, beside the bar. Which columns are collapsed is remembered; on a first visit only Layout and Hallways are open. A
   collapsed column opens by itself if one of its inputs has an error. On a narrow
   screen the columns stack and collapse like an accordion.
+- **The dungeon's name** is in the top left corner of the map: click it and type (up to 60 characters). Enter, or a click
+  anywhere else, keeps it, Esc puts the old one back, and it is one step to undo. It is written over the picture and on each
+  page of the printout (with **Legend and details** on), heads the page of room details, and is in the file names
+  (`The-Sunken-Crypt.png`), the data, the notes, the title of the page and the share link (`name`). The player version has it
+  too, as a title. A dungeon built again (**Generate Dungeon**, **Random Seed**) keeps its name, so nothing asks first; a share
+  link brings its own (or none), and **Reset all** clears it. A dungeon with a name is remembered between visits, edited or not.
 - The **legend** is a small card in the bottom right corner of the map, not in a column, so it
   stays in view however many columns are collapsed. Click its title to fold it away if it
   is covering part of the dungeon, and again to bring it back. On a phone (a screen under 760 pixels wide) the
@@ -433,7 +439,7 @@ theme is about the viewer, not the dungeon, so a share link does not hold it and
   first dungeon of a visit is built with a new random seed.
 - **An edited dungeon is remembered.** Once you have changed the dungeon (a door, a hallway, a room, stairs, a room name,
   a level built again), the whole dungeon is kept after each change and comes back on your next visit, as you left
-  it, instead of a new one; a line under the map says so. A dungeon you have not changed is not kept, so a visit still
+  it, instead of a new one; a line under the map says so. A dungeon with a name is kept in the same way. One you have not changed or named is not kept, so a visit still
   starts with a new one. What is kept goes when a new dungeon is built (**Generate Dungeon**, **Random
   Seed**, **Reset all**), which asks first, as always. **Undo and Redo** start empty again after a visit. A share link
   opened in the address bar wins over a kept dungeon, which stays kept until you change something or build a new
@@ -603,10 +609,11 @@ At the bottom of the Export column (Share & export). All of it is made in the pa
   (`DM.playerVersion`). **Rooms and hallways that can only be reached through a secret door are not on it.** They are found by
   walking from every entrance through every opening but a secret door, and up and down stairs, so a room with a second,
   ordinary way in stays. (With no entrance, the walk starts at the lowest numbered room.) Nothing gives them away: there are no
-  room numbers or names, the map is cut to what is left, and the caption, the data and the file name (`dungeon-player.png`)
-  have no seed. The status line tells you how many rooms were left out. The map on the page does not change. A link
+  room numbers or names, the map is cut to what is left, and the caption, the data and the file name (`dungeon-player.png`, or
+  `The-Sunken-Crypt-player.png` for a dungeon with a name) have no seed. The dungeon's own name stays, as the title. The status line tells you how many rooms were left out. The map on the page does not change. A link
   cannot hold a secret door, so with one on the map no player link is copied, and the status line says to use the picture.
-- **Picture (PNG)** saves the whole map, not just the part on screen, as `dungeon-<seed>.png`.
+- **Picture (PNG)** saves the whole map, not just the part on screen, as `dungeon-<seed>.png`,
+  or under the dungeon's name if it has one.
   It is drawn bigger than the screen (about 4000 pixels on the long side, but never less
   than 8 pixels a square, so a very large dungeon gives a larger file) so it stays sharp
   when printed. With **Legend and details on the picture** on, a strip under
