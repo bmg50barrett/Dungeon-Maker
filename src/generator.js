@@ -69,7 +69,7 @@
    */
   const HALL_TYPES = [...HALL_KINDS, 'branching'];
 
-  /** How many of a hallway's openings into rooms get a door: none, a few, most, or every one. */
+  /** How many of the openings (hallways into rooms, and doorways between rooms) get a door: none, a few, most, or every one. */
   const HALL_DOORS = ['none', 'less', 'more', 'all'];
   const DEFAULT_HALL_DOORS = 'less';
   /** How many of the doors into hallways 2 or more squares wide are double doors (two side by side): none, a few, most, or every one that fits. */
@@ -282,7 +282,7 @@
     if (HALL_DOORS.includes(doors)) {
       params.hallDoors = doors;
     } else {
-      errors.hallDoors = `Hallway doors must be one of: ${HALL_DOORS.join(', ')}.`;
+      errors.hallDoors = `Doors must be one of: ${HALL_DOORS.join(', ')}.`;
     }
     // How many doors into wide hallways are double doors: none / less / more / all (default: less). Ignored for hallways 1 square wide.
     const doubles = raw.doubleDoors === undefined || raw.doubleDoors === null ? DEFAULT_DOUBLE_DOORS : raw.doubleDoors;
@@ -329,6 +329,9 @@
     // Double doors sets how wide open archways are too. Links made before that (version 6 and earlier) had only archways 1 square
     // wide: narrowArchways brings that back.
     if (raw.narrowArchways === true) params.narrowArchways = true;
+    // Doors is about the doorways between rooms too. Links made before that (version 7 and earlier) had a door in every one:
+    // closedDoorways brings that back.
+    if (raw.closedDoorways === true) params.closedDoorways = true;
     params.seed = raw.seed === undefined || raw.seed === null || String(raw.seed).trim() === '' ? null : String(raw.seed).trim();
     return { ok: Object.keys(errors).length === 0, errors, params };
   }
@@ -2357,10 +2360,10 @@
    *                                     hallways can occur at all). A spine takes rooms along
    *                                     its sides whatever else is on; 'branching' lets every
    *                                     hallway do that and lets them grow forks.
-   * @param {'none'|'less'|'more'|'all'} [raw.hallDoors]  how many of a hallway's openings into
-   *                                     rooms have a door rather than an open archway: none, about
-   *                                     1 in 3, about 2 in 3, or all (default 'less'). Doorway
-   *                                     connections always have a door.
+   * @param {'none'|'less'|'more'|'all'} [raw.hallDoors]  how many of the openings from hallways
+   *                                     into rooms, and of the doorways between rooms, have a door
+   *                                     rather than an open archway: none, about 1 in 3, about 2 in
+   *                                     3, or all (default 'less'). Entrances always have a door.
    * @param {'none'|'less'|'more'|'all'} [raw.doubleDoors]  how many of the openings into hallways 2 or
    *                                     more squares wide are two squares wide (double doors, or wide
    *                                     archways where there is no door): none, about 1 in 3, about
@@ -2405,7 +2408,7 @@
   function generateFloor(params, seed, entrances = true) {
     // a building is laid out from its outline inwards (src/building.js), into the same kind of model
     if (params.building) {
-      return addDoubleDoors(params, seed, DM.buildingFloor(params, seed, entrances, {
+      return finishOpenings(params, seed, DM.buildingFloor(params, seed, entrances, {
         baseRoomArea,
         hallDoorChance: CONFIG.hallDoorChance,
         modelOf: (parts, s) => Builder.prototype.buildModel.call(Object.assign(Object.create(Builder.prototype), parts), s),
@@ -2478,7 +2481,7 @@
     for (let i = 0; i < extra; i++) if (!b.addExtraConnection()) break;
 
     if (entrances) b.placeEntrances(params.entrances);
-    return addDoubleDoors(params, seed, b.buildModel(seed));
+    return finishOpenings(params, seed, b.buildModel(seed));
   }
 
   /**
@@ -2506,6 +2509,26 @@
 
   /** The same text for a wall seen from either side: the square and side it is on. */
   const edgeKey = (x, y, d) => (d === 0 || d === 3 ? `${x},${y},${d}` : `${x + DX[d]},${y + DY[d]},${OPP[d]}`);
+
+  /** The last touches to a floor's openings, once it is built: which doorways are open, and which hallway openings are double. */
+  function finishOpenings(params, seed, model) {
+    return addDoubleDoors(params, seed, openDoorways(params, seed, model));
+  }
+
+  /**
+   * Take the door out of some of the doorways between rooms, as Doors (`params.hallDoors`) says: they become open archways. The
+   * floor is built with a door in every one, and this has a stream of numbers of its own, so nothing else on the floor moves.
+   */
+  function openDoorways(params, seed, model) {
+    if (params.closedDoorways) return model;
+    const chance = CONFIG.hallDoorChance[params.hallDoors];
+    const rng = new DM.Rng(`${seed}:doorways`);
+    for (const c of model.connections) {
+      if (c.type !== 'door') continue;
+      for (const o of c.openings) if (!rng.chance(chance)) o.style = 'open';
+    }
+    return model;
+  }
 
   /**
    * Make some of the openings into hallways 2 or more squares wide two squares wide (`params.doubleDoors` says how many): double

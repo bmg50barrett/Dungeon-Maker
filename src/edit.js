@@ -11,7 +11,7 @@
  *     Squares that are rooms, or just outside an entrance door, are left out. A stroke that starts or
  *     ends on a hallway (or touches one) is part of that hallway: that is how a hallway branches.
  *     A stroke that starts or ends heading into a room's wall opens the wall there: a door or an
- *     open archway, by the dungeon's Hallway doors setting, as for a generated hallway.
+ *     open archway, by the dungeon's Doors setting, as for a generated hallway.
  *   - hallStretchAt / deleteHallStretch  the stretch of hallway under a square: from one junction
  *     (or a side door) to the next, or to a dead end.
  *   - deleteHall  a whole hallway, by its id.

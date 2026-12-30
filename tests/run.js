@@ -141,7 +141,7 @@ function checkDungeon(dun, ctx, opts = {}) {
         if (o.room !== mine - 1) fail(ctx, `door ${c.id}: opening.room does not match its cell`);
         const expect = mine === a + 1 ? b + 1 : a + 1;
         if (at(o.x + DX[o.d], o.y + DY[o.d]) !== expect) fail(ctx, `door ${c.id}: does not join rooms ${a} and ${b}`);
-        if (o.style !== 'door') fail(ctx, `door connection ${c.id}: style ${o.style}`);
+        if (o.style !== 'door' && o.style !== 'open') fail(ctx, `door connection ${c.id}: style ${o.style}`);
       }
     } else {
       const hall = dun.halls[c.hall];
@@ -290,6 +290,10 @@ function checkDungeon(dun, ctx, opts = {}) {
   const hallOpenings = dun.connections.filter((c) => c.type === 'hall').flatMap((c) => c.openings);
   if (dun.params.hallDoors === 'none' && hallOpenings.some((o) => o.style !== 'open')) fail(ctx, 'hallway doors are off but a hallway opening has a door');
   if (dun.params.hallDoors === 'all' && hallOpenings.some((o) => o.style !== 'door')) fail(ctx, 'hallway doors are on for all but a hallway opening is open');
+  // ... and so for the doorways between rooms (unless the dungeon is from a link made before Doors was about them)
+  const doorways = dun.connections.filter((c) => c.type === 'door').flatMap((c) => c.openings);
+  if (dun.params.hallDoors === 'none' && !dun.params.closedDoorways && doorways.some((o) => o.style !== 'open')) fail(ctx, 'Doors is None but a doorway between rooms has a door');
+  if ((dun.params.hallDoors === 'all' || dun.params.closedDoorways) && doorways.some((o) => o.style !== 'door')) fail(ctx, 'every doorway should have a door but one is open');
   const multiRoom = dun.connections.filter((c) => c.type === 'hall' && c.rooms.length > 2).length;
   // every hallway says how it started, and that is one of the ways that are on
   for (const h of dun.halls) {
@@ -735,11 +739,24 @@ console.log('== hallway doors');
     if (share < expected[choice][0] || share > expected[choice][1]) fail('hall doors', `"${choice}": ${(share * 100).toFixed(0)}% of hallway openings have a door`);
   }
 
-  // doorway connections always have their door, whatever the hallway setting
+  // the doorways between rooms follow it in the same shares
   for (const choice of DM.HALL_DOORS) {
-    const dun = DM.generateDungeon({ ...base, connectionType: 'door', connectionRandomness: 30, hallDoors: choice, seed: `doorway-${choice}` });
-    checkDungeon(dun, `doorways with hallway doors ${choice}`);
-    for (const c of dun.connections) if (c.type === 'door' && c.openings.some((o) => o.style !== 'door')) fail('hall doors', `a doorway connection has no door with hallDoors=${choice}`);
+    let all = 0;
+    let doors = 0;
+    for (let s = 0; s < 25; s++) {
+      const raw = { ...base, connectionType: 'door', connectionRandomness: 30, seed: `doorway-${s}` };
+      const dun = DM.generateDungeon({ ...raw, hallDoors: choice });
+      checkDungeon(dun, `doorways with doors ${choice} #${s}`);
+      for (const c of dun.connections) if (c.type === 'door') for (const o of c.openings) (all++, (doors += o.style === 'door' ? 1 : 0));
+      // a link from before version 8 has a door in every one, also when shared again
+      if (s > 2) continue;
+      const old = DM.generateDungeon({ ...DM.formDefaults(), ...DM.decodeShare(`#v=7&conn=door&doors=${choice}&seed=dw-${s}`).form });
+      const again = DM.generateDungeon({ ...DM.formDefaults(), ...DM.decodeShare(DM.encodeShare({ params: old.params })).form });
+      for (const d of [old, again]) if (d.connections.some((c) => c.type === 'door' && c.openings.some((o) => o.style !== 'door'))) fail('hall doors', `a version 7 link built an open doorway with doors ${choice}`);
+    }
+    const share = doors / all;
+    console.log(`  doors ${choice.padEnd(4)} -> ${doors}/${all} doorways between rooms have a door (${(share * 100).toFixed(0)}%)`);
+    if (share < expected[choice][0] || share > expected[choice][1]) fail('hall doors', `"${choice}": ${(share * 100).toFixed(0)}% of doorways have a door`);
   }
 
   // doors only change how the openings look: with the same seed the rooms and hallways are the same
@@ -1130,7 +1147,9 @@ console.log('== share and export');
   if (pinned.form.shortBends !== true) fail('share', 'an old link should build short hallways that may bend, as it did');
   // (and no double doors, as there were none before version 4)
   if (pinned.form.doubleDoors !== 'none') fail('share', `an old link should build no double doors, not ${pinned.form.doubleDoors}`);
-  if (Object.keys(pinned.form).length !== Object.keys(pinnedWant).length + 3) fail('share', 'an old link gives extra inputs');
+  // (and a door in every doorway between rooms, as there was before version 8)
+  if (pinned.form.closedDoorways !== true) fail('share', 'an old link should have a door in every doorway, as it did');
+  if (Object.keys(pinned.form).length !== Object.keys(pinnedWant).length + 4) fail('share', 'an old link gives extra inputs');
   if (JSON.stringify(pinned.display) !== JSON.stringify({ colors: { rooms: '#aabbcc' }, labelPosition: 'outside', showGrid: false, showLabels: false })) fail('share', `an old link gives the look ${JSON.stringify(pinned.display)}`);
   // a link from before room spacing leaves it out (the page keeps its usual choice); one that names it brings it back
   if ('spacing' in pinned.form) fail('share', 'a link from before room spacing should not set it');
@@ -1195,7 +1214,7 @@ console.log('== share and export');
     // the history is fixed: version 1 is what links used before versions were added, and no version may ever be edited
     const V1 = { roomCount: 12, avgRoomSize: 30, minRoomWidth: 3, minRoomLength: 3, sizeVariance: 30, spacing: 'compact', layout: 'random', roomShapes: ['rect', 'chamfer'],
       connectionType: 'hall', connectionRandomness: 14, hallTypes: ['short', 'spine', 'branching'], hallDoors: 'all', hallWidth: 1, levels: 1, levelStairs: 1, entrances: 1, edgeEntrancesOnly: true };
-    const PINNED = { 1: V1, 2: { ...V1, hallWidth: 2 }, 3: { ...V1, hallWidth: 2 }, 4: { ...V1, hallWidth: 2 }, 5: { ...V1, hallWidth: 2 }, 6: { ...V1, hallWidth: 2 }, 7: { ...V1, hallWidth: 2 } };
+    const PINNED = { 1: V1, 2: { ...V1, hallWidth: 2 }, 3: { ...V1, hallWidth: 2 }, 4: { ...V1, hallWidth: 2 }, 5: { ...V1, hallWidth: 2 }, 6: { ...V1, hallWidth: 2 }, 7: { ...V1, hallWidth: 2 }, 8: { ...V1, hallWidth: 2 } };
     const vs = DM.LINK_VERSIONS;
     if (vs.map((x) => x.v).join() !== vs.map((x, i) => i + 1).join()) fail('versions', `versions should count up from 1: ${vs.map((x) => x.v)}`);
     for (const [v, want] of Object.entries(PINNED)) if (JSON.stringify(DM.startingValues(Number(v))) !== JSON.stringify(want)) fail('versions', `version ${v}'s starting values have changed: ${JSON.stringify(DM.startingValues(Number(v)))}`);
@@ -1257,20 +1276,20 @@ console.log('== share and export');
     }
     if ('hallWidth' in DM.decodeShare(DM.encodeShare({ params: DM.formDefaults() }), { kept: true }).form) fail('settings', 'kept settings at the starting width should not pin it');
 
-    // a future version: load a copy of share.js with a made-up version 8 that changes more starting values, and check that links
+    // a future version: load a copy of share.js with a made-up version 9 that changes more starting values, and check that links
     // made today read the same under it, that its own links read back, and that today's page flags its links as newer
     const vm = require('vm');
     const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'src', 'share.js'), 'utf8');
-    const marker = "    { v: 7, date: '2026-12', changes: {}, note: 'Double doors sets the width of open archways too' },\n";
-    if (!src.includes(marker)) fail('versions', 'could not find version 7 in share.js to add a made-up version 8 after it');
+    const marker = "    { v: 8, date: '2026-12', changes: {}, note: 'Doors sets the doors between rooms too' },\n";
+    if (!src.includes(marker)) fail('versions', 'could not find version 8 in share.js to add a made-up version 9 after it');
     else {
-      const v8src = src.replace(marker, marker + "    { v: 8, changes: { roomCount: 16, roomShapes: ['rect'], hallDoors: 'less', edgeEntrancesOnly: false } },\n");
+      const v9src = src.replace(marker, marker + "    { v: 9, changes: { roomCount: 16, roomShapes: ['rect'], hallDoors: 'less', edgeEntrancesOnly: false } },\n");
       const box = { DM: Object.assign({}, DM), URLSearchParams, console };
       box.globalThis = box;
-      vm.runInNewContext(v8src, box);
+      vm.runInNewContext(v9src, box);
       const F = box.DM;
-      if (F.LINK_VERSION !== 8 || F.formDefaults().roomCount !== 16 || F.formDefaults().hallWidth !== 2) fail('versions', 'the made-up version 8 did not load');
-      if (F.decodeShare('#v=2&rooms=9&seed=s').form.seed !== 's') fail('versions', 'the made-up version 8 cannot read links (the test sandbox is missing something)');
+      if (F.LINK_VERSION !== 9 || F.formDefaults().roomCount !== 16 || F.formDefaults().hallWidth !== 2) fail('versions', 'the made-up version 9 did not load');
+      if (F.decodeShare('#v=2&rooms=9&seed=s').form.seed !== 's') fail('versions', 'the made-up version 9 cannot read links (the test sandbox is missing something)');
       const futureBuild = (text) => DM.generateDungeon({ ...F.formDefaults(), ...F.decodeShare(text).form });
       const checks = [
         { seed: 'today-1' },
@@ -1282,18 +1301,18 @@ console.log('== share and export');
       for (const raw of checks) {
         const today = DM.generateDungeon({ ...DM.formDefaults(), ...raw });
         const text = DM.encodeShare({ params: today.params });
-        if (JSON.stringify(futureBuild(text)) !== JSON.stringify(today)) fail('versions', `a link made today built something else under version 8: ${text}`);
+        if (JSON.stringify(futureBuild(text)) !== JSON.stringify(today)) fail('versions', `a link made today built something else under version 9: ${text}`);
       }
       // and a link from before versions, through two changes of starting value
       const oldText = '#rooms=8&seed=very-old';
       const oldToday = build(oldText);
-      if (JSON.stringify(futureBuild(oldText)) !== JSON.stringify(oldToday)) fail('versions', 'a link from before versions built something else under version 8');
-      // version 8's own links: read back by version 8, and flagged as newer by today's page
-      const v8dun = DM.generateDungeon({ ...F.formDefaults(), seed: 'v8' });
-      const v8text = F.encodeShare({ params: v8dun.params });
-      if (!v8text.startsWith('v=8&')) fail('versions', `a version 8 link should say so: ${v8text}`);
-      if (JSON.stringify(futureBuild(v8text)) !== JSON.stringify(v8dun)) fail('versions', 'a version 8 link did not build its own dungeon');
-      if (!DM.decodeShare(v8text).newer) fail('versions', 'today\'s page should flag a version 8 link as newer');
+      if (JSON.stringify(futureBuild(oldText)) !== JSON.stringify(oldToday)) fail('versions', 'a link from before versions built something else under version 9');
+      // version 9's own links: read back by version 9, and flagged as newer by today's page
+      const v9dun = DM.generateDungeon({ ...F.formDefaults(), seed: 'v9' });
+      const v9text = F.encodeShare({ params: v9dun.params });
+      if (!v9text.startsWith('v=9&')) fail('versions', `a version 9 link should say so: ${v9text}`);
+      if (JSON.stringify(futureBuild(v9text)) !== JSON.stringify(v9dun)) fail('versions', 'a version 9 link did not build its own dungeon');
+      if (!DM.decodeShare(v9text).newer) fail('versions', 'today\'s page should flag a version 9 link as newer');
     }
   }
 
@@ -2285,7 +2304,7 @@ console.log('== page layout');
     if (JSON.stringify(radios.map((m) => m[1])) !== JSON.stringify(DM.SPACINGS)) fail('layout', `the page offers spacings [${radios.map((m) => m[1])}], the generator has [${DM.SPACINGS}]`);
     if (radios.filter((m) => /\sselected/.test(m[2])).map((m) => m[1]).join() !== DM.DEFAULT_SPACING) fail('layout', `the page should start on ${DM.DEFAULT_SPACING} spacing`);
     if (radios.map((m) => m[3]).join() !== 'Compact,Normal,Spread' || !html.includes('<label for="spacingSelect">Room spacing</label>')) fail('layout', 'the spacing choice should read Compact / Normal / Spread under "Room spacing"');
-    if (!html.includes('<label for="hallDoorsSelect">Hallway doors</label>') || [...(html.match(/<select id="hallDoorsSelect"[\s\S]*?<\/select>/) || [''])[0].matchAll(/<option value="[a-z]+"[^>]*>([^<]*)<\/option>/g)].map((m) => m[1]).join() !== 'None,Less,More,All') fail('layout', 'the hallway doors choice should read None / Less / More / All');
+    if (!html.includes('<label for="hallDoorsSelect">Doors</label>') || [...(html.match(/<select id="hallDoorsSelect"[\s\S]*?<\/select>/) || [''])[0].matchAll(/<option value="[a-z]+"[^>]*>([^<]*)<\/option>/g)].map((m) => m[1]).join() !== 'None,Less,More,All') fail('layout', 'the Doors choice should read None / Less / More / All');
     if (/type="radio" id="(spacing|doors)-/.test(html)) fail('layout', 'room spacing and hallway doors are still rows of segments');
     if (!html.includes('id="spacingHint"') || !html.includes('id="err-spacing"')) fail('layout', 'the spacing choice needs a hint and an error line');
     const hints = (appJs.match(/const SPACING_HINTS = \{[\s\S]*?\n  \};/) || [''])[0];

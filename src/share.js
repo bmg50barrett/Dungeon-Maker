@@ -61,6 +61,8 @@
     { v: 6, date: '2026-12', changes: {}, note: 'creatures in a room encounter share a habitat, and beasts, oozes and plants carry no coins' },
     // (no starting value changed: the generator did. Links from before it have archways 1 square wide: see WIDE_ARCHWAYS_FROM)
     { v: 7, date: '2026-12', changes: {}, note: 'Double doors sets the width of open archways too' },
+    // (no starting value changed: the generator did. Links from before it have a door between any two rooms that touch: see OPEN_DOORWAYS_FROM)
+    { v: 8, date: '2026-12', changes: {}, note: 'Doors sets the doors between rooms too' },
   ];
   const LINK_VERSION = VERSIONS[VERSIONS.length - 1].v;
   // links of this version and earlier were made when short hallways could bend round what was in the way: opening one builds
@@ -79,6 +81,9 @@
   // links from before this version were made when Double doors only counted openings with a door, and every open archway was 1
   // square wide: opening one builds them that way (narrowArchways), so it builds what it built
   const WIDE_ARCHWAYS_FROM = 7;
+  // links from before this version were made when Doors was only about hallways, and a doorway between two rooms always had its
+  // door: opening one builds them that way (closedDoorways), so it builds what it built. (On All there is no difference.)
+  const OPEN_DOORWAYS_FROM = 8;
 
   /** The starting values of version v (the latest if v is unknown or newer than this page knows). */
   function startingValues(v = LINK_VERSION) {
@@ -149,6 +154,8 @@
     if (params.shortBends === true) parts.push(pair('bend', 1));
     // open archways always 1 square wide (as before version 7): likewise
     if (params.narrowArchways === true) parts.push(pair('arch', 1));
+    // a door in every doorway between rooms, whatever Doors says (as before version 8): likewise
+    if (params.closedDoorways === true) parts.push(pair('dway', 1));
     if (typeof params.edgeEntrancesOnly === 'boolean' && differs('edgeEntrancesOnly')) parts.push(pair('edge', params.edgeEntrancesOnly ? 1 : 0));
     // building mode is off unless named; its footprint and circulation go with it
     if (params.building === true) {
@@ -228,6 +235,7 @@
     if (q.get('edge') === '1' || q.get('edge') === '0') form.edgeEntrancesOnly = q.get('edge') === '1';
     if (q.get('bend') === '1') form.shortBends = true;
     if (q.get('arch') === '1') form.narrowArchways = true;
+    if (q.get('dway') === '1') form.closedDoorways = true;
     if (q.get('bld') === '1') {
       form.building = true;
       form.footprint = q.get('fp') || 'rect';
@@ -253,6 +261,7 @@
     if (hasSettings && !kept && version <= BENDS_UNTIL) form.shortBends = true;
     if (hasSettings && !kept && version < DOUBLES_FROM && form.doubleDoors === undefined) form.doubleDoors = 'none';
     if (hasSettings && !kept && version < WIDE_ARCHWAYS_FROM && form.doubleDoors !== 'none') form.narrowArchways = true;
+    if (hasSettings && !kept && version < OPEN_DOORWAYS_FROM && (form.hallDoors || startingValues(version).hallDoors) !== 'all') form.closedDoorways = true;
     if (encounters && !kept && version < TOGETHER_FROM) {
       for (const s of [encounters.settings, ...Object.values(encounters.rooms || {})]) s.habitats = version >= HABITATS_FROM && s.habitats !== false;
     }

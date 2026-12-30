@@ -63,8 +63,8 @@ colors of its own.
 | Connection randomization | 0-100 (default 14) | % chance that a connection uses the other type. 14 is about 1 in 7; 0 never mixes; 50 is an even mix; 100 flips every connection |
 | Hallway types | short, spine, curly, branching (default on the page: Short Straight (`short`), Long Straight (`spine`) and Branching) | Which kinds of hallway may be built; see below. At least one of short, spine and curly must be on wherever hallways can occur at all. Every type that is on is used at least once in the dungeon: the builder favours a type that has not turned up yet, and builds the dungeon again (a few times, from other numbers) if one still has not. This holds where hallways can occur at all and the dungeon has hallways enough; a Gauntlet has no spines, and Radial and Main St. have few hallways, so they cannot always manage it |
 | Hallway width | Whole number 1–10 (default 2, so 10 ft) | How many squares across the generated hallways are. A wide hallway is a band that many squares across, with a full square at each bend; rooms still open onto it through a single door square, as before. The spacing rules stay the same, so the dungeon simply comes out bigger, and at wide settings a small or tightly packed dungeon may fit fewer rooms than asked for (the page says so). Hallways you draw yourself in Edit mode, or add with the MCP server's `edit_dungeon`, are always 1 wide. The page started at 1 until November 2026 (link version 1); a link from before then leaves the width out and still builds 5 ft hallways (see *Share and export*) |
-| Hallway doors | A dropdown: None / Less / More / All (default All on the page) | How many of a hallway's openings into rooms have a door rather than an open archway: none, about 1 in 3, about 2 in 3, or all. Doorway connections always have a door. Changing it only adds or removes doors: with the same seed the rooms and hallways stay put |
-| Double doors | A dropdown: None / Less / More / All (default Less). Greyed out, and not used, while Hallway width is 1 | For hallways 2 or more squares wide: how many of their openings into rooms are two squares wide: none, about 1 in 3, about 2 in 3, or every one where two fit. With a door it is a double door, two doors side by side; without one (see Hallway doors) it is a wide open archway, so this counts even with Hallway doors on None. Both squares always join the hallway to the room (an opening where a second square would open onto rock, another room or another doorway stays single). Changing it changes only which openings are double: with the same seed everything else stays put. `dbl` in links (left out when Less). Links made before it came in (link version 3 and earlier) build no double doors, as they did then, and links from version 6 and earlier keep their open archways 1 square wide (`arch=1` in a link keeps that for a dungeon built from one) |
+| Doors | A dropdown: None / Less / More / All (default All on the page) | How many openings, from hallways into rooms and between two rooms that share a wall, have a door rather than an open archway: none, about 1 in 3, about 2 in 3, or all. Entrances from outside always have a door. Links from version 7 and earlier, when this was only about hallways, keep a door between every two rooms (`dway=1` in a link keeps that for a dungeon built from one). Changing it only adds or removes doors: with the same seed the rooms and hallways stay put |
+| Double doors | A dropdown: None / Less / More / All (default Less). Greyed out, and not used, while Hallway width is 1 | For hallways 2 or more squares wide: how many of their openings into rooms are two squares wide: none, about 1 in 3, about 2 in 3, or every one where two fit. With a door it is a double door, two doors side by side; without one (see Doors) it is a wide open archway, so this counts even with Doors on None. Both squares always join the hallway to the room (an opening where a second square would open onto rock, another room or another doorway stays single). Changing it changes only which openings are double: with the same seed everything else stays put. `dbl` in links (left out when Less). Links made before it came in (link version 3 and earlier) build no double doors, as they did then, and links from version 6 and earlier keep their open archways 1 square wide (`arch=1` in a link keeps that for a dungeon built from one) |
 | Seed (optional) | any text | Same inputs + same seed = identical dungeon. If the box is blank when you press **Generate Dungeon**, the seed that was used is put in the box, so you can keep it, change it or share it; the next Generate then rebuilds that same dungeon, so clear the box (or use **Random Seed**, which ignores whatever is in the box, builds a new dungeon and puts its seed in the box) for a new one. The first dungeon, drawn when the page opens, does not fill the box |
 
 Room areas follow a normal distribution centred on the average. A room cannot be
@@ -107,7 +107,7 @@ into rooms, so the rooms share walls and the outside is a neat shape.
     rooms on the fourth (south) side open straight onto the courtyard.
 - Almost all of the outline is floor. A few inner pieces are left as solid stone (pillars of masonry, or a space nobody can
   reach), but never on the outer wall, never as thin slivers, and never in a way that cuts any room off.
-- Rooms are rectangles. Room count, average room size, minimum room size, size variance, hallway width, hallway doors,
+- Rooms are rectangles. Room count, average room size, minimum room size, size variance, hallway width, doors,
   connection randomization (more of it means more extra doorways between neighbours) and the entrance settings all work as
   usual. Overall layout, room spacing, room shapes, connections and hallway types are set by Building mode itself.
 - Entrances are doors in the outer wall, spread round it. With *Entrances on outer edge only* off, later entrances can be
@@ -184,12 +184,12 @@ into rooms, so the rooms share walls and the outside is a neat shape.
   fit (2-4 squares at Compact, up to 6 at Normal), a spine is not (it keeps its own 8-20), and a curly hallway shrinks its runs and jogs to fit (at Compact it is two jogs of
   one or two squares). Long Straight hallways are always straight. This applies on top of the scaling with room
   size below, so a larger room no longer means a longer hallway beyond the limit.
-- Doorways join rooms that share a wall.
+- Doorways join rooms that share a wall. Each is a door or an open archway, as set by **Doors**.
 - Hallways are 1 square wide and may bend, but one hallway can serve **many rooms**: a
   room can sit at each end, along either long side, or at the end of a branch that
   forks off the hallway. Some hallways run long and straight so that rooms line up
   along them. Every room's entrance into a hallway is a door or an open archway, as
-  set by **Hallway doors**; into a hallway 2 or more squares wide, some openings are two squares wide
+  set by **Doors**; into a hallway 2 or more squares wide, some openings are two squares wide
   (**double doors**, or a wide archway where there is no door), as set by **Double doors**. A hallway can bend round a room that is in its way, but it
   is never allowed to be more than 1.5 times as long as the direct gap it crosses (plus
   4 squares), so no hallway wraps round the dungeon to reach a room that is close by; a
@@ -334,7 +334,7 @@ into rooms, so the rooms share walls and the outside is a neat shape.
       a hallway joins it, and a stroke from the middle of a hallway is a branch. Strokes that touch nothing
       are fine too: a hallway may be a dead end and serve no rooms at all.
     - **Rooms.** Where a stroke ends against a room's wall (or runs on into the room) it makes an opening into
-      that room, and the opening follows the generator's **Hallway doors** setting: with *All*, every new
+      that room, and the opening follows the generator's **Doors** setting: with *All*, every new
       opening has a door; with *None*, every one is an archway; in between, some are. The ring in the preview
       shows each opening that will be made, and the chance is worked out from the seed and the spot, so the
       preview is what you get. Running *along* a wall opens nothing. Room squares cannot be drawn on (a
@@ -763,7 +763,7 @@ itself, and `d` is the wall side the stairs climb towards.
 ## Tuning
 
 `DM.GENERATOR_CONFIG` in `src/generator.js` holds the knobs: how many extra doorways
-to add (`extraConnectionFraction`), hallway length, how many hallway openings get a door for each Hallway doors
+to add (`extraConnectionFraction`), hallway length, how many openings get a door for each Doors
 setting (`hallDoorChance`), how often each kind of new hallway is chosen (`hallKindWeights`:
 short, spine, curly), how winding curly hallways are (`curlySegment`, `curlyJogs`), how
 often a room joins an existing hallway instead of starting a new one
