@@ -1954,12 +1954,41 @@
     }
   }
 
+  // The controls show for two seconds when a tool is picked, then fade; pointing at the picked tool's button (or reaching it with the
+  // keyboard) shows them again for as long as that lasts. The fading is in styles.css.
+  const HELP_MS = 2000;
+  const toolButtons = [...$('editTools').querySelectorAll('[data-tool]')];
+  const toolTitles = new Map(toolButtons.map((b) => [b, b.title]));
+  let helpTimer = 0; // (0 while the controls stay up for a hover or the focus, or are hidden)
+  function showToolHelp(ms) {
+    clearTimeout(helpTimer);
+    helpTimer = ms ? setTimeout(hideToolHelp, ms) : 0;
+    $('mapStack').classList.add('tool-help');
+  }
+  function hideToolHelp() {
+    clearTimeout(helpTimer);
+    helpTimer = 0;
+    $('mapStack').classList.remove('tool-help');
+  }
+  for (const b of toolButtons) {
+    const picked = () => renderer.editMode && b.dataset.tool === renderer.editTool;
+    b.addEventListener('pointerenter', (e) => e.pointerType !== 'touch' && picked() && showToolHelp());
+    b.addEventListener('pointerleave', (e) => e.pointerType !== 'touch' && picked() && !helpTimer && hideToolHelp());
+    b.addEventListener('focus', () => b.matches(':focus-visible') && picked() && showToolHelp());
+    b.addEventListener('blur', () => picked() && !helpTimer && !b.matches(':hover') && hideToolHelp());
+  }
+
   /** Pick what a click or a drag on the map does in edit mode: 'door', 'draw', 'room', 'stairs', 'treasure', 'secret' or 'encounter'. */
   function setEditTool(tool) {
     renderer.setEditTool(tool);
     showToolControls(renderer.editTool);
+    if (renderer.editMode) showToolHelp(HELP_MS);
     fitEditMenu();
-    for (const b of $('editTools').querySelectorAll('[data-tool]')) b.setAttribute('aria-pressed', String(b.dataset.tool === renderer.editTool));
+    for (const b of toolButtons) {
+      const picked = b.dataset.tool === renderer.editTool;
+      b.setAttribute('aria-pressed', String(picked));
+      b.title = picked ? '' : toolTitles.get(b); // (the picked tool has its controls beside it instead)
+    }
     $('canvasHint').textContent = toolHint(renderer.editTool);
     showPlaceButton();
   }
@@ -1967,12 +1996,14 @@
   function setEditMode(on) {
     renderer.setEditMode(on);
     const button = $('editMode');
+    if (on !== (button.getAttribute('aria-pressed') === 'true')) fadeEditMenu(on);
     button.setAttribute('aria-pressed', String(on));
     button.title = on ? 'Edit mode is on: click here to leave it (E)' : 'Edit the doors, hallways, rooms, stairs, treasure, secrets, room names and encounters (E)';
     $('editTools').hidden = !on;
     $('editControls').hidden = !on;
     if (on) setEditTool('door');
     else {
+      hideToolHelp();
       $('canvasHint').textContent = MAP_HINT;
       // the Room names and Encounters lists are part of the Edit menu, so they close with it
       const inList = ['roomPanel', 'encounterPanel'].some((id) => $(id).contains(document.activeElement));
@@ -1984,15 +2015,36 @@
     fitEditMenu();
   }
 
+  /** Fade the Edit menu in or out, from however faded it is now. (Fading out, .leaving keeps the hidden menu drawn until the end.) */
+  const FADE_MS = 160;
+  let menuFade = null;
+  function fadeEditMenu(on) {
+    const menu = document.querySelector('.edit-menu');
+    const from = menuFade ? Number(getComputedStyle(menu).opacity) : on ? 0 : 1;
+    if (menuFade) menuFade.cancel();
+    menuFade = null;
+    const still = !menu.animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    menu.classList.toggle('leaving', !on && !still);
+    if (still) return;
+    const fade = menu.animate([{ opacity: from }, { opacity: on ? 1 : 0 }], { duration: FADE_MS, easing: 'ease-out', fill: 'forwards' });
+    menuFade = fade;
+    fade.onfinish = () => {
+      menuFade = null;
+      menu.classList.remove('leaving');
+      fade.cancel(); // (let go of the opacity it held)
+      fitEditMenu();
+    };
+  }
+
   /**
    * Make the Edit menu fit the map on show. A map too short for its column gets two columns; the legend, in the corner under
-   * it, moves to the bottom left corner when the menu reaches it; and the tool's controls hide while an open list or the legend lies
-   * over them. On a phone the menu is above the map and none of this is needed.
+   * it, moves to the bottom left corner when the menu reaches it. On a phone the menu is above the map and none of this is needed.
    */
   function fitEditMenu() {
     const stack = $('mapStack');
+    if (stack.querySelector('.edit-menu').classList.contains('leaving')) return; // (it keeps its shape while it fades out)
     const is = (name, on) => stack.classList.toggle(name, on);
-    for (const name of ['menu-wide', 'legend-aside', 'controls-covered']) is(name, false);
+    for (const name of ['menu-wide', 'legend-aside']) is(name, false);
     const tools = $('editTools');
     if (tools.hidden || window.matchMedia('(max-width: 760px)').matches) return;
     const box = (el) => el.getBoundingClientRect();
@@ -2000,16 +2052,18 @@
     const meet = (a, b) => a.left < b.right + GAP && b.left < a.right + GAP && a.top < b.bottom + GAP && b.top < a.bottom + GAP;
     is('menu-wide', box(tools).bottom > box(renderer.canvas).bottom - GAP);
     is('legend-aside', meet(box(tools), box($('legend'))));
-    const over = [$('legend'), $('roomPanel'), $('encounterPanel')].filter((el) => !el.hidden);
-    is('controls-covered', over.some((el) => meet(box($('editControls')), box(el))));
+    // the controls line up with the button of the picked tool, as far down as the map has room for them
+    const picked = toolButtons.find((b) => b.dataset.tool === renderer.editTool);
+    const room = box(renderer.canvas).bottom - GAP - box(tools).top - $('editControls').offsetHeight;
+    $('editControls').style.setProperty('--help-y', `${Math.max(0, Math.min(box(picked).top - box(tools).top, room))}px`);
   }
   if (typeof ResizeObserver === 'function') {
     const watch = new ResizeObserver(() => fitEditMenu());
-    for (const id of ['mapStack', 'legend', 'roomPanel', 'encounterPanel']) watch.observe($(id)); // (opening, closing and folding change their size too)
+    for (const id of ['mapStack', 'legend']) watch.observe($(id)); // (opening, closing and folding change their size too)
   }
 
   $('editMode').addEventListener('click', () => setEditMode($('editMode').getAttribute('aria-pressed') !== 'true'));
-  for (const b of $('editTools').querySelectorAll('[data-tool]')) b.addEventListener('click', () => setEditTool(b.dataset.tool));
+  for (const b of toolButtons) b.addEventListener('click', () => setEditTool(b.dataset.tool));
   // ---- undo and redo -----------------------------------------------------------------------
   // Every change to the dungeon on the page (a door, a hallway, stairs, a room name, a level built again) is kept as a step: DM.EditHistory
   // holds a copy of the dungeon from before it. Undo and Redo are the two buttons on the map and Ctrl+Z / Ctrl+Y (Ctrl+Shift+Z).

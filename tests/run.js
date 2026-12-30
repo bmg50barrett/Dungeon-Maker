@@ -4645,6 +4645,8 @@ console.log('== edit mode');
     if (!/data-tool="secret"[^]*id="roomNamesButton"[^]*id="encounterButton"/.test(tools)) fail('edit', 'Room names and Encounters belong in the Edit menu, after the tools');
     const leaving = app.slice(app.indexOf('function setEditMode('), app.indexOf('function fitEditMenu('));
     if (!/setRoomNamesOpen\(false\)/.test(leaving) || !/setEncountersOpen\(false\)/.test(leaving)) fail('edit', 'leaving Edit mode should close the Room names and Encounters lists');
+    if (!/HELP_MS = 2000/.test(app) || !/showToolHelp\(HELP_MS\)/.test(app) || !/'pointerenter'[^\n]*showToolHelp\(\)/.test(app) || !/hideToolHelp\(\)/.test(leaving)) fail('edit', 'the controls of a tool should show for two seconds when it is picked, and while its button is pointed at');
+    if (!/fadeEditMenu\(on\)/.test(leaving) || !/prefers-reduced-motion/.test(leaving)) fail('edit', 'the Edit menu should fade in and out, except with reduced motion');
     if (!/\.edit-tools \{ flex: none; flex-direction: column;/.test(css)) fail('edit', 'the Edit menu should be a column');
     const toolbarAt = html.indexOf('<div class="toolbar">');
     if (!(toolbarAt > 0 && html.indexOf('id="editMode"') > toolbarAt && html.indexOf('<div class="edit-tools"') > html.indexOf('id="fit"') && html.indexOf('<div class="edit-tools"') < html.indexOf('id="legend"'))) fail('edit', 'the edit tools belong in the toolbar, under the buttons');
