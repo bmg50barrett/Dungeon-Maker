@@ -2272,7 +2272,7 @@ console.log('== page layout');
     if (bar.length < 20 || html.indexOf('<header class="map-head">') < stageAt) fail('layout', 'the build buttons are not beside the title above the map');
     const head = bar.slice(0, bar.indexOf('</header>'));
     const order = ['class="map-title"', 'id="regenLevel"', 'id="generate"', 'id="generateRandom"'].map((x) => head.indexOf(x));
-    if (order.some((x, i) => x < 0 || (i > 0 && x < order[i - 1]))) fail('layout', 'the title line should hold the title, then Generate Level, Generate Dungeon and, last, Random Dungeon');
+    if (order.some((x, i) => x < 0 || (i > 0 && x < order[i - 1]))) fail('layout', 'the title line should hold the title, then Generate Level, Generate Dungeon and, last, Random Seed');
     if (bar.indexOf('id="levelTabs"') < bar.indexOf('</header>')) fail('layout', 'the level tabs belong in the bar under the title');
     if (!/<button type="submit" form="params" id="generate"/.test(bar)) fail('layout', 'Generate Dungeon must submit the form from outside it');
     if (!/id="regenLevel"[^>]*hidden/.test(bar)) fail('layout', 'Generate Level should start hidden (a single level has nothing to regenerate)');
@@ -2359,7 +2359,7 @@ console.log('== page layout');
   for (const id of ['encDiffAll', 'encDiffNone', 'encEnvAll', 'encEnvNone', 'encTypesAll', 'encTypesNone']) if (!html.includes(`id="${id}"`)) fail('layout', `#${id} link is missing`);
   if (/The Encounter Roller is loaded|The Loot Generator is loaded/.test(appJs)) fail('layout', 'the Encounters column should not say the roller and Loot Generator are loaded');
   if (/\$\('(shapesAll|hallTypesAll)'\)\.hidden/.test(appJs)) fail('layout', 'the All links stay shown when everything is on');
-  if (!/\$\('generateRandom'\)\.addEventListener\('click', \(\) => !missingChoices\(\)\.length && ifEditsDiscarded\(\(\) => generate\(\{ randomSeed: true \}\)\)\)/.test(appJs)) fail('layout', 'Random Dungeon should ask for a random seed (after the edits warning)');
+  if (!/\$\('generateRandom'\)\.addEventListener\('click', \(\) => !missingChoices\(\)\.length && ifEditsDiscarded\(\(\) => generate\(\{ randomSeed: true \}\)\)\)/.test(appJs)) fail('layout', 'Random Seed should ask for a random seed (after the edits warning)');
   if (!/if \(!openLink\(\)\) \{\s*restoreSettings\(\);\s*if \(!restoreDungeon\(\)\) generate\(\);\s*\}/.test(appJs)) fail('layout', 'the first dungeon (page opening) should not fill the seed box, and kept settings and a kept dungeon come after a link');
   if (!/fillSeed && !randomSeed && check\.params\.seed === null/.test(appJs)) fail('layout', 'only a blank seed should be filled in, never one that was typed');
   if (!/if \(randomSeed \|\| \(fillBlankSeed && \$\('seed'\)\.value\.trim\(\) === ''\)\) \$\('seed'\)\.value = dungeon\.seed/.test(appJs)) fail('layout', 'the seed box should get the seed the dungeon was built from (always for the random button, only if blank otherwise)');
@@ -2565,9 +2565,9 @@ console.log('== brand style (Duckweed’s Aeldara)');
   if (!/<div class="map-frame"><div class="map-frame-inner">\s*<div class="map-area">\s*<canvas id="map"/.test(html)) fail('brand', 'the map canvas should sit inside the double frame');
   if (!/<header class="map-head">\s*<div class="map-head-name">\s*<h1 class="map-title">/.test(html)) fail('brand', 'the title should sit in the header that carries the 2pt rule');
 
-  // selections are wine: the segment chosen and Random Dungeon are filled, Generate Dungeon is filled gold, chips on show a gold diamond, swatches are square with a gold outline on the one chosen
+  // selections are wine: the segment chosen and Random Seed are filled, Generate Dungeon is filled gold, chips on show a gold diamond, swatches are square with a gold outline on the one chosen
   if (!/background:\s*var\(--fill\)/.test(rule('.seg-options input:checked + label'))) fail('brand', 'the segment chosen should be filled wine');
-  if (!/background:\s*var\(--fill\)/.test(rule('#generateRandom')) || !/color:\s*var\(--on-fill\)/.test(rule('#generateRandom'))) fail('brand', 'Random Dungeon should be filled wine (rose-wine with dark text in Dark)');
+  if (!/background:\s*var\(--fill\)/.test(rule('#generateRandom')) || !/color:\s*var\(--on-fill\)/.test(rule('#generateRandom'))) fail('brand', 'Random Seed should be filled wine (rose-wine with dark text in Dark)');
   if (!/background:\s*var\(--gold\)/.test(rule('#generate')) || !/color:\s*var\(--on-gold\)/.test(rule('#generate'))) fail('brand', 'Generate Dungeon should be filled gold with dark text');
   if (!/content:\s*'\\25C6'/.test(rule('.chip-body::before'))) fail('brand', 'a chip should carry a diamond');
   if (!/color:\s*var\(--gold\)/.test(rule('.chip input:checked + .chip-body::before'))) fail('brand', 'the diamond on a chip that is on should be gold');
@@ -4403,7 +4403,7 @@ console.log('== edit mode');
   if (!/@media \(max-width: 760px\)[^]*?\.toolbar-row,\s*\.edit-tools\s*\{\s*flex-flow:\s*row wrap/.test(css)) fail('edit', 'on a narrow screen the toolbar should be a wrapping row above the map');
   // every way of building a new dungeon asks first (the first one, at page load, has nothing to lose)
   if (!/\$\('params'\)\.addEventListener\('submit',[^]*?ifEditsDiscarded\(\(\) => generate\(\{ fillSeed: true \}\)\)/.test(app)) fail('edit', 'Generate Dungeon does not ask before losing edits');
-  if (!/\$\('generateRandom'\)\.addEventListener\('click', \(\) => !missingChoices\(\)\.length && ifEditsDiscarded\(/.test(app)) fail('edit', 'Random Dungeon does not ask before losing edits');
+  if (!/\$\('generateRandom'\)\.addEventListener\('click', \(\) => !missingChoices\(\)\.length && ifEditsDiscarded\(/.test(app)) fail('edit', 'Random Seed does not ask before losing edits');
   if (!/\$\('resetSettings'\)\.addEventListener\('click', \(\) =>\s*ifEditsDiscarded\(/.test(app)) fail('edit', 'Reset all does not ask before losing edits');
   if (!/addEventListener\('hashchange', \(\) => ifEditsDiscarded\(openLink, dropLinkFromAddress\)\)/.test(app)) fail('edit', 'opening a link does not ask before losing edits');
   const calls = (app.match(/\bgenerate\(/g) || []).length;
