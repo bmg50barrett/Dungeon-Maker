@@ -2511,10 +2511,10 @@ console.log('== brand style (Duckweed’s Aeldara)');
   if (!/<div class="map-frame"><div class="map-frame-inner">\s*<div class="map-area">\s*<canvas id="map"/.test(html)) fail('brand', 'the map canvas should sit inside the double frame');
   if (!/<header class="map-head">\s*<div class="map-head-name">\s*<h1 class="map-title">/.test(html)) fail('brand', 'the title should sit in the header that carries the 2pt rule');
 
-  // selections are wine: the segment chosen and Random Dungeon are filled, Re-generate is an outline, chips on show a gold diamond, swatches are square with a gold outline on the one chosen
+  // selections are wine: the segment chosen and Random Dungeon are filled, Generate Dungeon is filled gold, chips on show a gold diamond, swatches are square with a gold outline on the one chosen
   if (!/background:\s*var\(--fill\)/.test(rule('.seg-options input:checked + label'))) fail('brand', 'the segment chosen should be filled wine');
   if (!/background:\s*var\(--fill\)/.test(rule('#generateRandom')) || !/color:\s*var\(--on-fill\)/.test(rule('#generateRandom'))) fail('brand', 'Random Dungeon should be filled wine (rose-wine with dark text in Dark)');
-  if (!/background:\s*transparent/.test(rule('#generate')) || !/border:\s*1px solid var\(--wine\)/.test(rule('#generate'))) fail('brand', 'Generate Dungeon should be a wine outline');
+  if (!/background:\s*var\(--gold\)/.test(rule('#generate')) || !/color:\s*var\(--on-gold\)/.test(rule('#generate'))) fail('brand', 'Generate Dungeon should be filled gold with dark text');
   if (!/content:\s*'\\25C6'/.test(rule('.chip-body::before'))) fail('brand', 'a chip should carry a diamond');
   if (!/color:\s*var\(--gold\)/.test(rule('.chip input:checked + .chip-body::before'))) fail('brand', 'the diamond on a chip that is on should be gold');
   if (!/outline:\s*var\(--stroke-frame-outer\) solid var\(--gold\)|outline:\s*1\.5pt solid var\(--gold\)/.test(noComments.match(/\.swatch input:checked \+ \.dot,\s*\.swatch\.custom\.active \.dot\s*\{[^}]*\}/)[0])) fail('brand', 'the swatch chosen should have a gold outline');

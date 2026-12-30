@@ -37,7 +37,7 @@ colors of its own.
 - **Rules of the house**: square corners everywhere, no all caps (small caps instead), no shadows. A column or
   section heading has a 1pt gold rule under it, the title a 2pt one. The map sits in a double gold frame
   (a 1.5pt line, then a 0.5pt line 5pt inside it). The segment chosen in a choice and Random Dungeon are filled
-  (wine, or deep wine with bone text in Lamplight); Generate Dungeon is an outline; a chip that is on shows a gold
+  (wine, or deep wine with bone text in Lamplight); Generate Dungeon is filled gold with dark text; a chip that is on shows a gold
   diamond; color swatches are square with a gold outline on the one chosen; a dropdown is an input's square box with
   a triangle, drawn in CSS. Every input, dropdown and button is 44px tall. The brand has no icon set, so the little
   shape pictures on the chips are hidden: the diamond is the only mark.
