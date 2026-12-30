@@ -3633,7 +3633,7 @@ console.log('== editing rooms');
 
   // expanding: a rectangle is added to a room; hallways and doors in the way follow
   {
-    let grown = 0, cut = 0, joined = 0, movedIn = 0, no = 0;
+    let grown = 0, cut = 0, joins = 0, joined = 0, movedIn = 0, no = 0;
     for (let i = 0; i < 24; i++) {
       const dun = DM.generateDungeon({ ...base, levels: i % 4 === 3 ? 2 : 1, hallWidth: 1 + (i % 3), doubleDoors: i % 2 ? 'all' : 'none', hallDoors: ['none', 'less', 'all'][i % 3], layout: ['random', 'ring', 'wide', 'gauntlet'][i % 4], seed: `rooms-expand-${i}` });
       const rng = new DM.Rng(`rooms-expand-${i}`);
@@ -3654,9 +3654,12 @@ console.log('== editing rooms');
         const linksBefore = linked(f);
         const plan = DM.planExpandRoom(f, r.id, a, b);
         const before = h.snapshot(dun);
-        const size = r.cells.length;
-        const label = r.label;
-        const id = r.id;
+        const size = r.cells.length + (plan.joins || []).filter((q) => q !== r).concat(plan.keep !== r.id && plan.ok ? [f.rooms[plan.keep]] : []).reduce((n, q) => n + q.cells.length, 0);
+        const nJoins = plan.ok ? plan.joins.length : 0;
+        const roomsWere = f.rooms.map((q) => q.cells.map((c) => c.slice()));
+        const stairsWere = (dun.stairs || []).length;
+        const entrancesWere = dun.entrances.length;
+        const label = plan.ok ? Math.min(r.label, ...plan.joins.map((q) => q.label), f.rooms[plan.keep].label) : 0;
         const res = DM.expandRoom(f, r.id, a, b);
         ok(res.ok === plan.ok, `expand #${i}.${t}: the plan and the result differ`);
         if (!res.ok) {
@@ -3666,10 +3669,14 @@ console.log('== editing rooms');
         }
         checkRooms(dun, `expand #${i}.${t}`);
         const now = DM.floorView(dun, f.level || 1);
-        const grownRoom = now.rooms[id];
-        ok(grownRoom.label === label && grownRoom.cells.length === size + res.added && res.added > 0, `expand #${i}.${t}: the room did not grow by the squares added`);
+        const grownRoom = now.rooms.find((q) => q.label === label);
+        ok(now.rooms.length === roomsWere.length - nJoins && res.joined.length === nJoins, `expand #${i}.${t}: ${nJoins} rooms joined, but ${roomsWere.length} rooms became ${now.rooms.length}`);
+        ok((dun.stairs || []).length === stairsWere && dun.entrances.length === entrancesWere - res.dropped.entrances, `expand #${i}.${t}: stairs or entrances were lost`);
+        joins += nJoins;
+        ok(grownRoom.label === label && grownRoom.cells.length === size + res.added && res.added + nJoins > 0, `expand #${i}.${t}: the room did not grow by the squares added`);
         const linksAfter = linked(now);
-        linksBefore.forEach((v, q) => ok(linksAfter[q] === linksAfter[v], `expand #${i}.${t}: room ${q} was cut off from room ${v}`));
+        const nowRoom = (q) => now.rooms.findIndex((p) => p.cells.some(([x, y]) => x === roomsWere[q][0][0] + res.dx && y === roomsWere[q][0][1] + res.dy));
+        linksBefore.forEach((v, q) => ok(linksAfter[nowRoom(q)] === linksAfter[nowRoom(v)], `expand #${i}.${t}: room ${q} was cut off from room ${v}`));
         ok(h.push(dun, 'Expand', before, res), `expand #${i}.${t}: not seen as a change`);
         grown++;
         if (plan.openings.length) cut++;
@@ -3679,8 +3686,8 @@ console.log('== editing rooms');
       while (h.canUndo) h.undo(dun);
       ok(DM.editState(dun) === built, `expand #${i}: undoing did not give the dungeon back`);
     }
-    ok(grown > 100 && cut > 20 && joined > 3 && movedIn > 3 && no > 20, `too little was tried: ${grown} expanded, ${cut} hallways cut, ${joined} doorways, ${movedIn} entrances moved, ${no} refused`);
-    console.log(`  ${grown} rooms expanded (${no} refused): ${cut} took over hallway, ${joined} doors became doorways, ${movedIn} entrances moved out`);
+    ok(grown > 100 && cut > 20 && joined > 3 && movedIn > 3 && joins > 50, `too little was tried: ${joins} joined, ${grown} expanded, ${cut} hallways cut, ${joined} doorways, ${movedIn} entrances moved, ${no} refused`);
+    console.log(`  ${grown} rooms expanded (${no} refused, ${joins} rooms joined): ${cut} took over hallway, ${joined} doors became doorways, ${movedIn} entrances moved out`);
 
     // the door goes straight out with its wall, in the style it had
     const g = hallFixture();
@@ -3695,8 +3702,12 @@ console.log('== editing rooms');
     // all the way: the other room's door becomes a doorway between the two
     const all = DM.expandRoom(g, 0, [0, 0], [5, 2]);
     ok(all.ok && g.halls.length === 0 && g.connections.length === 1 && g.connections[0].type === 'door' && g.connections[0].openings[0].style === other.style, `closing the gap gave ${JSON.stringify(g.connections)}`);
-    ok(!DM.expandRoom(g, 0, [0, 0], [6, 0]).ok && !DM.expandRoom(g, 0, [1, 9], [2, 9]).ok && DM.planExpandRoom(g, 0, [0, 0], [1, 1]).same, 'an expansion into a room, away from the room, or inside it was let through');
+    ok(!DM.expandRoom(g, 0, [1, 9], [2, 9]).ok && DM.planExpandRoom(g, 0, [0, 0], [1, 1]).same, 'an expansion away from the room, or inside it, was let through');
     ok(!DM.expandRoom(g, 0, [0, 0], [0, 70]).ok, 'a room grew past 60 squares');
+    // joining: the lowest number stays, whichever room the drag starts in, with its name (or else the other's)
+    g.rooms[1].name = 'Crypt';
+    const one = DM.expandRoom(g, 1, [7, 1], [1, 1]);
+    ok(one.ok && g.rooms.length === 1 && g.rooms[0].label === 1 && g.rooms[0].name === 'Crypt' && g.rooms[0].cells.length === 27 && one.joined.join() === '2' && g.connections.length === 0 && g.entrances.length === 1, `joining two rooms gave ${JSON.stringify(g.rooms.map((q) => [q.label, q.name, q.cells.length]))}`);
   }
 
   // stairs: a room with stairs cannot be moved; deleting one takes its stairs, unless they are the only ones
@@ -4275,6 +4286,10 @@ console.log('== edit mode');
       ok(r._growDrag.id === 0 && /Expand room 1 by 6 squares/.test(r._roomTip().text), `joining a room shows ${JSON.stringify(r._roomTip())}`);
       up([1, 2]);
       ok(g.rooms[0].cells.length === 15 && g.rooms[0].kind === 'irregular' && changes.length === 2, `expanding from outside gave ${g.rooms[0].cells.length} squares`);
+      sdrag([[7, 1], [2, 1]]);
+      ok(/Join room 2 to room 1/.test(r._roomTip().text), `joining shows ${JSON.stringify(r._roomTip())}`);
+      r._key({ code: 'Escape' }, true);
+      up([2, 1]);
       sdrag([[4, 4], [4, 5]]);
       up([4, 5]);
       ok(changes.length === 2 && /reach/.test(notes[notes.length - 1]), 'a Shift-drag over bare ground did something');

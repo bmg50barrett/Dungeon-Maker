@@ -734,7 +734,9 @@ console.log('== editing rooms');
   const wider = run([{ type: 'expand_room', room: 3, x: 4, y: 4, x2: 7, y2: 7 }]);
   if (!/expanded room 3 by \d+ squares, to 1[0-9]/.test(wider.text) || d.rooms[2].area <= sizeBefore) fail('room', `expand_room: ${wider.text.split('\n').slice(0, 2).join(' | ')}`);
   tools.undo_edit.run({ id: item.id, picture: false });
-  problem({ type: 'expand_room', room: 1, x: 0, y: 0, x2: 7, y2: 0 }, /in the way/, 'expanding a room over another');
+  const joinedUp = run([{ type: 'expand_room', room: 2, x: 0, y: 0, x2: 7, y2: 0 }]);
+  if (!/joined room 2 to room 1/.test(joinedUp.text) || d.rooms.length !== 2) fail('room', `joining rooms: ${joinedUp.text.split('\n').slice(0, 2).join(' | ')}`);
+  tools.undo_edit.run({ id: item.id, picture: false });
   problem({ type: 'expand_room', room: 9, x: 0, y: 0, x2: 7, y2: 0 }, /no room 9/, 'expanding a room that is not there');
 
   // delete: later rooms are numbered again, and later edits in the same call see the new numbers

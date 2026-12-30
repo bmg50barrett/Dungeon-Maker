@@ -408,7 +408,7 @@
         if (this.editMode && this.editTool === 'room' && e.button === 0 && !this._space) {
           const cell = this._cellAt(e);
           const room = this.dungeon && DM.roomAt(this.dungeon, cell[0], cell[1]);
-          // Shift: the rectangle dragged is added to the room it starts in, or else to the first room it reaches
+          // Shift: the rectangle dragged is added to the room it starts in or reaches, and joins the rooms it covers
           if (e.shiftKey) this._growDrag = { a: cell, b: cell, id: room ? room.id : null, fixed: !!room, plan: null };
           else if (room) this._moveDrag = { id: room.id, from: cell, to: cell, plan: null };
           else this._roomDrag = { a: cell, b: cell, plan: DM.planRoom(this.dungeon, cell, cell) };
@@ -723,10 +723,9 @@
       if (cell[0] === drag.b[0] && cell[1] === drag.b[1]) return;
       drag.b = cell;
       if (!drag.fixed) {
-        // started outside: the room is the first one the rectangle reaches, for as long as it reaches it
+        // started outside: the room is any the rectangle reaches (if it reaches more, they are joined)
         const within = ([x, y]) => x >= Math.min(drag.a[0], cell[0]) && x <= Math.max(drag.a[0], cell[0]) && y >= Math.min(drag.a[1], cell[1]) && y <= Math.max(drag.a[1], cell[1]);
-        const reached = this.dungeon.rooms.filter((r) => r.cells.some(within));
-        const room = reached.find((r) => r.id === drag.id) || reached.find((r) => r === DM.roomAt(this.dungeon, cell[0], cell[1])) || reached[0];
+        const room = this.dungeon.rooms.find((r) => r.cells.some(within));
         drag.id = room ? room.id : null;
       }
       drag.plan = drag.id === null ? null : DM.planExpandRoom(this.dungeon, drag.id, drag.a, cell);
@@ -1372,11 +1371,9 @@
       } else if (this._growDrag) {
         const { a, b, id, plan } = this._growDrag;
         const room = id === null ? null : this.dungeon.rooms.find((r) => r.id === id);
-        if (room) {
-          ctx.globalAlpha = 0.5;
-          outline(room.cells, false);
-          ctx.globalAlpha = 1;
-        }
+        ctx.globalAlpha = 0.5;
+        for (const r of new Set([...(room ? [room] : []), ...(plan ? this.dungeon.rooms.filter((q) => q.id === plan.keep || plan.joins.includes(q)) : [])])) outline(r.cells, false);
+        ctx.globalAlpha = 1;
         if (plan) fill(plan.cells, plan.ok ? T.roomFloor : T.arrow, plan.ok ? 0.9 : 0.3);
         if (plan && plan.ok) outline(plan.cells, true);
         ctx.setLineDash([4 * px, 3 * px]);
@@ -1425,7 +1422,9 @@
         if (!plan.ok) return tip(cap(plan.reason));
         const n = plan.cells.length;
         const lost = plan.dropEntrances.length;
-        return tip(`Expand room ${DM.roomTag(room)} by ${n} square${n === 1 ? '' : 's'}${lost > 0 ? ` · ${lost} entrance${lost === 1 ? '' : 's'} will go` : ''}`);
+        const kept = d.rooms.find((r) => r.id === plan.keep);
+        const what = plan.joins.length > 0 ? `Join room ${plan.joins.map(DM.roomTag).join(', ')} to room ${DM.roomTag(kept)}` : `Expand room ${DM.roomTag(room)} by ${n} square${n === 1 ? '' : 's'}`;
+        return tip(`${what}${lost > 0 ? ` · ${lost} entrance${lost === 1 ? '' : 's'} will go` : ''}`);
       }
       if (this._moveDrag) {
         const { plan, to, id } = this._moveDrag;

@@ -356,8 +356,10 @@ into rooms, so the rooms share walls and the outside is a neat shape.
       Hallways stay where they are.
     - **Expand:** hold **Shift** and drag (left button) a rectangle that starts in the room, or that starts outside and
       reaches into it. The squares of the rectangle are added to the room when you let go, so a corner-to-corner drag widens
-      it and a smaller one adds an alcove or makes an L. If the rectangle reaches several rooms from outside, the first one it
-      reached is meant, and no other room may be in the way. Hallway squares it covers become part of the room: the doors move out to the new
+      it and a smaller one adds an alcove or makes an L. 
+      **Join:** a rectangle that covers squares of two rooms or more makes them one room, with everything between them in the
+      rectangle. The lowest number stays, with that room's name (or the other's, if it has none) and encounter; the doors,
+      entrances and stairs of all of them are kept, doorways between them go, and the rooms after are renumbered. Hallway squares it covers become part of the room: the doors move out to the new
       wall, a hallway that is cut opens into the room at each end, and another room's door into it becomes a doorway between
       the two rooms. An entrance moves out with its wall too, and goes if that is no longer an outer wall (the last one cannot
       go). The room keeps its number, name and stairs, and can be up to 60 squares across.

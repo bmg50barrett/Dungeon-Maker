@@ -21,7 +21,8 @@
  *     (it may now serve fewer rooms, or none) and a doorway between two rooms is gone.
  *   - planRoom / addRoom, planMoveRoom / moveRoom, deleteRoomProblem / deleteRoom  rooms: draw a rectangle, slide a room (its doors go with it where
  *     they still meet a hallway), take a room away (the numbers after it close up).
- *   - planExpandRoom / expandRoom  add a rectangle of squares to a room: it takes over hallway squares, and the doors move out with the wall.
+ *   - planExpandRoom / expandRoom  add a rectangle of squares to a room: it takes over hallway squares, the doors move out with the wall, and
+ *     other rooms it overlaps are joined to it.
  *   - addEntrance / removeEntrance  ways in from outside (a door in an outer wall, or stairs on a floor).
  *   - addStair / moveStair / removeStair  stairs between two floors of a dungeon of several levels: one square that is a room square
  *     on both, with no door or entrance on it and no other stairs. Each pair of floors keeps at least one stair.
@@ -674,12 +675,13 @@
 
   /**
    * What adding the rectangle between squares a and b (two opposite corners, in any order) to a room would do, without changing anything.
-   * The rectangle has to overlap the room or lie against it; the squares it adds may be empty or hallway, but not another room, nor the
-   * square just outside the door of another room's entrance. Hallway squares it covers become room, and
+   * The rectangle has to overlap the room or lie against it; the squares it adds may be empty or hallway, but not the square just outside
+   * the door of another room's entrance. Every other room it overlaps is joined to this one: the room with the lowest number stays (`keep`,
+   * its id) and takes in the others (`joins`), and doorways between them go with the walls. Hallway squares it covers become room, and
    *   - where a hallway is cut, what is left of it opens into the room at the new wall: the door it had there moves out with the wall, and
    *     a hallway that had none gets a door or an archway, as a drawn one does (one opening for each place the hallway leaves the room);
    *   - a door of another room into a covered square becomes a doorway between the two rooms.
-   * An entrance door in a wall that moves goes out with it, and is lost if that is no outer wall. Returns { ok, cells (the squares added),
+   * An entrance door in a wall that moves goes out with it, and is lost if that is no outer wall. Returns { ok, keep, joins, cells (the squares added),
    * openings (new or moved ones), lost, doorways, entrances, dropEntrances } or { ok: false, reason, cells }.
    */
   function planExpandRoom(d, id, a, b) {
@@ -689,14 +691,20 @@
     const x1 = Math.max(a[0], b[0]);
     const y0 = Math.min(a[1], b[1]);
     const y1 = Math.max(a[1], b[1]);
-    const no = (reason, cells = []) => ({ ok: false, cells, reason });
-    const { x, y, w, h } = room.bbox;
-    const box = { x: Math.min(x, x0), y: Math.min(y, y0) };
-    box.w = Math.max(x + w - 1, x1) - box.x + 1;
-    box.h = Math.max(y + h - 1, y1) - box.y + 1;
+    // the rooms that become one, lowest number first: it is the one that stays
+    const inside = ([cx, cy]) => cx >= x0 && cx <= x1 && cy >= y0 && cy <= y1;
+    const group = d.rooms.filter((r) => r === room || r.cells.some(inside)).sort((p, q) => p.label - q.label);
+    const joins = group.slice(1);
+    const keep = group[0].id;
+    const no = (reason, cells = []) => ({ ok: false, keep, joins, cells, reason });
+    const reach = (at, size, from, to) => Math.max(to, ...group.map((r) => r.bbox[at] + r.bbox[size] - 1)) - Math.min(from, ...group.map((r) => r.bbox[at])) + 1;
     // (a room that was built bigger than that may still grow along its other side)
-    if (box.w > Math.max(MAX_ROOM_SIDE, w) || box.h > Math.max(MAX_ROOM_SIDE, h)) return no(`a room can be at most ${MAX_ROOM_SIDE} squares across.`);
+    if (reach('x', 'w', x0, x1) > Math.max(MAX_ROOM_SIDE, ...group.map((r) => r.bbox.w)) || reach('y', 'h', y0, y1) > Math.max(MAX_ROOM_SIDE, ...group.map((r) => r.bbox.h))) return no(`a room can be at most ${MAX_ROOM_SIDE} squares across.`);
+    const joined = new Set(joins.map((r) => r.id));
+    const nowIn = (r) => (joined.has(r) ? keep : r); // the room that room will be part of
+    id = keep;
     const rooms = roomSquares(d);
+    for (const [k, r] of rooms) rooms.set(k, nowIn(r));
     const halls = hallSquares(d);
     const mine = (cx, cy) => rooms.get(key(cx, cy)) === id;
     const cells = [];
@@ -711,14 +719,10 @@
       }
     }
     if (!meets) return no(`that does not reach room ${DM.roomTag(room)}.`, cells);
-    if (cells.length === 0) return { ...no(`room ${DM.roomTag(room)} has those squares already.`), same: true };
+    if (cells.length === 0 && joins.length === 0) return { ...no(`room ${DM.roomTag(room)} has those squares already.`), same: true };
     const shut = new Set();
-    for (const e of d.entrances) if (e.kind !== 'stairs' && e.room !== id) shut.add(key(e.x + DX[e.d], e.y + DY[e.d]));
-    for (const [cx, cy] of cells) {
-      const k = key(cx, cy);
-      if (rooms.has(k)) return no(`room ${roomById(d, rooms.get(k)).label} is in the way at (${cx},${cy}).`, cells);
-      if (shut.has(k)) return no(`(${cx},${cy}) is just outside the door of an entrance.`, cells);
-    }
+    for (const e of d.entrances) if (e.kind !== 'stairs' && nowIn(e.room) !== id) shut.add(key(e.x + DX[e.d], e.y + DY[e.d]));
+    for (const [cx, cy] of cells) if (shut.has(key(cx, cy))) return no(`(${cx},${cy}) is just outside the door of an entrance.`, cells);
     const span = spanOf(d, halls);
     if (Math.max(span.x1, x1) - Math.min(span.x0, x0) + 1 > MAX_SIDE || Math.max(span.y1, y1) - Math.min(span.y0, y0) + 1 > MAX_SIDE) return no(`the map cannot be more than ${MAX_SIDE} squares across.`, cells);
 
@@ -737,8 +741,8 @@
     const kept = new Set(); // the hallway squares this room still has a door into
     for (const o of hallOpenings(d)) {
       const out = key(o.x + DX[o.d], o.y + DY[o.d]);
-      if (covered.has(out)) (o.room === id ? lost : doorways).push(o);
-      else if (o.room === id) kept.add(out);
+      if (covered.has(out)) (nowIn(o.room) === id ? lost : doorways).push(o);
+      else if (nowIn(o.room) === id) kept.add(out);
     }
 
     // where the hallways were cut: the squares left round the covered ones, in touching groups, and the walls between them and the room
@@ -799,7 +803,7 @@
     const entrances = []; // { e, x, y }: entrance doors that move out with the wall
     const dropEntrances = [];
     for (const e of d.entrances) {
-      if (e.kind === 'stairs' || e.room !== id) continue;
+      if (e.kind === 'stairs' || nowIn(e.room) !== id) continue;
       let ex = e.x;
       let ey = e.y;
       while (after.get(key(ex + DX[e.d], ey + DY[e.d])) === id) {
@@ -812,18 +816,22 @@
       else dropEntrances.push(e);
     }
     if (d.entrances.length > 0 && dropEntrances.length === d.entrances.length) return no('it would take away the last entrance: its door would not be on an outer wall there.', cells);
-    return { ok: true, cells, openings, lost, doorways, entrances, dropEntrances, left };
+    return { ok: true, keep, joins, cells, openings, lost, doorways, entrances, dropEntrances, left };
   }
 
   /**
-   * Add the rectangle between squares a and b to a room: see planExpandRoom for what happens to the hallways and doors it covers. The room
-   * keeps its number, name and stairs. Returns { ok, room, added, dropped: { entrances }, dx, dy } or { ok: false, reason }.
+   * Add the rectangle between squares a and b to a room: see planExpandRoom for what happens to the hallways and doors it covers, and to
+   * the other rooms it overlaps. The room keeps its number, name and stairs. When rooms are joined the lowest number stays, with that
+   * room's name (or, if it has none, the name of the next one that has), the stairs and entrances of all of them are kept, and the numbers
+   * after the others close up. Returns { ok, room, joined: the tags of the rooms taken in, added, dropped: { entrances }, dx, dy } or
+   * { ok: false, reason }.
    */
   function expandRoom(d, id, a, b) {
     const plan = planExpandRoom(d, id, a, b);
     if (!plan.ok) return plan;
-    const room = roomById(d, id);
-    room.cells = [...room.cells, ...plan.cells].sort((p, q) => p[1] - q[1] || p[0] - q[0]);
+    const room = roomById(d, plan.keep);
+    const joined = plan.joins.map((r) => DM.roomTag(r));
+    room.cells = [...room.cells, ...plan.joins.flatMap((r) => r.cells), ...plan.cells].sort((p, q) => p[1] - q[1] || p[0] - q[0]);
     const xs = room.cells.map((c) => c[0]);
     const ys = room.cells.map((c) => c[1]);
     const x = Math.min(...xs);
@@ -836,8 +844,9 @@
     const hallOps = [...hallOpenings(d).filter((o) => !gone.has(o)), ...plan.openings];
     for (const o of plan.doorways) {
       delete o.double; // (a doorway between two rooms is one square wide)
-      d.connections.push({ id: d.connections.length, type: 'door', rooms: [o.room, id], hall: null, openings: [o] });
+      d.connections.push({ id: d.connections.length, type: 'door', rooms: [o.room, plan.keep], hall: null, openings: [o] });
     }
+    if (plan.joins.length > 0) takeInRooms(d, room, plan.joins, hallOps);
     for (const m of plan.entrances) {
       m.e.x = m.x;
       m.e.y = m.y;
@@ -846,7 +855,38 @@
     if (plan.dropEntrances.length > 0) renumberEntrances(d);
     const shift = rebuild(d, plan.left, hallOps);
     refreshRoomStats(d);
-    return { ok: true, room, added: plan.cells.length, dropped: { entrances: plan.dropEntrances.length }, ...shift };
+    const root = d._model || d;
+    if (root.stairs) tidyStairs(root, d);
+    return { ok: true, room, joined, added: plan.cells.length, dropped: { entrances: plan.dropEntrances.length }, ...shift };
+  }
+
+  /** Rooms `joins` are part of `room` now (their squares are in it already): everything that named them names it, and the numbers close up. */
+  function takeInRooms(d, room, joins, hallOps) {
+    const root = d._model || d;
+    const level = d.level || 1;
+    const named = room.name ? null : joins.find((r) => r.name);
+    if (named) room.name = named.name;
+    d.rooms.splice(0, d.rooms.length, ...d.rooms.filter((r) => !joins.includes(r)));
+    const labels = joins.map((r) => r.label);
+    const now = new Map();
+    d.rooms.forEach((r, i) => {
+      now.set(r.id, i);
+      r.label -= labels.filter((n) => n < r.label).length;
+      r.id = i;
+    });
+    for (const r of joins) now.set(r.id, room.id);
+    for (const o of hallOps) o.room = now.get(o.room);
+    d.connections = d.connections.filter((c) => {
+      if (c.type === 'hall') return true; // (made again from the openings)
+      c.rooms = c.rooms.map((r) => now.get(r));
+      for (const o of c.openings) o.room = now.get(o.room);
+      return c.rooms[0] !== c.rooms[1];
+    });
+    for (const e of d.entrances) e.room = now.get(e.room);
+    for (const s of root.stairs || []) {
+      if (s.upper === level) s.upperRoom = now.get(s.upperRoom);
+      if (s.lower === level) s.lowerRoom = now.get(s.lowerRoom);
+    }
   }
 
   /**
