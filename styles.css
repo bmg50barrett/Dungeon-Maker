@@ -533,7 +533,8 @@ input[aria-invalid='true'] { border-color: var(--heading); box-shadow: inset 0 0
   text-shadow: 0 0 2px var(--c-room, var(--tint2)), 0 0 2px var(--c-room, var(--tint2)), 0 0 3px var(--c-room, var(--tint2));
 }
 .sw-entrance { width: 16px; height: 8px; margin: 0 3px; background: var(--c-entrance, var(--wine)); border-color: var(--c-entrance-line, var(--ink)); }
-.sw-encounter { width: 10px; height: 10px; margin: 0 6px 0 6px; border: 0; background: var(--c-arrow, var(--wine)); transform: rotate(45deg); }
+/* two crossed swords, as beside a room's number (SWORD_LINES in src/render.js) */
+.sw-encounter { width: 16px; height: 16px; margin: 0 3px; border: 0; fill: none; stroke: var(--c-arrow, var(--wine)); stroke-width: 0.24; }
 /* a chest: a lid, a line where it meets the body, and a lock */
 .sw-treasure { position: relative; box-sizing: border-box; width: 16px; height: 14px; margin: 0 3px; background: linear-gradient(var(--c-door-line, var(--ink)), var(--c-door-line, var(--ink))) 0 4px / 100% 1.5px no-repeat var(--c-door, var(--gold)); border: 1.5px solid var(--c-door-line, var(--ink)); }
 .sw-treasure::after { content: ''; position: absolute; left: 50%; top: 3px; width: 3px; height: 4px; margin-left: -1.5px; background: var(--c-door-line, var(--ink)); }
@@ -769,14 +770,15 @@ details.sources { margin-top: 16px; border-top: 1px solid var(--tint); border-bo
 .encounter-settings[aria-disabled='true'] { opacity: 0.55; }
 .encounter-actions { flex: none; display: flex; gap: 16px; padding: 6px 0; margin-bottom: 6px; border-bottom: 1px solid var(--gold); }
 .encounter-list { flex: 1; min-height: 0; overflow-y: auto; padding: 2px 6px 6px 0; }
-.encounter-row { display: grid; grid-template-columns: 2.6em 1fr auto; gap: 4px 10px; align-items: start; padding: 6px 0; border-bottom: 1px solid var(--tint); }
+.encounter-row { display: grid; grid-template-columns: 2.6em 1fr auto 4em; gap: 4px 10px; align-items: start; padding: 6px 0; border-bottom: 1px solid var(--tint); }
 .encounter-row .tag { font-variant-numeric: tabular-nums; font-weight: 600; text-align: right; color: var(--heading); }
 .encounter-row .what { min-width: 0; }
 .encounter-row .what b { color: var(--heading); font-weight: 600; }
 .encounter-row .what .sub { display: block; font-size: 14px; color: var(--muted); }
 .encounter-row .what a:not(.link-btn) { color: inherit; }
 .encounter-row.none .what { color: var(--muted); }
-.encounter-row button { align-self: center; }
+.encounter-row > button { align-self: center; }
+.encounter-row > .encounter-remove { justify-self: end; } /* (its column is there in every row, so Reroll stays in line) */
 .encounter-row .what .loot-btns { display: flex; flex-wrap: wrap; gap: 0 12px; }
 .encounter-row .what .loot { color: var(--ink); }
 
@@ -880,6 +882,16 @@ details.sources { margin-top: 16px; border-top: 1px solid var(--tint); border-bo
 .dialog-buttons button.danger { color: var(--heading); background: transparent; border-color: var(--wine); }
 .dialog-buttons button.danger:hover { color: var(--heading); background: var(--tint); border-color: var(--wine); }
 .dialog-buttons button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* when the map is narrow, so is the Encounters list (which also leaves the Edit menu clear) */
+@container (max-width: 700px) {
+  /* Remove goes under Reroll, so the encounter keeps its width */
+  .encounter-row { grid-template-columns: 1.4em 1fr auto; }
+  .encounter-row > .tag, .encounter-row > .what { grid-row: 1 / span 2; }
+  .encounter-row > .encounter-reroll { align-self: end; justify-self: end; }
+  .encounter-row > .encounter-remove { grid-column: 3; align-self: start; }
+  .encounter-row.none > .encounter-reroll { grid-row: 1 / span 2; align-self: center; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .switch .track, .switch .thumb, .chip-body, .blade, .blade-body, .blade.collapsed .blade-body { transition: none; }

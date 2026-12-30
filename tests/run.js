@@ -2413,7 +2413,7 @@ console.log('== page layout');
   if (legendAt < stageAt || stageAt < 0) fail('layout', 'the legend should be inside the map area (<main class="stage">), not in a column');
   if (columnOf('id="legend"') !== null) fail('layout', `the legend is in the ${columnOf('id="legend"')} column`);
   const legendHtml = html.slice(legendAt, html.indexOf('</section>', legendAt));
-  for (const sw of ['sw-room', 'sw-hall', 'sw-wall', 'sw-door', 'sw-entrance', 'sw-stairs']) {
+  for (const sw of ['sw-room', 'sw-hall', 'sw-wall', 'sw-door', 'sw-entrance', 'sw-stairs', 'sw-encounter']) {
     if (!legendHtml.includes(sw)) fail('layout', `the legend has no ${sw} swatch`);
   }
   if (!legendHtml.includes('id="legendToggle"') || !legendHtml.includes('aria-controls="legendList"') || !legendHtml.includes('id="legendList"')) fail('layout', 'the legend has no working fold-away toggle');
@@ -4143,6 +4143,29 @@ console.log('== edit mode');
   renderer.refreshDoors();
   key = keyOf();
   if (!key.includes('locked') || !key.includes('secret')) fail('edit', `the key of a map with a locked and a secret door is [${key}]`);
+  // a room with an encounter has crossed swords beside its number, on the map and in the key, clear of treasure at its right
+  if (key.includes('encounter')) fail('edit', 'the key names encounters on a map that has none');
+  {
+    const swords = [];
+    const drawSwords = renderer._drawSwords;
+    renderer._drawSwords = (c, x, y, r, halo) => swords.push({ x, y, r, halo });
+    const label = renderer.model.labels.find((l) => {
+      const has = (dx) => l.room.cells.some(([x, y]) => x === l.room.labelCell[0] + dx && y === l.room.labelCell[1]);
+      return has(-2) && has(-1) && has(1) && has(2);
+    });
+    const { room } = label;
+    const kept = { encounter: room.encounter, treasure: room.treasure };
+    room.encounter = { ok: true };
+    room.treasure = [];
+    key = keyOf();
+    if (!key.includes('encounter')) fail('edit', 'the key does not name the encounter');
+    if (swords.filter((s) => s.halo).length !== 1 || swords.filter((s) => !s.halo).length !== 1) fail('edit', `one encounter drew swords ${swords.length} times, not once on the map and once in the key`);
+    if (!(renderer._swordsPlace(label, null).x > label.x)) fail('edit', 'the swords should be at the right of the number');
+    room.treasure = [1, 2].map((dx) => ({ x: room.labelCell[0] + dx, y: room.labelCell[1] }));
+    if (!(renderer._swordsPlace(label, null).x < label.x)) fail('edit', 'the swords should go to the left of the number when there is treasure at its right');
+    for (const k of Object.keys(kept)) if (kept[k] === undefined) delete room[k]; else room[k] = kept[k];
+    renderer._drawSwords = drawSwords;
+  }
   if (rings) fail('edit', 'a picture of the map was drawn with the rings of edit mode on it');
   rings = 0;
   renderer.draw(); // (and the screen does show them)
@@ -5153,6 +5176,39 @@ console.log('== statistics');
     if (JSON.stringify(DM.parseEncounterSettingsCode('')) !== JSON.stringify({ ...DM.encounterDefaults(), on: true, difficulty: 'moderate', table: 'coville' })) fail('encounters', 'an empty settings code is the starting settings');
     const trial = DM.trialEncounterRolls(stub, base);
     if (trial.tries !== 24 || trial.fits !== 24) fail('encounters', `trial rolls: ${JSON.stringify(trial)}`);
+  }
+  // one room's encounter removed: only that one, with its loot, in a link too, until it is rolled again
+  {
+    const make = () => DM.generateDungeon({ roomCount: 10, avgRoomSize: 30, sizeVariance: 30, entrances: 1, connectionType: 'hall', levels: 2, seed: 'enc-remove' });
+    const d = make();
+    DM.rollEncounters(stub, d, { settings: { ...on, chance: 'certain' } });
+    const [a, b] = DM.allRooms(d);
+    const [ka, kb] = [a, b].map(DM.encounterRoomKey);
+    d.encounters.treasure = { [ka]: { kind: 'hoard', n: 1 } };
+    const before = lines(d).split('|');
+    const history = new DM.EditHistory();
+    const was = history.snapshot(d);
+    if (!DM.removeEncounter(d, a) || a.encounter || d.encounters.treasure) fail('encounters remove', 'the encounter and its loot should be gone');
+    if (lines(d).split('|').slice(1).join('|') !== before.slice(1).join('|')) fail('encounters remove', 'another room changed');
+    if (DM.removeEncounter(d, a)) fail('encounters remove', 'an empty room has nothing to remove');
+    history.push(d, 'Remove', was);
+    history.undo(d);
+    if (history.snapshot(d) !== was) fail('encounters remove', 'undo should bring it back');
+    history.redo(d);
+    const rooms = DM.allRooms(d);
+    DM.removeEncounter(d, rooms[1]);
+    const text = DM.encodeShare({ params: d.params, encounters: d.encounters });
+    if (!text.endsWith(`&encx=${ka},${kb}`)) fail('encounters remove', `link text: ${text}`);
+    const replay = make();
+    DM.rollEncounters(stub, replay, DM.decodeShare(text).encounters);
+    if (lines(replay) !== lines(d)) fail('encounters remove', 'a link should leave the same rooms empty');
+    DM.rerollRoom(stub, d, rooms[2]);
+    if (rooms[0].encounter || rooms[1].encounter || d.encounters.removed.join() !== `${ka},${kb}`) fail('encounters remove', 'rerolling another room should leave removed ones empty');
+    DM.rerollRoom(stub, d, rooms[0]);
+    if (!rooms[0].encounter || d.encounters.removed.join() !== kb) fail('encounters remove', 'a removed room can be rolled again');
+    DM.rerollAllEncounters(stub, d, { ...on, chance: 'certain' });
+    if (d.encounters.removed || DM.allRooms(d).some((r) => !r.encounter)) fail('encounters remove', 'Reroll all rolls every room');
+    if (DM.decodeShare('v=6&seed=5&enc=1&encx=zz,1-1,1-1,<b>').encounters.removed.join() !== '1-1') fail('encounters remove', 'bad room keys in a link should be left out');
   }
   // loot in rooms, with a stand-in for the Loot Generator (and the real one below, when there is a copy)
   {

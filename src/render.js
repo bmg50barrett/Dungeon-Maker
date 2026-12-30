@@ -23,6 +23,11 @@
   // fills in the squares between two the pointer reported, for a hallway stroke (in edit.js)
   const walkCells = DM.walkCells;
 
+  /** The crossed swords beside the number of a room with an encounter: half their width, as a part of the number's size. */
+  const SWORDS_SIZE = 0.36;
+  /** One of the two swords, as lines in a box from -1 to 1: blade and grip, then the guard. The other is its mirror image. The legend's picture (index.html) has the same lines. */
+  const SWORD_LINES = [[-0.82, -0.9, 0.72, 0.9], [0.1, 0.7, 0.76, 0.16]];
+
   /** Size multiplier for entrance arrows: they never shrink below ~11 px per cell-unit. */
   function entranceUnit(scale) {
     return Math.max(1, 11 / scale);
@@ -267,14 +272,20 @@
       const d = this.dungeon;
       const u = entranceUnit(scale);
       // room numbers placed outside the rooms may lie beyond the edge of the map
-      const labelBoxes = this.options.labelPosition === 'outside' && this.options.showLabels ? this._outsideLabels().filter(Boolean) : [];
+      const labelBoxes = this.options.labelPosition === 'outside' && this.options.showLabels ? this._outsideLabels() : [];
       const bounds = from ? { ...from } : { x0: 0, y0: 0, x1: d.width, y1: d.height };
-      for (const o of labelBoxes) {
+      labelBoxes.forEach((o, i) => {
+        if (!o) return;
         bounds.x0 = Math.min(bounds.x0, o.x - o.w / 2);
         bounds.y0 = Math.min(bounds.y0, o.y - o.h / 2);
         bounds.x1 = Math.max(bounds.x1, o.x + o.w / 2);
         bounds.y1 = Math.max(bounds.y1, o.y + o.h / 2);
-      }
+        const l = this.model.labels[i];
+        if (!l.room.encounter) return;
+        const at = this._swordsPlace(l, o); // (they lie beside the number, no higher or lower)
+        bounds.x0 = Math.min(bounds.x0, at.x - at.r);
+        bounds.x1 = Math.max(bounds.x1, at.x + at.r);
+      });
       if (this.options.hatching) {
         bounds.x0 -= DM.HATCH_MARGIN;
         bounds.y0 -= DM.HATCH_MARGIN;
@@ -1787,25 +1798,74 @@
         const lift = ink.actualBoundingBoxAscent !== undefined ? (ink.actualBoundingBoxAscent - ink.actualBoundingBoxDescent) / 2 : size * 0.32;
         ctx.strokeText(l.text, sx, sy + lift);
         ctx.fillText(l.text, sx, sy + lift);
-        // a room with an encounter (see src/encounters.js) has a small diamond, the house mark, up to the right of its number
+        // a room with an encounter (see src/encounters.js) has two crossed swords beside its number
         if (l.room && l.room.encounter) {
-          const r = Math.max(3, size * 0.2);
-          const cx = sx + ink.width / 2 + r * 1.6;
-          const cy = sy + lift - size * 0.62;
-          ctx.beginPath();
-          ctx.moveTo(cx, cy - r);
-          ctx.lineTo(cx + r, cy);
-          ctx.lineTo(cx, cy + r);
-          ctx.lineTo(cx - r, cy);
-          ctx.closePath();
-          ctx.lineWidth = Math.max(1.5, size * 0.08);
-          ctx.stroke();
-          ctx.fillStyle = this.theme.arrow;
-          ctx.fill();
-          ctx.fillStyle = this.theme.label;
+          const at = this._swordsPlace(l, o);
+          this._drawSwords(ctx, at.x * s + tx, at.y * s + ty, at.r * s, ctx.strokeStyle);
         }
         ctx.textBaseline = 'middle';
       });
+    }
+
+    /**
+     * Where the crossed swords of an encounter go, in cells: { x, y, r }, the middle and half the width. Beside the
+     * number `l` (`o`: its place outside the room, if it has one), at the right unless the left is clearer: inside, of
+     * walls, stairs and treasure; outside, of rooms and hallways.
+     */
+    _swordsPlace(l, o) {
+      const { ctx, model } = this;
+      const { region, w, h } = model.grid;
+      ctx.save();
+      ctx.font = "600 100px Georgia, 'Times New Roman', serif"; // the font the numbers are drawn in
+      const half = ((ctx.measureText(l.text).width / 100) * l.size) / 2;
+      ctx.restore();
+      const r = l.size * SWORDS_SIZE;
+      const cx = o ? o.x : l.x;
+      const y = o ? o.y : l.y;
+      const taken = (qx, qy) => {
+        const v = qx < 0 || qy < 0 || qx >= w || qy >= h ? 0 : region[qy * w + qx];
+        if (o) return v !== 0;
+        const here = (t) => t.x === qx && t.y === qy;
+        return v !== l.room.id + 1 || model.stairs.some(here) || (l.room.treasure || []).some(here);
+      };
+      // how much of the swords' box lies on squares that are taken
+      const covered = (x) => {
+        let sum = 0;
+        for (let qy = Math.floor(y - r); qy < y + r; qy++) {
+          for (let qx = Math.floor(x - r); qx < x + r; qx++) {
+            if (taken(qx, qy)) sum += (Math.min(qx + 1, x + r) - Math.max(qx, x - r)) * (Math.min(qy + 1, y + r) - Math.max(qy, y - r));
+          }
+        }
+        return sum;
+      };
+      const off = half + l.size * 0.1 + r;
+      const right = cx + off;
+      const left = cx - off;
+      return { x: covered(left) < covered(right) - 1e-6 ? left : right, y, r };
+    }
+
+    /** Two crossed swords, points up, in a box of half-width `r` round (x, y); `halo` is a color to set them off from what is under them. */
+    _drawSwords(ctx, x, y, r, halo) {
+      ctx.save();
+      ctx.lineCap = 'butt';
+      ctx.lineJoin = 'miter';
+      ctx.beginPath();
+      for (const m of [1, -1]) {
+        for (const [x0, y0, x1, y1] of SWORD_LINES) {
+          ctx.moveTo(x + m * x0 * r, y + y0 * r);
+          ctx.lineTo(x + m * x1 * r, y + y1 * r);
+        }
+      }
+      const width = Math.max(1.2, r * 0.24);
+      if (halo) {
+        ctx.strokeStyle = halo;
+        ctx.lineWidth = width + Math.max(2, r * 0.3);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = this.theme.arrow;
+      ctx.lineWidth = width;
+      ctx.stroke();
+      ctx.restore();
     }
 
     _drawEntranceLabels() {
@@ -2247,16 +2307,7 @@
       } else if (kind === 'treasure') {
         this._drawChest(ctx, x + w / 2 - h * 0.5, y + h * 0.04, h, h * 0.92);
       } else if (kind === 'encounter') {
-        // the diamond beside a room's number
-        const r = h * 0.38;
-        ctx.beginPath();
-        ctx.moveTo(x + w / 2, y + h / 2 - r);
-        ctx.lineTo(x + w / 2 + r, y + h / 2);
-        ctx.lineTo(x + w / 2, y + h / 2 + r);
-        ctx.lineTo(x + w / 2 - r, y + h / 2);
-        ctx.closePath();
-        ctx.fillStyle = T.arrow;
-        ctx.fill();
+        this._drawSwords(ctx, x + w / 2, y + h / 2, h * 0.5);
       }
       ctx.restore();
     }
