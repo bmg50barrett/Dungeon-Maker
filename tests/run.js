@@ -2625,6 +2625,7 @@ console.log('== brand style (Duckweed’s Aeldara)');
   const printCss = css.slice(css.indexOf('@media print'));
   for (const hidden of ['.map-head', '.map-frame']) if (!printCss.includes(hidden)) fail('brand', `the print layout does not hide ${hidden}`);
   if (!printCss.includes('body > :not(.app), .stage > :not(#printImage, .print-extra) { display: none !important; }')) fail('brand', 'the print layout should hide all but the pictures (the copied-link card printed once, and an empty box pushed the map onto a second page)');
+  if (/\dvh/.test(printCss.replace(/\/\*[^]*?\*\//g, ''))) fail('brand', 'the print layout should not use vh: in Firefox it is not the height of the page, and long maps ran onto a second one');
   if (!/:root\s*\{\s*color-scheme:\s*light/.test(printCss)) fail('brand', 'the printout should be light even when the page is Dark');
 
   // the theme: Parchment or Lamplight, chosen in the top bar shared by the three tools (aeldara.js), set before the page

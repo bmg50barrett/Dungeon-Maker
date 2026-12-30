@@ -894,17 +894,18 @@ details.sources { margin-top: 16px; border-top: 1px solid var(--tint); border-bo
 @media print {
   @page { margin: 10mm; }
   :root { color-scheme: light; }
-  html, body { height: auto; background: none; }
-  .app { display: block; height: auto; }
+  /* 100% all the way down to the pictures is the height of the page. (100vh is not in Firefox: a tall map ran onto a second page) */
+  html, body { height: 100%; background: none; }
+  .app { display: block; height: 100%; }
   .panel, .map-head, .map-title, .map-frame, .map-area, .toolbar, .legend, .room-panel, .canvas-hint, #map { display: none !important; }
-  .stage { display: block; padding: 0; background: none; }
+  .stage { display: block; height: 100%; padding: 0; background: none; }
   /* nothing else takes ink or room: not the "Link has been copied" card or a dialog (outside .app), nor an empty
      box whose margin would push the picture down and its last strip onto a second page */
   body > :not(.app), .stage > :not(#printImage, .print-extra) { display: none !important; }
   #printImage:not([src]) { display: none; }
-  #printImage[src] { display: block; width: 100%; height: auto; max-height: 100vh; object-fit: contain; break-after: page; }
+  #printImage[src] { display: block; width: 100%; height: auto; max-height: 100%; object-fit: contain; break-after: page; }
   /* a dungeon of several levels: one page for each, the first in #printImage and the rest after it */
-  .print-extra { display: block; width: 100%; height: auto; max-height: 100vh; object-fit: contain; break-after: page; }
+  .print-extra { display: block; width: 100%; height: auto; max-height: 100%; object-fit: contain; break-after: page; }
   #printImage[src]:last-child, .print-extra:last-child { break-after: auto; }
   .map-bar, .level-tabs, .all-levels { display: none !important; }
 }
