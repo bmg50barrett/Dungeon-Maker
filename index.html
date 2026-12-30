@@ -413,6 +413,15 @@
             <!-- get the dungeon out of the app: a link, a picture, the data, or paper -->
             <section class="export">
               <h3>Share &amp; export</h3>
+              <div class="field toggle-field">
+                <label class="switch" for="playerVersion">
+                  <span class="switch-title">Player version<button type="button" class="info" aria-controls="playerVersionHint" aria-expanded="false" aria-label="About Player version">i</button></span>
+                  <input type="checkbox" id="playerVersion" role="switch" autocomplete="off" aria-describedby="playerVersionHint">
+                  <span class="track" aria-hidden="true"><span class="thumb"></span></span>
+                  <span class="switch-state" id="playerVersionState" aria-hidden="true">Off</span>
+                </label>
+                <p class="info-tip" role="tooltip" id="playerVersionHint">On: the link, picture, data and printout leave out treasure, secrets and encounters. Secret doors look like wall, and locked doors like any door. Room names stay. The map on this page does not change.</p>
+              </div>
               <div class="export-buttons">
                 <button type="button" id="copyLink" title="Copy a link that opens this exact dungeon, with its settings and colors">Copy link</button>
                 <button type="button" id="downloadPng" title="Save the map as a picture">Picture (PNG)</button>

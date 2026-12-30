@@ -313,6 +313,34 @@
     return `dungeon-${safe || 'map'}.${extension}`;
   }
 
+  /**
+   * A copy of the dungeon that is safe to show the players: no treasure, secrets or encounters, a secret door is only wall
+   * (nothing in the copy says it is there), and a locked door is an ordinary door. The dungeon itself is not touched.
+   */
+  function playerVersion(dungeon) {
+    const d = JSON.parse(JSON.stringify(dungeon));
+    delete d.encounters;
+    for (const floor of [d, ...(d.floors || [])]) {
+      delete floor.encounters;
+      for (const room of floor.rooms) {
+        delete room.treasure;
+        delete room.encounter;
+      }
+      floor.connections = floor.connections.filter((c) => {
+        const had = c.openings.length;
+        c.openings = c.openings.filter((o) => o.style !== 'secret');
+        for (const o of c.openings) if (o.style === 'locked') o.style = 'door';
+        return c.openings.length > 0 || had === 0;
+      });
+    }
+    return d;
+  }
+
+  /** How many secret doors the dungeon has, on every level. */
+  function secretDoors(dungeon) {
+    return [dungeon, ...(dungeon.floors || [])].flatMap((f) => f.connections.flatMap((c) => c.openings)).filter((o) => o.style === 'secret').length;
+  }
+
   /** The dungeon as JSON text, with each part (rooms, halls, ...) on its own line. */
   function dungeonJson(dungeon) {
     const lines = Object.keys(dungeon).map((key) => `  ${JSON.stringify(key)}: ${JSON.stringify(dungeon[key])}`);
@@ -336,6 +364,8 @@
   DM.encodeKept = encodeKept;
   DM.decodeKept = decodeKept;
   DM.exportFileName = exportFileName;
+  DM.playerVersion = playerVersion;
+  DM.secretDoors = secretDoors;
   DM.dungeonJson = dungeonJson;
   DM.exportCaption = exportCaption;
 })();

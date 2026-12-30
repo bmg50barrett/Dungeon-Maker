@@ -5395,7 +5395,32 @@ console.log('Treasure');
     if (DM.cleanSecretText('x'.repeat(1999) + '\ud83d\udd11').length !== 1999) bad('a cut character is left at the end of a long text');
     if (DM.decodeShare('seed=1&sec=1-1-1~perception~x&sec=zzz').treasure.length) bad('nonsense in a link gives a secret');
   }
-  console.log('  settings, placing, moving with rooms and map, joins, links, note');
+  // the player version gives nothing away, on any level, and leaves the dungeon alone
+  {
+    const p = built();
+    const v1 = DM.floorView(p, 1);
+    const v2 = DM.floorView(p, 2);
+    DM.addSecret(v1, ...free(v1, v1.rooms[2]), { text: 'hush' });
+    DM.addTreasure(v2, ...free(v2, v2.rooms[1]), full, 'hid', { skill: 'survival', dc: 12 });
+    DM.applyTreasureSpots(L, p);
+    p.encounters = { settings: {} };
+    p.rooms[0].encounter = { code: 'boo' };
+    p.floors[0].rooms[0].encounter = { code: 'boo' };
+    const doors = [p, p.floors[0]].map((f) => f.connections.flatMap((c) => c.openings));
+    doors[0][0].style = 'secret';
+    doors[1][0].style = 'secret';
+    doors[1][1].style = 'locked';
+    const was = JSON.stringify(p);
+    const out = DM.playerVersion(p);
+    const text = JSON.stringify(out);
+    if (/"treasure":|encounter|secret|locked|hush|survival/.test(text)) bad('the player version gives something away');
+    if (JSON.stringify(p) !== was) bad('making the player version changed the dungeon');
+    if (DM.secretDoors(p) !== 2 || DM.secretDoors(out) !== 0) bad('secret doors are not counted on every level');
+    const left = [out, out.floors[0]].map((f) => f.connections.flatMap((c) => c.openings).length);
+    if (left[0] !== doors[0].length - 1 || left[1] !== doors[1].length - 1) bad('the player version loses more than the secret doors');
+    if (out.rooms.length !== p.rooms.length || out.halls.length !== p.halls.length) bad('the player version loses rooms or hallways');
+  }
+  console.log('  settings, placing, moving with rooms and map, joins, links, note, player version');
 }
 
 console.log(failures === 0 ? '\nALL CHECKS PASSED' : `\n${failures} FAILURE(S)`);

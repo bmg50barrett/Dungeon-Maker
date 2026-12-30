@@ -597,6 +597,10 @@ At the bottom of the Export column (Share & export). All of it is made in the pa
   tests keep a set of real links (`tests/pinned-links.json`) with a fingerprint of the dungeon each one built when it was
   pinned, and fail if any of them builds something else. The version 1 set was written and fingerprinted by the page as it
   was before versions. Edits made by hand are not in a link either (see *Remembered settings*).
+- **Player version** (a switch, off at each visit) makes everything below, and **Copy link**, safe to give the players:
+  treasure, secrets and encounters are left out, a secret door is only wall and a locked door an ordinary one
+  (`DM.playerVersion`). Room names stay. Files get `-player` in their name, and the map on the page does not change. A link
+  cannot hold a secret door, so with one on the map no player link is copied, and the status line says to use the picture.
 - **Picture (PNG)** saves the whole map, not just the part on screen, as `dungeon-<seed>.png`.
   It is drawn bigger than the screen (about 4000 pixels on the long side, but never less
   than 8 pixels a square, so a very large dungeon gives a larger file) so it stays sharp

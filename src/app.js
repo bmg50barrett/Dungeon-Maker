@@ -2310,6 +2310,12 @@
   }
   // the switch for the legend on the picture and printout (it changes nothing on the map)
   $('exportLegend').addEventListener('change', () => showSwitchState('exportLegend'));
+  // the switch for the player version: what goes out leaves out what players should not see (the map on the page keeps it all)
+  $('playerVersion').addEventListener('change', () => {
+    showSwitchState('playerVersion');
+    $('shareUrl').hidden = true; // (a link shown there to copy by hand was made with the switch the other way)
+    setExportStatus('');
+  });
   $('zoomIn').addEventListener('click', () => renderer.zoomBy(1.4));
   $('zoomOut').addEventListener('click', () => renderer.zoomBy(1 / 1.4));
   $('fit').addEventListener('click', () => renderer.fit());
@@ -2368,6 +2374,13 @@
     return Array.from({ length: n }, (_, i) => i + 1);
   }
 
+  /** Is the Player version switch on? Then the link, the picture, the data and the printout are all made for the players. */
+  const forPlayers = () => $('playerVersion').checked;
+  /** The dungeon as it goes out: the one on the page, or its player version. */
+  const dungeonToExport = () => (forPlayers() ? DM.playerVersion(DM.current) : DM.current);
+  /** The file name of what goes out, such as "dungeon-482910337-player.png". */
+  const exportName = (extension) => DM.exportFileName(DM.current, extension).replace(/\.(\w+)$/, forPlayers() ? '-player.$1' : '.$1');
+
   function levelCaption(n) {
     const d = DM.current;
     const levels = DM.levelCount(d);
@@ -2376,8 +2389,8 @@
 
   /** A picture of the whole of each level asked for (not just what is on screen), a canvas each; `size` is the longer side, in px. */
   function pictureCanvases(size) {
-    const d = DM.current;
-    if (!d) return [];
+    if (!DM.current) return [];
+    const d = dungeonToExport();
     const legend = $('exportLegend').checked;
     return levelsToDraw().map((n) => renderer.imageOf(DM.floorView(d, n), { legend, caption: levelCaption(n), size }));
   }
@@ -2424,7 +2437,7 @@
     await pause(30); // let that show before the picture is drawn
     const blob = await pictureBlob();
     if (!blob) return setExportStatus(NO_PICTURE);
-    let name = DM.exportFileName(DM.current, 'png');
+    let name = exportName('png');
     const drawn = levelsToDraw();
     if (DM.levelCount(DM.current) > 1 && drawn.length === 1) name = name.replace(/\.png$/, `-level${drawn[0]}.png`);
     download(blob, name);
@@ -2433,8 +2446,8 @@
 
   function downloadData() {
     if (!DM.current) return setExportStatus(NO_DUNGEON);
-    const name = DM.exportFileName(DM.current, 'json');
-    download(new Blob([DM.dungeonJson(DM.current)], { type: 'application/json' }), name);
+    const name = exportName('json');
+    download(new Blob([DM.dungeonJson(dungeonToExport())], { type: 'application/json' }), name);
     setExportStatus(`Saved ${name}`);
   }
 
@@ -2448,14 +2461,23 @@
 
   /** The link for the dungeon on show: its inputs (with the seed it really used) and how it is drawn. */
   function shareLink() {
-    const text = DM.encodeShare({ params: DM.current.params, display: currentDisplay(), encounters: DM.current.encounters, treasure: linkTreasure().spots });
+    const contents = forPlayers() ? {} : { encounters: DM.current.encounters, treasure: linkTreasure().spots };
+    const text = DM.encodeShare({ params: DM.current.params, display: currentDisplay(), ...contents });
     return `${location.href.split('#')[0]}#${text}`;
   }
 
   async function copyLink() {
     if (!DM.current) return setExportStatus(NO_DUNGEON);
-    const url = shareLink();
     const field = $('shareUrl');
+    const players = forPlayers();
+    // a link rebuilds the doors the generator made, so to the players it would show each secret door as a door
+    const secret = players ? DM.secretDoors(DM.current) : 0;
+    if (secret > 0) {
+      field.hidden = true;
+      setExportStatus(`No link was copied: it would show your ${secret === 1 ? 'secret door as an ordinary door' : `${secret} secret doors as ordinary doors`}. Give the players the picture or the printout instead.`);
+      return false;
+    }
+    const url = shareLink();
     field.value = url;
     let copied = false;
     try {
@@ -2476,8 +2498,9 @@
     // a link holds the settings, not the edits: the dungeon it rebuilds has the doors the generator made
     const edited = DM.withoutTreasure(DM.editState(DM.current)) !== DM.withoutTreasure(editsAsBuilt);
     const { left } = linkTreasure();
-    const lost = left ? ` Treasure and secrets in rooms you changed are not in it (${left}).` : '';
-    const copiedText = edited ? `Link copied. It brings back this dungeon without your edits to its doors and hallways, or the room names you typed: save the picture or the data to keep those.${lost}` : 'Link copied. Opening it brings back this dungeon.';
+    const lost = left && !players ? ` Treasure and secrets in rooms you changed are not in it (${left}).` : '';
+    const made = players ? 'Player link copied, without treasure, secrets and encounters.' : 'Link copied.';
+    const copiedText = edited ? `${made} It brings back this dungeon without your edits to its doors and hallways, or the room names you typed: save the picture or the data to keep those.${lost}` : `${made} Opening it brings back this ${players ? 'map' : 'dungeon'}.`;
     setExportStatus(copied ? copiedText : 'Copy the link from the box above.');
     return copied;
   }
@@ -2561,6 +2584,7 @@
   /** "Link has been copied to the clipboard" in the middle of the page, fading away over four seconds. */
   function showShareToast() {
     const toast = $('shareToast');
+    toast.textContent = forPlayers() ? 'Player link has been copied to the clipboard' : 'Link has been copied to the clipboard';
     toast.classList.remove('fading');
     toast.hidden = false;
     void toast.offsetWidth; // restart the fade when Share is pressed again before it ends
@@ -2714,6 +2738,8 @@
       showEncounterSettings();
       $('exportLegend').checked = true;
       showSwitchState('exportLegend');
+      $('playerVersion').checked = false;
+      showSwitchState('playerVersion');
       try {
         localStorage.removeItem(SETTINGS_KEY);
       } catch (err) {
