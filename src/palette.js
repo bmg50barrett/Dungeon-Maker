@@ -99,7 +99,8 @@
         { name: 'Bone', hex: '#efe4cb' },
       ],
       // walls, room numbers, the lines that tie an outside number to its wall, and the scale bar
-      derive: (hex) => ({ wall: hex, label: hex }),
+      // (`outside`: what is drawn off the floors, such as the hatching; only on paper can it differ, see paperTheme)
+      derive: (hex) => ({ wall: hex, label: hex, outside: hex }),
     },
     {
       id: 'grid',
@@ -190,6 +191,20 @@
     return theme;
   }
 
+  /** How strongly a colour stands out on white paper: 1 (not at all) to 21 (black). */
+  function contrastOnWhite(hex) {
+    const [r, g, b] = toRgb(hex).map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+    return 1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05);
+  }
+
+  /**
+   * The theme for the printout: nothing behind the dungeon but the paper. The floors keep their colours. Lines too
+   * pale to see on white are drawn in ink where they lie off the floors.
+   */
+  function paperTheme(theme) {
+    return { ...theme, background: '#ffffff', gridFaint: null, outside: contrastOnWhite(theme.wall) < 3 ? '#2a211b' : theme.wall };
+  }
+
   /**
    * The theme as CSS custom properties, so the legend and the page behind the map follow the
    * colours. Returns { '--map-bg': '#f4ecd9', ... }.
@@ -211,6 +226,7 @@
   DM.COLOR_CATEGORIES = CATEGORIES;
   DM.defaultColors = defaultColors;
   DM.themeColors = themeColors;
+  DM.paperTheme = paperTheme;
   DM.isThemeColors = isThemeColors;
   DM.themeFrom = themeFrom;
   DM.themeCssVars = themeCssVars;

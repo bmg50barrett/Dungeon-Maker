@@ -888,7 +888,7 @@ details.sources { margin-top: 16px; border-top: 1px solid var(--tint); border-bo
 
 /* ---- printing -------------------------------------------------------------- */
 /* the Print button puts a picture of the whole map in #printImage; that is all that is printed,
-   drawn in the map's own colors whichever theme the page is in */
+   drawn in the map's own colors, with only the paper behind the dungeon (DM.paperTheme) */
 @media print {
   @page { margin: 10mm; }
   :root { color-scheme: light; }

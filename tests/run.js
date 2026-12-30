@@ -876,14 +876,23 @@ console.log('== colors');
   const base = DM.themeFrom(DM.defaultColors());
 
   // the map's default colors are Duckweed's Aeldara's parchment look: white rooms (#ffffff) and clay hallways (#e2d2ae) on the ivory page of the frames,
-  // gold doors (#b0843a) and wine entrances (#6b1f1a). The PNG and the printout are drawn from the same theme, so they match.
+  // gold doors (#b0843a) and wine entrances (#6b1f1a). The PNG is drawn from the same theme, so it matches;
+  // the printout too, but on bare paper (paperTheme, below).
   const original = {
     background: '#fbf7ec', gridFaint: 'rgba(168, 146, 118, 0.10)', gridFloor: 'rgba(168, 146, 118, 0.38)', roomFloor: '#ffffff', hallFloor: '#e2d2ae',
     wall: '#2a211b', doorFill: '#b0843a', doorStroke: '#312510', entranceFill: '#864743', entranceStroke: '#1b0807', arrow: '#6b1f1a',
-    stairsTint: 'rgba(107, 31, 26, 0.10)', label: '#2a211b', labelHalo: 'rgba(255, 255, 255, 0.85)',
+    stairsTint: 'rgba(107, 31, 26, 0.10)', label: '#2a211b', labelHalo: 'rgba(255, 255, 255, 0.85)', outside: '#2a211b',
   };
   for (const [key, want] of Object.entries(original)) if (!base[key] || !same(base[key], want)) fail('colors', `default ${key} is ${base[key]}, the brand's parchment map uses ${want}`);
   for (const key of Object.keys(base)) if (!(key in original)) fail('colors', `theme has ${key}, which the renderer did not have before`);
+  // printed: white behind the dungeon in either theme, the floors as they are, and pale lines in ink where they lie on the paper
+  for (const name of ['parchment', 'dark']) {
+    const screen = DM.themeFrom(DM.themeColors(name));
+    const paper = DM.paperTheme(screen);
+    if (paper.background !== '#ffffff' || paper.gridFaint) fail('colors', `${name}: the printout has something behind the dungeon`);
+    if (paper.outside !== '#2a211b') fail('colors', `${name}: lines on the paper are printed in ${paper.outside}, not ink`);
+    for (const key of ['roomFloor', 'hallFloor', 'wall', 'label', 'arrow']) if (paper[key] !== screen[key]) fail('colors', `${name}: the printout changes ${key}`);
+  }
   // the ready-made colors are all the brand's own: paper, ink, wine and gold, and the tints between them
   const brand = new Set(['#f4ecd9', '#ffffff', '#e9dcbf', '#1a1614', '#fbf7ec', '#efe4cb', '#3d2d22', '#e2d2ae', '#d4c3a3', '#30261f', '#2a211b', '#000000', '#5b4a3a', '#a89276', '#7d6a55', '#c2b29a', '#b0843a', '#80602a', '#6b1f1a', '#b5503f', '#d98f80']);
   for (const cat of cats) for (const p of cat.presets) if (!brand.has(p.hex)) fail('colors', `${cat.id}/${p.name} is ${p.hex}, which is not one of the brand's colors`);

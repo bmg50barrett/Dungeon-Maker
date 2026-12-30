@@ -1135,7 +1135,7 @@
       const vy1 = Math.ceil((ch - view.ty) / s) + 1;
 
       // faint graph paper across the whole map area
-      if (this.options.showGrid && s >= 8) {
+      if (this.options.showGrid && s >= 8 && this.theme.gridFaint) {
         ctx.strokeStyle = this.theme.gridFaint;
         ctx.lineWidth = px;
         ctx.beginPath();
@@ -1152,7 +1152,7 @@
 
       // hatched edges, under the floors, which cover what runs in beneath them (zoomed far out they would only be a blur)
       if (this.options.hatching && s >= 2.5) {
-        ctx.strokeStyle = this.theme.wall;
+        ctx.strokeStyle = this.theme.outside;
         ctx.lineWidth = 0.04;
         ctx.lineCap = 'round';
         for (const b of this._hatching()) if (b.x1 >= vx0 && b.x0 <= vx1 && b.y1 >= vy0 && b.y0 <= vy1) ctx.stroke(b.path);
@@ -1192,6 +1192,15 @@
       ctx.lineWidth = Math.min(Math.max(s * 0.13, 1.6), 7) * px;
       ctx.lineCap = this.options.caveWalls ? 'round' : 'square';
       ctx.lineJoin = this.options.caveWalls ? 'round' : 'miter';
+      if (this.theme.outside !== this.theme.wall) {
+        // pale walls on white paper: an edge of ink, so the outline of the dungeon shows
+        const width = ctx.lineWidth;
+        ctx.strokeStyle = this.theme.outside;
+        ctx.lineWidth = width * 1.7;
+        ctx.stroke(shape.wallPath);
+        ctx.strokeStyle = this.theme.wall;
+        ctx.lineWidth = width;
+      }
       ctx.stroke(shape.wallPath);
 
       this._drawDoors(model.doors, s);
@@ -1757,7 +1766,7 @@
         if (sx < -20 || sy < -20 || sx > this.canvas.clientWidth + 20 || sy > this.canvas.clientHeight + 20) return;
         if (o && o.leader) {
           // a number set a little way off is joined to its wall by a thin line
-          ctx.strokeStyle = this.theme.wall;
+          ctx.strokeStyle = this.theme.outside;
           ctx.globalAlpha = 0.55;
           ctx.lineWidth = this._ui || 1;
           ctx.beginPath();
@@ -1768,7 +1777,9 @@
         }
         ctx.font = `600 ${size}px Georgia, 'Times New Roman', serif`;
         ctx.lineWidth = Math.max(2, size * 0.18);
-        ctx.strokeStyle = this.theme.labelHalo;
+        const pale = o && this.theme.outside !== this.theme.wall; // (a number off the floors, on white paper)
+        ctx.strokeStyle = pale ? this.theme.background : this.theme.labelHalo;
+        ctx.fillStyle = pale ? this.theme.outside : this.theme.label;
         // centred on the square by the ink of the number itself: the middle of the line of text is not the middle of
         // the digits (Georgia's figures hang below the line), so the number would sit low or high in the square
         ctx.textBaseline = 'alphabetic';
@@ -1828,8 +1839,8 @@
       const size = 11 * ui;
       ctx.save();
       ctx.font = `${size}px system-ui, sans-serif`;
-      ctx.fillStyle = this.theme.label;
-      ctx.strokeStyle = this.theme.label;
+      ctx.fillStyle = this.theme.outside;
+      ctx.strokeStyle = this.theme.outside;
       ctx.lineWidth = Math.max(1, ui * 0.8);
       const need = ctx.measureText('000').width * 1.2;
       const step = [1, 2, 5, 10, 20].find((n) => n * s >= need) || 50;
@@ -1895,10 +1906,19 @@
     /**
      * Draw the whole map, as it looks now (colors, grid, room numbers, label position), on a new
      * canvas made for printing or sharing. With `legend`, a strip under the map gives `caption`,
-     * a scale bar and a key to the colors. Returns the canvas, or null if there is no dungeon yet.
+     * a scale bar and a key to the colors. With `paper`, nothing is behind the dungeon but white (for printing). Returns the canvas, or null if there is no dungeon yet.
      */
-    exportImage({ legend = true, caption = '', size = 3920 } = {}) {
+    exportImage({ legend = true, caption = '', size = 3920, paper = false } = {}) {
       if (!this.dungeon || !this.model) return null;
+      if (paper) {
+        const theme = this.theme;
+        try {
+          this.theme = DM.paperTheme(theme);
+          return this.exportImage({ legend, caption, size });
+        } finally {
+          this.theme = theme;
+        }
+      }
       const MARGIN = 40; // px of paper round the map
       const MIN_WIDTH = 900; // so the strip under the map always has room for its details
       // as many pixels per cell as keep the longer side near 4000 px, but between 8 and 48
@@ -2036,7 +2056,7 @@
         ctx.font = font;
         // a thin rule between the map and the strip
         ctx.globalAlpha = 0.35;
-        ctx.strokeStyle = T.wall;
+        ctx.strokeStyle = T.outside;
         ctx.lineWidth = ui;
         ctx.beginPath();
         ctx.moveTo(margin, top);
@@ -2045,12 +2065,12 @@
         ctx.globalAlpha = 1;
 
         const capY = top + padTop + captionH / 2;
-        ctx.fillStyle = T.label;
+        ctx.fillStyle = T.outside;
         ctx.fillText(caption, margin, capY);
         const label = `${cells * 5} ft`;
         const barLen = cells * s;
         const barX = W - margin - scratch.measureText(label).width - gap - barLen;
-        ctx.strokeStyle = T.wall;
+        ctx.strokeStyle = T.outside;
         ctx.lineWidth = 2 * ui;
         ctx.lineCap = 'butt';
         ctx.beginPath();
@@ -2064,21 +2084,21 @@
         for (const it of placed) {
           const y = top + padTop + captionH + padBetween + it.row * rowH + rowH / 2;
           this._drawSwatch(ctx, it.kind, it.x, y - swH / 2, swW, swH, ui);
-          ctx.fillStyle = T.label;
+          ctx.fillStyle = T.outside;
           ctx.fillText(it.text, it.x + swW + gap, y);
         }
 
         if (entries.length > 0) {
           const keyTop = top + padTop + captionH + padBetween + (row + 1) * rowH + 14 * ui;
           ctx.globalAlpha = 0.35;
-          ctx.strokeStyle = T.wall;
+          ctx.strokeStyle = T.outside;
           ctx.lineWidth = ui;
           ctx.beginPath();
           ctx.moveTo(margin, keyTop - 7 * ui);
           ctx.lineTo(W - margin, keyTop - 7 * ui);
           ctx.stroke();
           ctx.globalAlpha = 1;
-          ctx.fillStyle = T.label;
+          ctx.fillStyle = T.outside;
           ctx.font = `700 ${font}`;
           ctx.fillText('Rooms', margin, keyTop + keyHeader / 2 - 2 * ui);
           ctx.font = font;
@@ -2100,7 +2120,7 @@
       ctx.lineWidth = ui;
       const outline = (rx, ry, rw, rh) => {
         ctx.globalAlpha = 0.5;
-        ctx.strokeStyle = T.wall;
+        ctx.strokeStyle = T.outside;
         ctx.strokeRect(rx, ry, rw, rh);
         ctx.globalAlpha = 1;
       };

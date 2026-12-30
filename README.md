@@ -30,7 +30,8 @@ colors of its own.
 - **The map follows the theme** while its colors are one theme's ready-made set: Parchment's usual colors, or
   Lamplight's Night background, Umber rooms, Soot hallways, Bone lines, Tobacco grid, Gold doors and Rust entrances
   (`DM.themeColors`). Pick any color yourself under Colors and the map keeps your colors in both themes; Reset
-  colors goes back to the theme's set. The picture on screen, the PNG and the printout always match.
+  colors goes back to the theme's set. The PNG matches the picture on screen; the printout does too, but
+  leaves out the background round the dungeon.
 - **Type**: IM Fell English SC for the title, column headings and the main buttons; Crimson Pro for everything
   else; IM Fell English italic for hint lines. The fonts are files in `fonts/` (Latin letters only; anything else
   falls back to Georgia). They are open fonts (SIL Open Font License); each license is beside its font.
@@ -608,7 +609,8 @@ At the bottom of the Export column (Share & export). All of it is made in the pa
   the map shows the seed, room count and size, a scale bar and a key to the symbols that
   dungeon actually has.
 - **Data (JSON)** saves the dungeon as data (see the model below) for other programs.
-- **Print** prints the map on one page, with the same picture (and the same legend switch).
+- **Print** prints the map on one page, with the same picture (and the same legend switch), but no background round
+  the dungeon: only the paper. Lines too pale to see on white (Lamplight's) are printed in dark ink there.
   Ctrl+P and the browser's own Print menu print the map too, but the picture is made at
   the last moment there, so the Print button is the more dependable way.
 

@@ -2392,12 +2392,12 @@
     return levels === 1 ? DM.exportCaption(d) : `Level ${n} of ${levels} · ${DM.exportCaption(DM.floorView(d, n))}`;
   }
 
-  /** A picture of the whole of each level asked for (not just what is on screen), a canvas each; `size` is the longer side, in px. */
-  function pictureCanvases(size) {
+  /** A picture of the whole of each level asked for (not just what is on screen), a canvas each; `size` is the longer side, in px; `paper` leaves out the background, for printing. */
+  function pictureCanvases(size, paper = false) {
     if (!DM.current) return [];
     const d = dungeonToExport();
     const legend = $('exportLegend').checked;
-    return levelsToDraw().map((n) => renderer.imageOf(DM.floorView(d, n), { legend, caption: levelCaption(n), size }));
+    return levelsToDraw().map((n) => renderer.imageOf(DM.floorView(d, n), { legend, caption: levelCaption(n), size, paper }));
   }
 
   /** The pictures one above the other, in one canvas (one picture of a dungeon of several levels). */
@@ -2548,7 +2548,7 @@
     if (!DM.current) return setExportStatus(NO_DUNGEON);
     setExportStatus('Getting the page ready…');
     await pause(30);
-    const list = pictureCanvases(levelsToDraw().length === 1 ? 3920 : 2400);
+    const list = pictureCanvases(levelsToDraw().length === 1 ? 3920 : 2400, true);
     const blobs = list.length === 0 || list.some((c) => !c) ? [] : await Promise.all(list.map((c) => new Promise((resolve) => c.toBlob(resolve, 'image/png'))));
     if (blobs.length === 0 || blobs.some((b) => !b)) return setExportStatus(NO_PICTURE);
     clearPrintImage();
@@ -2567,7 +2567,7 @@
   // Ctrl+P and the browser's own Print menu skip the button: make the pictures right then
   window.addEventListener('beforeprint', () => {
     if (!$('printImage').getAttribute('src') && DM.current) {
-      const list = pictureCanvases(levelsToDraw().length === 1 ? 3920 : 2400);
+      const list = pictureCanvases(levelsToDraw().length === 1 ? 3920 : 2400, true);
       if (list.length > 0 && list.every((c) => c)) setPrintImages(list.map((c) => c.toDataURL('image/png')));
     }
   });
