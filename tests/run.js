@@ -940,14 +940,68 @@ console.log('== colors');
   console.log('  done');
 }
 
+console.log('== hatched edges');
+{
+  require('../src/hatch.js');
+  const fs = require('fs');
+  const path = require('path');
+  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  if (!(html.indexOf('src/hatch.js') > 0 && html.indexOf('src/hatch.js') < html.indexOf('src/render.js'))) fail('hatch', 'hatch.js must be loaded before render.js');
+  const inputs = { roomCount: 14, avgRoomSize: 25, sizeVariance: 40, entrances: 3, connectionType: 'hall' };
+  for (const extra of [{}, { building: true, footprint: 'courtyard', circulation: 'mix' }, { spacing: 'spaced', layout: 'ring' }, { levels: 2 }]) {
+    for (const seed of ['h1', 'h2', 'h3']) {
+      const made = DM.generateDungeon({ ...inputs, ...extra, seed });
+      for (let level = 1; level <= DM.levelCount(made); level++) {
+        const d = DM.floorView(made, level);
+        const before = JSON.stringify(d);
+        const strokes = DM.hatchStrokes(d);
+        const id = `${JSON.stringify(extra)} ${seed} level ${level}`;
+        if (JSON.stringify(d) !== before) fail('hatch', `${id}: the dungeon was changed`);
+        if (JSON.stringify(DM.hatchStrokes(d)) !== JSON.stringify(strokes)) fail('hatch', `${id}: the same map has other strokes the second time`);
+        const cells = [...d.rooms, ...d.halls].flatMap((r) => r.cells);
+        const floor = new Set(cells.map(([x, y]) => `${x},${y}`));
+        // the middles of the strokes, by the square they are in
+        const inSquare = new Map();
+        for (const [x0, y0, x1, y1] of strokes) {
+          if (![x0, y0, x1, y1].every(Number.isFinite)) fail('hatch', `${id}: a stroke has no place`);
+          for (const [x, y] of [[x0, y0], [x1, y1]]) {
+            if (!cells.some(([cx, cy]) => Math.hypot(Math.max(cx - x, 0, x - cx - 1), Math.max(cy - y, 0, y - cy - 1)) <= DM.HATCH_MARGIN)) fail('hatch', `${id}: a stroke at ${x}, ${y} is further out than the view makes room for`);
+          }
+          const key = `${Math.floor((x0 + x1) / 2)},${Math.floor((y0 + y1) / 2)}`;
+          inSquare.set(key, (inSquare.get(key) || 0) + 1);
+        }
+        // every square of rock beside a floor has strokes, but for the way in to an entrance, which has none on its middle line
+        const { DX, DY } = DM.DIRS;
+        const doors = d.entrances.filter((e) => e.kind !== 'stairs');
+        const wayIn = (x, y) => doors.some((e) => (x - e.x) * DX[e.d] + (y - e.y) * DY[e.d] > 0 && Math.abs((x - e.x) * DY[e.d]) + Math.abs((y - e.y) * DX[e.d]) <= 1);
+        for (const [cx, cy] of cells) {
+          for (let k = 0; k < 4; k++) {
+            const x = cx + DX[k];
+            const y = cy + DY[k];
+            if (!floor.has(`${x},${y}`) && !wayIn(x, y) && !inSquare.get(`${x},${y}`)) fail('hatch', `${id}: the rock at ${x}, ${y} beside a floor is bare`);
+          }
+        }
+        for (const e of doors) {
+          for (const [x0, y0, x1, y1] of strokes) {
+            const x = (x0 + x1) / 2 - e.x - 0.5;
+            const y = (y0 + y1) / 2 - e.y - 0.5;
+            if (x * DX[e.d] + y * DY[e.d] > 0.5 && Math.abs(x * DY[e.d]) + Math.abs(y * DX[e.d]) < 0.5) fail('hatch', `${id}: a stroke lies in the way of entrance ${e.label}`);
+          }
+        }
+      }
+    }
+  }
+  console.log('  done');
+}
+
 console.log('== share and export');
 {
   const fs = require('fs');
   const path = require('path');
   const read = (...p) => fs.readFileSync(path.join(__dirname, '..', ...p), 'utf8');
-  const usual = { labelPosition: 'inside', showGrid: true, showLabels: true, colors: DM.defaultColors() };
+  const usual = { labelPosition: 'inside', showGrid: true, showLabels: true, hatching: false, colors: DM.defaultColors() };
   // a look that differs from the usual in every way a link can carry
-  const odd = { labelPosition: 'outside', showGrid: false, showLabels: false, colors: Object.fromEntries(DM.COLOR_CATEGORIES.map((c) => [c.id, c.presets[1].hex])) };
+  const odd = { labelPosition: 'outside', showGrid: false, showLabels: false, hatching: true, colors: Object.fromEntries(DM.COLOR_CATEGORIES.map((c) => [c.id, c.presets[1].hex])) };
 
   // a link brings back the very same dungeon: from the inputs the dungeon was really built with (a blank seed box included)
   const samples = [
@@ -986,7 +1040,7 @@ console.log('== share and export');
         const got = dun.params.building ? DM.validateParams({ ...DM.formDefaults(), ...link.form }).params : { doubleDoors: DM.DEFAULT_DOUBLE_DOORS, ...DM.formDefaults(), ...link.form };
         if (JSON.stringify(Object.entries(got).sort()) !== JSON.stringify(Object.entries(want).sort())) fail('share', `sample ${i}: the link gave back other inputs: ${JSON.stringify(link.form)}`);
         for (const [k, v] of Object.entries(link.form)) if (k !== 'seed' && JSON.stringify(v) === JSON.stringify(DM.FORM_DEFAULTS[k])) fail('share', `sample ${i}: the link names ${k}, which has its usual value`);
-        const gotLook = { labelPosition: link.display.labelPosition || 'inside', showGrid: link.display.showGrid !== false, showLabels: link.display.showLabels !== false, colors: { ...DM.defaultColors(), ...link.display.colors } };
+        const gotLook = { labelPosition: link.display.labelPosition || 'inside', showGrid: link.display.showGrid !== false, showLabels: link.display.showLabels !== false, hatching: link.display.hatching === true, colors: { ...DM.defaultColors(), ...link.display.colors } };
         if (JSON.stringify(gotLook) !== JSON.stringify(look)) fail('share', `sample ${i}: the look did not survive: ${JSON.stringify(gotLook)}`);
       }
     }
@@ -1007,9 +1061,9 @@ console.log('== share and export');
     if (DM.encodeShare({ params: { roomCount: '12', avgRoomSize: '30', entrances: '2' } }) !== `v=${DM.LINK_VERSION}&ent=2`) fail('share', 'typed text with the usual value should be left out');
   }
   const plain = DM.encodeShare({ params: DM.generateDungeon(samples[0]).params, display: usual });
-  if (/label=|grid=|nums=|color\./.test(plain)) fail('share', `the usual look should add nothing to a link: ${plain}`);
+  if (/label=|grid=|nums=|hatch=|color\./.test(plain)) fail('share', `the usual look should add nothing to a link: ${plain}`);
   const fancy = DM.encodeShare({ params: DM.generateDungeon(samples[0]).params, display: odd });
-  for (const want of ['label=outside', 'grid=0', 'nums=0', ...DM.COLOR_CATEGORIES.map((c) => `color.${c.id}=${odd.colors[c.id].slice(1)}`)]) if (!fancy.includes(want)) fail('share', `the link lacks ${want}`);
+  for (const want of ['label=outside', 'grid=0', 'nums=0', 'hatch=1', ...DM.COLOR_CATEGORIES.map((c) => `color.${c.id}=${odd.colors[c.id].slice(1)}`)]) if (!fancy.includes(want)) fail('share', `the link lacks ${want}`);
   if (DM.encodeShare({ params: samples[0], display: { colors: { rooms: 'red', nonsense: '#ffffff', doors: '#FFAA00' } } }).match(/color\.[a-z]+=[^&]*/g).join() !== 'color.doors=ffaa00') fail('share', 'only real colors of real categories belong in a link');
 
   // the names of the keys are the format: a link written with them must keep decoding (a leading "v=1", from the first links, is ignored)
@@ -1051,7 +1105,7 @@ console.log('== share and export');
     'size=0', 'size=1000', 'minw=31', 'minl=0', 'var=101', 'ent=0', 'ent=11', 'rand=101',
     'conn=teleport', 'conn=', 'doors=sometimes', 'spacing=roomy', 'spacing=', 'spacing=Normal', 'spacing=normal,spaced', 'spacing=0', 'halls=loop', 'halls=short,loop', 'shapes=hexagon', 'shapes=rect,hexagon', 'shapes=', 'shapes=,,',
     'edge=2', 'edge=true', 'seed=', 'seed=%20%20', `seed=${'x'.repeat(101)}`,
-    'label=sideways', 'label=', 'grid=2', 'grid=off', 'nums=yes', 'color.rooms=red', 'color.rooms=fff', 'color.rooms=%23ffffff', 'color.rooms=gggggg', 'color.rooms=ffffffff', 'color.nonsense=ffffff', 'color.=ffffff',
+    'label=sideways', 'label=', 'grid=2', 'grid=off', 'nums=yes', 'hatch=0', 'hatch=yes', 'color.rooms=red', 'color.rooms=fff', 'color.rooms=%23ffffff', 'color.rooms=gggggg', 'color.rooms=ffffffff', 'color.nonsense=ffffff', 'color.=ffffff',
     'v=1', 'v=99', 'x=1', '__proto__=1', 'constructor=1', 'rooms[]=5', '<script>alert(1)</script>', '%E0%A4%A', '&&&', '===', '', '#', '?', 'rooms=5%', '%00', 'seed',
   ];
   for (const text of dropped) {
@@ -2152,7 +2206,7 @@ console.log('== page layout');
     rooms: ['id="roomCount"', 'id="avgRoomSize"', 'id="minRoomWidth"', 'id="minRoomLength"', 'id="sizeVariance"', 'name="roomShape"'],
     hallways: ['name="connectionType"', 'id="connectionRandomness"', 'name="hallType"', 'id="hallWidth"', 'name="hallDoors"'],
     export: ['id="summary"'],
-    display: ['name="labelPosition"', 'id="showGrid"', 'id="showLabels"', 'id="colorPickers"', 'id="resetColors"'],
+    display: ['name="labelPosition"', 'id="showGrid"', 'id="showLabels"', 'id="hatching"', 'id="colorPickers"', 'id="resetColors"'],
   };
   for (const [col, needles] of Object.entries(expected)) {
     for (const needle of needles) if (columnOf(needle) !== col) fail('layout', `${needle} should be in the ${col} column, not ${columnOf(needle)}`);

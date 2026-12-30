@@ -124,7 +124,7 @@
    * The text for after the "#" of a link.
    * @param {object} state
    * @param {object} state.params   the dungeon's validated inputs (dungeon.params, which includes the seed)
-   * @param {object} [state.display] { labelPosition, showGrid, showLabels, colors: { categoryId: '#rrggbb' } }
+   * @param {object} [state.display] { labelPosition, showGrid, showLabels, hatching, colors: { categoryId: '#rrggbb' } }
    * @param {object} [state.encounters] { settings, rerolls } (see src/encounters.js): only named when switched on
    */
   function encodeShare({ params = {}, display = {}, encounters = null } = {}) {
@@ -163,6 +163,7 @@
     if (display.labelPosition && display.labelPosition !== 'inside') parts.push(pair('label', display.labelPosition));
     if (display.showGrid === false) parts.push(pair('grid', 0));
     if (display.showLabels === false) parts.push(pair('nums', 0));
+    if (display.hatching === true) parts.push(pair('hatch', 1));
     const defaults = DM.defaultColors ? DM.defaultColors() : {};
     for (const [id, hex] of Object.entries(display.colors || {})) {
       if (Object.prototype.hasOwnProperty.call(defaults, id) && DM.isHexColor(hex) && hex.toLowerCase() !== defaults[id]) parts.push(pair(`color.${id}`, hex.slice(1).toLowerCase()));
@@ -177,7 +178,7 @@
    * @returns {{ form: object, display: object, hasSettings: boolean }}
    *   form: the inputs found, as generateDungeon takes them (roomCount, ..., roomShapes, hallTypes, seed). Only the inputs the
    *   link names: the rest have their usual values (DM.formDefaults()).
-   *   display: { labelPosition?, showGrid?, showLabels?, colors: { categoryId: '#rrggbb' } }
+   *   display: { labelPosition?, showGrid?, showLabels?, hatching?, colors: { categoryId: '#rrggbb' } }
    */
   /**
    * Read a link (or kept settings) back into the inputs it names.
@@ -230,6 +231,7 @@
     if (label !== null && DM.LABEL_POSITIONS && DM.LABEL_POSITIONS.includes(label)) display.labelPosition = label;
     if (q.get('grid') === '0' || q.get('grid') === '1') display.showGrid = q.get('grid') === '1';
     if (q.get('nums') === '0' || q.get('nums') === '1') display.showLabels = q.get('nums') === '1';
+    if (q.get('hatch') === '1') display.hatching = true;
     for (const cat of DM.COLOR_CATEGORIES || []) {
       const hex = q.get(`color.${cat.id}`);
       if (hex !== null && /^[0-9a-f]{6}$/i.test(hex)) display.colors[cat.id] = `#${hex.toLowerCase()}`;

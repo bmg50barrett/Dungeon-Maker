@@ -13,7 +13,7 @@ const path = require('path');
 const { createCanvas, Path2D, GlobalFonts } = require('@napi-rs/canvas');
 
 const SRC = path.join(__dirname, '..', '..', 'src');
-const MODULES = ['rng', 'shapes', 'layout', 'building', 'generator', 'edit', 'history', 'labels', 'palette', 'encounters', 'share', 'render'];
+const MODULES = ['rng', 'shapes', 'layout', 'building', 'generator', 'edit', 'history', 'labels', 'palette', 'encounters', 'share', 'hatch', 'render'];
 
 let DM = null;
 
@@ -64,6 +64,7 @@ function screenCanvas() {
  * @param {'inside'|'outside'} [look.labelPosition='inside']  room numbers on the rooms or outside their walls
  * @param {boolean} [look.showGrid=true]
  * @param {boolean} [look.showLabels=true]      room numbers
+ * @param {boolean} [look.hatching=false]      pen strokes in the rock along the walls
  * @param {boolean} [look.showCoordinates=false] x and y square numbers along the top and left edges
  * @param {object} [look.colors]                { categoryId: '#rrggbb' }, see DM.COLOR_CATEGORIES
  * @param {number} [look.level]                 a dungeon of several levels: the one level to draw (default: all of them, one above the other)
@@ -76,6 +77,7 @@ function renderPng(dungeon, look = {}) {
   renderer.options.labelPosition = look.labelPosition === 'outside' ? 'outside' : 'inside';
   renderer.options.showGrid = look.showGrid !== false;
   renderer.options.showLabels = look.showLabels !== false;
+  renderer.options.hatching = look.hatching === true;
   renderer.options.showCoordinates = look.showCoordinates === true;
   const levels = dm.levelCount(dungeon);
   const drawn = levels === 1 ? [1] : look.level ? [look.level] : Array.from({ length: levels }, (_, i) => i + 1);

@@ -1847,7 +1847,7 @@
 
   /** The On or Off beside a display switch. */
   const showSwitchState = (id) => ($(`${id}State`).textContent = $(id).checked ? 'On' : 'Off');
-  for (const id of ['showGrid', 'showLabels']) {
+  for (const id of ['showGrid', 'showLabels', 'hatching']) {
     $(id).addEventListener('change', (e) => {
       renderer.setOption(id, e.target.checked);
       redrawGallery();
@@ -1887,6 +1887,7 @@
       labelPosition: radioValue('labelPosition'),
       showGrid: $('showGrid').checked,
       showLabels: $('showLabels').checked,
+      hatching: $('hatching').checked,
       colors: { ...colors },
     };
   }
@@ -2143,8 +2144,9 @@
     renderer.setOption('showGrid', $('showGrid').checked);
     $('showLabels').checked = display.showLabels !== false;
     renderer.setOption('showLabels', $('showLabels').checked);
-    showSwitchState('showGrid');
-    showSwitchState('showLabels');
+    $('hatching').checked = display.hatching === true;
+    renderer.setOption('hatching', $('hatching').checked);
+    for (const id of ['showGrid', 'showLabels', 'hatching']) showSwitchState(id);
     Object.assign(colors, DM.defaultColors(), display.colors);
     for (const row of colorRows.values()) showColor(row);
     applyColors();
@@ -2230,7 +2232,7 @@
   factoryForm.seed = '';
   factoryForm.hallTypes = factoryForm.hallTypes.slice();
   factoryForm.roomShapes = factoryForm.roomShapes.slice();
-  const factoryDisplay = { labelPosition: 'inside', showGrid: true, showLabels: true, colors: DM.defaultColors() };
+  const factoryDisplay = { labelPosition: 'inside', showGrid: true, showLabels: true, hatching: false, colors: DM.defaultColors() };
 
   $('resetSettings').addEventListener('click', () =>
     ifEditsDiscarded(() => {

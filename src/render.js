@@ -43,7 +43,7 @@
       this.model = null;
       this.view = { scale: 10, tx: 0, ty: 0 };
       // labelPosition: 'inside' puts each room's number on the room, 'outside' just beyond one of its walls
-      this.options = { showGrid: true, showLabels: true, labelPosition: 'inside' };
+      this.options = { showGrid: true, showLabels: true, labelPosition: 'inside', hatching: false };
       this.theme = DM.themeFrom(DM.defaultColors()); // what each thing is drawn in
       this._fitted = false; // is the view still the one fit() chose (not panned or zoomed since)?
       this.leftInset = 0; // px at the left of the canvas covered by a panel (the Encounters or Room names list)
@@ -151,9 +151,11 @@
     refreshModel({ moved = false } = {}) {
       if (!this.dungeon || !this.model) return;
       const outside = moved ? null : this.model.outside;
+      const hatching = moved ? null : this.model.hatching;
       const hovered = this._hover && this._hover.opening;
       this.model = this._buildModel(this.dungeon);
       if (outside) this.model.outside = outside;
+      if (hatching) this.model.hatching = hatching;
       this._hover = (hovered && this.model.edits.find((t) => t.opening === hovered)) || null;
       this.requestDraw();
     }
@@ -172,8 +174,8 @@
 
     setOption(name, value) {
       this.options[name] = value;
-      // numbers outside the rooms can stick out past the map, so a view that was fitted is fitted again
-      if ((name === 'labelPosition' || name === 'showLabels') && this._fitted) this.fit();
+      // numbers outside the rooms, and hatching, can stick out past the map, so a view that was fitted is fitted again
+      if ((name === 'labelPosition' || name === 'showLabels' || name === 'hatching') && this._fitted) this.fit();
       else this.requestDraw();
     }
 
@@ -262,6 +264,12 @@
         bounds.x1 = Math.max(bounds.x1, o.x + o.w / 2);
         bounds.y1 = Math.max(bounds.y1, o.y + o.h / 2);
       }
+      if (this.options.hatching) {
+        bounds.x0 -= DM.HATCH_MARGIN;
+        bounds.y0 -= DM.HATCH_MARGIN;
+        bounds.x1 += DM.HATCH_MARGIN;
+        bounds.y1 += DM.HATCH_MARGIN;
+      }
       if (this.options.showCoordinates && !from) {
         // a strip along the top and left edges for the square numbers
         const ui = Math.max(1, scale / 24);
@@ -291,6 +299,26 @@
         model.outside = DM.placeOutsideLabels(this.dungeon, measure);
       }
       return model.outside;
+    }
+
+    /** The strokes of the hatched edges as paths, a block of squares each, so only the blocks in view are drawn (cached per model). */
+    _hatching() {
+      const model = this.model;
+      if (!model.hatching) {
+        const BLOCK = 16;
+        const blocks = new Map();
+        for (const [x0, y0, x1, y1] of DM.hatchStrokes(this.dungeon)) {
+          const bx = Math.floor(x0 / BLOCK);
+          const by = Math.floor(y0 / BLOCK);
+          const key = `${bx},${by}`;
+          if (!blocks.has(key)) blocks.set(key, { x0: bx * BLOCK - 1, y0: by * BLOCK - 1, x1: (bx + 1) * BLOCK + 1, y1: (by + 1) * BLOCK + 1, path: new Path2D() });
+          const { path } = blocks.get(key);
+          path.moveTo(x0, y0);
+          path.lineTo(x1, y1);
+        }
+        model.hatching = [...blocks.values()];
+      }
+      return model.hatching;
     }
 
     resize() {
@@ -946,6 +974,14 @@
           ctx.lineTo(vx1, y);
         }
         ctx.stroke();
+      }
+
+      // hatched edges, under the floors, which cover what runs in beneath them (zoomed far out they would only be a blur)
+      if (this.options.hatching && s >= 2.5) {
+        ctx.strokeStyle = this.theme.wall;
+        ctx.lineWidth = 0.04;
+        ctx.lineCap = 'round';
+        for (const b of this._hatching()) if (b.x1 >= vx0 && b.x0 <= vx1 && b.y1 >= vy0 && b.y0 <= vy1) ctx.stroke(b.path);
       }
 
       // floors
