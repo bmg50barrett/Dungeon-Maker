@@ -479,10 +479,10 @@
     const list = encounterList(dungeon);
     const s = enc ? enc.settings : encounterDefaults();
     const chance = CHANCES.find((c) => c.id === s.chance) || CHANCES[1];
-    const L = ['---', 'type: dungeon-encounters', `seed: ${JSON.stringify(String(dungeon.seed))}`, `party: [${s.party.join(', ')}]`,
+    const L = ['---', 'type: dungeon-encounters', ...(DM.cleanName(dungeon.name) ? [`dungeon: ${JSON.stringify(DM.cleanName(dungeon.name))}`] : []), `seed: ${JSON.stringify(String(dungeon.seed))}`, `party: [${s.party.join(', ')}]`,
       `difficulty: ${s.difficulty.split('+').map((id) => DIFFICULTIES.find((d) => d.id === id).name).join(', ')}`, `chance: ${chance.name}`, ...(s.zone !== 'neutral' ? [`zone: ${s.zone}`] : []),
       `table: ${s.table}`, `creature-types: [${typesInUse(s).join(', ')}]`, `habitat: ${s.env ? s.env.split('+').join(', ') : 'any'}`, '---', ''];
-    L.push(`# Encounters, dungeon ${dungeon.seed}`, '');
+    L.push(`# Encounters, ${DM.cleanName(dungeon.name) || `dungeon ${dungeon.seed}`}`, '');
     L.push(`${list.rooms.length} of ${DM.allRooms(dungeon).length} rooms have something (${list.fights} fights, ${list.loot} loot), ${fmt(list.xp)} XP in all. Chance per room: ${chance.odds}.`, '');
     for (const room of list.rooms) {
       const e = room.encounter;
