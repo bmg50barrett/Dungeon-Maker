@@ -2097,7 +2097,7 @@
     copyLink().then((copied) => copied && showShareToast());
   });
 
-  /** "Link has been copied to the clipboard" in the middle of the page, fading away over a second. */
+  /** "Link has been copied to the clipboard" in the middle of the page, fading away over four seconds. */
   function showShareToast() {
     const toast = $('shareToast');
     toast.classList.remove('fading');

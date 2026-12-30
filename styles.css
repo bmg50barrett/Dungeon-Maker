@@ -768,7 +768,7 @@ details.sources { margin-top: 16px; border-top: 1px solid var(--tint); border-bo
   outline: var(--stroke-frame-inner) solid var(--gold);
   outline-offset: calc(-1 * var(--space-frame-inset));
 }
-/* "Link has been copied to the clipboard", shown by Share: framed like the dialogs, fading out over one second */
+/* "Link has been copied to the clipboard", shown by Share: framed like the dialogs, fading out over four seconds */
 .share-toast {
   position: fixed; top: 50%; left: 50%; z-index: 20; transform: translate(-50%, -50%);
   padding: 18px 26px; pointer-events: none;
@@ -778,7 +778,7 @@ details.sources { margin-top: 16px; border-top: 1px solid var(--tint); border-bo
   outline-offset: calc(-1 * var(--space-frame-inset));
 }
 .share-toast[hidden] { display: none; }
-.share-toast.fading { animation: shareToastFade 1s ease-in forwards; }
+.share-toast.fading { animation: shareToastFade 4s ease-in forwards; }
 @keyframes shareToastFade { from { opacity: 1; } to { opacity: 0; } }
 #discardDialog::backdrop { background: var(--backdrop); }
 #discardDialog form { padding: 24px 26px; }
