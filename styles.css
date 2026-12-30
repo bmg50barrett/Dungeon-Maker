@@ -74,6 +74,7 @@ body {
 .blade[data-blade="display"], .blade[data-blade="layout"] { width: 268px; } /* little in them, so they take less of the map's room */
 /* opening and closing a column slides it (the map grows or shrinks beside it) and fades its title in the new place */
 .blade { overflow: hidden; transition: width 0.22s ease; }
+.blades.restoring .blade { transition: none; } /* while the page loads they take their places at once */
 .blade-body { min-width: 300px; transition: opacity 0.2s ease 0.05s, visibility 0s; }
 .blade[data-blade="display"] .blade-body, .blade[data-blade="layout"] .blade-body { min-width: 268px; }
 @keyframes bladeTitleA { from { opacity: 0; } to { opacity: 1; } }

@@ -40,7 +40,12 @@
     } catch (err) {
       // nothing saved, or unreadable: start as on a first visit
     }
+    // without the slide: the first dungeon is fitted to the map right after this, so the map must already have its final width
+    const columns = $('params');
+    columns.classList.add('restoring');
     for (const blade of bladeEls()) setBlade(blade, !closed.includes(blade.dataset.blade));
+    void columns.offsetWidth; // (lays the page out now, before the slide is turned back on)
+    columns.classList.remove('restoring');
   }
 
   /** A collapsed column cannot show its own error messages, so open any column that has one. */

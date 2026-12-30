@@ -228,6 +228,9 @@
     _centre() {
       const cw = this.canvas.clientWidth;
       const ch = this.canvas.clientHeight;
+      // the canvas may have changed size without resize() having heard yet (columns closing as the page loads): take the new
+      // size in now, or resize() would later move a view that is already centred for it
+      if (!this._size || this._size.w !== cw || this._size.h !== ch) this.resize();
       const s = this.view.scale;
       const b = this._contentBounds(s);
       this.view.tx = this.leftInset / 2 + cw / 2 - ((b.x0 + b.x1) / 2) * s;
