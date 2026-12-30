@@ -20,6 +20,7 @@ const SHAPES = {
   H: 'H-shaped',
   Z: 'Z-shaped',
   plus: 'plus-shaped (a cross)',
+  irregular: 'irregularly shaped',
 };
 
 const STYLES = {

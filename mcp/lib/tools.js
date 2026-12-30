@@ -310,6 +310,7 @@ function createTools({ store = new Store() } = {}) {
       'Only level 1 has entrances. All levels share one map, so if a hallway makes it bigger every level moves together, and so do the stairs; no door can be put on a square where stairs lead to another level.\n' +
       '- "add_room": draw a rectangular room. Give "x", "y" and "x2", "y2": two opposite corner squares (any two, so the room covers every square between them; at most 60 across). Every square must be empty (no room, no hallway, and not the square just outside an entrance door); the map grows to fit. It gets the next number (after the last room) and no doors: draw a hallway to it, or let one end against it.\n' +
       '- "move_room": slide a room. Give "room" (its number on the map) and "dx", "dy": how many squares east and south (negative for west and north). The squares it moves onto must be empty. Its doors go with it where a hallway (or the room a doorway joins) is still against them, and the others are taken away, as are entrance doors that would no longer be in an outer wall; the answer says how many. A room with stairs to another level cannot be moved: remove the stairs first. Hallways stay where they are.\n' +
+      '- "expand_room": make a room bigger. Give "room" (its number on the map) and "x", "y" and "x2", "y2": two opposite corners of a rectangle that overlaps the room or lies against it; its squares are added to the room, so the room can become L-shaped. No other room may be in the way. Hallway squares it covers become part of the room, and the doors move out to the new wall; another room\'s door into them becomes a doorway between the two rooms. The room keeps its number, name and stairs.\n' +
       '- "delete_room": delete a room, with its doors, its entrances and any stairs in it. The rooms after it are numbered again (they close up), and later edits in the same call see the new numbers. Hallways stay (as dead ends if they led only there). The dungeon keeps at least one room and one entrance, and each pair of levels at least one stair.\n' +
       '- "add_stair": put stairs between two levels of a dungeon of several levels. Give "level" (the upper one: the stairs join it and the level below), and "x" and "y": a square that is a room square on both levels, with no door, opening or entrance on it and no other stairs. They get the next free letter.\n' +
       '- "move_stair": move stairs to another square. Give "stair" (its letter, A for the stairs marked A) and "x" and "y" (the new square, with the same conditions as add_stair; it stays between the same two levels). No "level" is needed.\n' +
@@ -327,21 +328,21 @@ function createTools({ store = new Store() } = {}) {
           items: {
             type: 'object',
             properties: {
-              type: { type: 'string', enum: ['door', 'add_door', 'remove_door', 'draw_hallway', 'delete_hallway', 'add_entrance', 'remove_entrance', 'renumber_room', 'name_room', 'add_room', 'move_room', 'delete_room', 'add_stair', 'move_stair', 'remove_stair'] },
+              type: { type: 'string', enum: ['door', 'add_door', 'remove_door', 'draw_hallway', 'delete_hallway', 'add_entrance', 'remove_entrance', 'renumber_room', 'name_room', 'add_room', 'move_room', 'expand_room', 'delete_room', 'add_stair', 'move_stair', 'remove_stair'] },
               stair: { type: 'string', description: 'move_stair, remove_stair: the stairs\' letter (A, B, ...), as in the description' },
               level: int(1, 20, 'A dungeon of several levels: the level this edit is made to (default: the "level" at the top).'),
               name: { type: 'string', description: `name_room: the room's name (up to ${MAX_NAME} characters); empty text removes it` },
               hall: { type: 'integer', description: 'delete_hallway: the hallway\'s number (3 for H3), to delete all of it' },
               kind: { type: 'string', enum: ['door', 'stairs'], description: 'add_entrance: a door in an outer wall (default) or stairs on the floor' },
               entrance: { type: 'integer', description: 'remove_entrance: the entrance\'s number (2 for E2)' },
-              room: { type: 'integer', description: 'renumber_room, name_room, move_room, delete_room: the room\'s current number on the map' },
-              x2: { type: 'integer', description: 'add_room: the x of the opposite corner' },
-              y2: { type: 'integer', description: 'add_room: the y of the opposite corner' },
+              room: { type: 'integer', description: 'renumber_room, name_room, move_room, expand_room, delete_room: the room\'s current number on the map' },
+              x2: { type: 'integer', description: 'add_room, expand_room: the x of the opposite corner' },
+              y2: { type: 'integer', description: 'add_room, expand_room: the y of the opposite corner' },
               dx: { type: 'integer', description: 'move_room: squares to move east (negative: west)' },
               dy: { type: 'integer', description: 'move_room: squares to move south (negative: north)' },
               number: { type: 'integer', description: 'renumber_room: the number it should have (1 to the number of rooms)' },
-              x: { type: 'integer', description: 'door, add_entrance, add_room, delete_hallway (a stretch): the square\'s x (east-west, from the left edge)' },
-              y: { type: 'integer', description: 'door, add_entrance, add_room, delete_hallway (a stretch): the square\'s y (north-south, from the top edge)' },
+              x: { type: 'integer', description: 'door, add_entrance, add_room, expand_room, delete_hallway (a stretch): the square\'s x (east-west, from the left edge)' },
+              y: { type: 'integer', description: 'door, add_entrance, add_room, expand_room, delete_hallway (a stretch): the square\'s y (north-south, from the top edge)' },
               side: { type: 'string', description: 'door, add_door, remove_door, add_entrance: which side of that square the door is on: N, E, S or W' },
               state: { type: 'string', enum: ['door', 'locked', 'secret', 'open'], description: 'door: what it becomes' },
               points: { type: 'array', items: { type: 'array', items: { type: 'integer' }, minItems: 2, maxItems: 2 }, description: 'draw_hallway: [x, y] squares to pass through, in order' },
@@ -770,6 +771,21 @@ function applyEdit(d, edit, shift, snap) {
       const lost = [res.dropped.openings + res.dropped.doorways > 0 && `${res.dropped.openings + res.dropped.doorways} door${res.dropped.openings + res.dropped.doorways === 1 ? '' : 's'}`, res.dropped.entrances > 0 && `${res.dropped.entrances} entrance${res.dropped.entrances === 1 ? '' : 's'}`].filter(Boolean);
       return `moved room ${dm.roomTag(r)} by (${mx >= 0 ? '+' : ''}${mx},${my >= 0 ? '+' : ''}${my})${lost.length ? `; ${lost.join(' and ')} that no longer met anything went` : '; every door still meets what it did'}.`;
     }
+    case 'expand_room': {
+      const num = needInt(edit.room, 'room');
+      const x = needInt(edit.x, 'x');
+      const y = needInt(edit.y, 'y');
+      const x2 = needInt(edit.x2, 'x2');
+      const y2 = needInt(edit.y2, 'y2');
+      const r = d.rooms.find((q) => q.label === num);
+      if (!r) throw new ToolError(`there is no room ${num}${d.level ? ` on level ${d.level}` : ''}. Rooms are numbered 1 to ${d.rooms.length}, as printed on the map.`);
+      const res = dm.expandRoom(d, r.id, [x + shift.x, y + shift.y], [x2 + shift.x, y2 + shift.y]);
+      if (!res.ok) throw new ToolError(`cannot expand room ${dm.roomTag(r)}: ${res.reason}`);
+      shift.x += res.dx;
+      shift.y += res.dy;
+      const lost = res.dropped.entrances;
+      return `expanded room ${dm.roomTag(r)} by ${res.added} square${res.added === 1 ? '' : 's'}, to ${r.area}${lost ? `; ${lost} entrance${lost === 1 ? '' : 's'} went, no longer on an outer wall` : ''}.`;
+    }
     case 'delete_room': {
       const num = needInt(edit.room, 'room');
       const r = d.rooms.find((q) => q.label === num);
@@ -809,7 +825,7 @@ function applyEdit(d, edit, shift, snap) {
       return `stairs ${letter} are now at (${x},${y}).`;
     }
     default:
-      throw new ToolError(`"type" must be one of: door, add_door, remove_door, draw_hallway, delete_hallway, add_entrance, remove_entrance, renumber_room, name_room, add_room, move_room, delete_room, add_stair, move_stair, remove_stair.`);
+      throw new ToolError(`"type" must be one of: door, add_door, remove_door, draw_hallway, delete_hallway, add_entrance, remove_entrance, renumber_room, name_room, add_room, move_room, expand_room, delete_room, add_stair, move_stair, remove_stair.`);
   }
 }
 

@@ -342,7 +342,7 @@ into rooms, so the rooms share walls and the outside is a neat shape.
       The new openings can then be changed with the **Doors** tool like any others.
     - **The map grows to fit.** A stroke past the edge makes the map bigger (up to 1200 squares across),
       and the picture does not jump when it does. Deleting what was drawn out there shrinks it again.
-  - **Room.** Draws, moves and deletes rooms, by where the pointer is. Hovering a room turns it red and the tag
+  - **Room.** Draws, moves, expands and deletes rooms, by where the pointer is. Hovering a room turns it red and the tag
     says what the buttons will do; the hand cursor replaces the cross-hair.
     - **Draw:** drag (left button) over empty squares, from one corner to the opposite one. A dashed rectangle follows
       the pointer, with its size in squares and feet, and the room goes in when you let go (a click alone makes nothing).
@@ -354,12 +354,19 @@ into rooms, so the rooms share walls and the outside is a neat shape.
       doors that would no longer be in an outer wall. It cannot land on another room, on a hallway, or on the square in
       front of an entrance, cannot leave the dungeon with no entrance, and cannot carry stairs (remove them first).
       Hallways stay where they are.
+    - **Expand:** hold **Shift** and drag (left button) a rectangle that starts in the room, or that starts outside and
+      reaches into it. The squares of the rectangle are added to the room when you let go, so a corner-to-corner drag widens
+      it and a smaller one adds an alcove or makes an L. If the rectangle reaches several rooms from outside, the first one it
+      reached is meant, and no other room may be in the way. Hallway squares it covers become part of the room: the doors move out to the new
+      wall, a hallway that is cut opens into the room at each end, and another room's door into it becomes a doorway between
+      the two rooms. An entrance moves out with its wall too, and goes if that is no longer an outer wall (the last one cannot
+      go). The room keeps its number, name and stairs, and can be up to 60 squares across.
     - **Delete:** right-click a room (on a touch screen, press and hold; the browser's own menu stays away). The room
       goes with its doors, its entrances and any stairs in it, and the rooms after it are renumbered so the numbers stay
       1 to N. Hallways stay (as dead ends if they led only to that room). The dungeon keeps at least one room and one
       entrance, and each pair of levels at least one stair; the tag says why a room stays.
-    - Esc cancels a drag; hold **Space** (or use the middle mouse button) to pan. Resizing a room is not possible: draw a
-      new one and delete the old.
+    - Esc cancels a drag; hold **Space** (or use the middle mouse button) to pan. A room can be expanded but not made
+      smaller: for that, draw a new one and delete the old.
   - **Stairs** (only with several levels). Hover a room square: it lights up if stairs can go there, and the tag says
     what a click does. **Click** to put stairs *down* to the next level (on the last level, up to the one above;
     **Shift-click** goes the other way). A square works when it is a room square on both of the levels the stairs
@@ -470,7 +477,7 @@ are reached by stairs only.
   and every stair with it, and the map shrinks to fit all the levels together. No hallway is given a door into a
   square where stairs lead to another level, and an entrance cannot be put on one. Entrances stay on level 1 (adding
   and removing them is the MCP server's). The **All** view is for looking: Edit mode goes off there. The MCP server's
-  `edit_dungeon` takes a `level` too, and has `add_stair`, `move_stair` and `remove_stair` for the stairs, and `add_room`, `move_room` and `delete_room` for the rooms.
+  `edit_dungeon` takes a `level` too, and has `add_stair`, `move_stair` and `remove_stair` for the stairs, and `add_room`, `move_room`, `expand_room` and `delete_room` for the rooms.
 - **Generate Level** (at the right above the map, the first of the three build buttons, before **Generate Dungeon** and **Random Seed**, on a single level's tab) builds the level on the map again from
   other random numbers, and leaves the others as they are. It has the dungeon's settings (room count, layout and so
   on); its rooms are numbered from 1 and have no names. The stairs to the levels next to it stay where they still fit
@@ -679,7 +686,7 @@ src/cave.js              cave walls, the wavering outlines of walls and floors: 
 src/palette.js           map colors: the ready-made choices per category, `DM.themeFrom`
 src/encounters.js        encounters in the rooms from the Encounter Roller (loaded from the user's copy): `DM.rollEncounters`, `DM.rerollRoom`, link keys, the Markdown note
 src/share.js             share links, file names, JSON and caption for exports: `DM.encodeShare`, `DM.decodeShare`
-src/edit.js              hallway and room editing on the data: `DM.planHallway`, `DM.addHallway`, `DM.deleteHallStretch`, `DM.planRoom`, `DM.addRoom`, `DM.planMoveRoom`, `DM.moveRoom`, `DM.deleteRoom`, `DM.editState`, `DM.walkCells`
+src/edit.js              hallway and room editing on the data: `DM.planHallway`, `DM.addHallway`, `DM.deleteHallStretch`, `DM.planRoom`, `DM.addRoom`, `DM.planMoveRoom`, `DM.moveRoom`, `DM.planExpandRoom`, `DM.expandRoom`, `DM.deleteRoom`, `DM.editState`, `DM.walkCells`
 src/history.js           undo and redo: `DM.EditHistory`, steps kept as copies of the dungeon
 src/render.js            canvas drawing, zoom/pan, the Edit mode tools (clicks, strokes), the exported picture (`exportImage`)
 src/app.js               form handling, export buttons, opening links, the Edit button and tools, the lose-edits warning

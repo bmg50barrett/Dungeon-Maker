@@ -61,9 +61,10 @@
       this._hoverCell = null; // the square under the pointer (draw tool)
       this._hoverStretch = null; // the stretch of hallway a right click would delete (draw tool)
       this._stroke = null; // a hallway being drawn: { cells: [[x, y], ...], plan }
-      this.onRoomChange = null; // called with { kind: 'add'|'move'|'delete', dx, dy, ... } after a room was drawn, moved or deleted
+      this.onRoomChange = null; // called with { kind: 'add'|'move'|'expand'|'delete', dx, dy, ... } after a room was drawn, moved, expanded or deleted
       this._roomDrag = null; // a room being drawn (room tool): { a: [x, y], b: [x, y], plan }
       this._moveDrag = null; // a room being moved (room tool): { id, from: [x, y], to: [x, y], plan }
+      this._growDrag = null; // a room being expanded (room tool, Shift held): { a: [x, y], b: [x, y], id (null until the drag reaches a room), fixed, plan }
       this._hoverRoom = null; // the room under the pointer (room tool)
       this._space = false; // Space is held: dragging pans even while drawing
       this._inside = false; // is the pointer over the map?
@@ -113,13 +114,14 @@
 
     /**
      * The tool of edit mode: 'door' (the first one), 'draw' (hallways: drag to draw, right-click to delete a stretch) or 'stairs' (stairs between levels), and for rooms 'room' (drag over empty
-     * squares to draw a rectangle, drag a room to move it; a right click, or a long press on a touch screen, deletes the room under it).
+     * squares to draw a rectangle, drag a room to move it, Shift-drag to expand a room; a right click, or a long press on a touch screen, deletes the room under it).
      */
     setEditTool(tool) {
       this.editTool = EDIT_TOOLS.includes(tool) ? tool : 'door';
       this._stroke = null;
       this._roomDrag = null;
       this._moveDrag = null;
+      this._growDrag = null;
       this._clearHover();
       this.requestDraw();
     }
@@ -406,7 +408,9 @@
         if (this.editMode && this.editTool === 'room' && e.button === 0 && !this._space) {
           const cell = this._cellAt(e);
           const room = this.dungeon && DM.roomAt(this.dungeon, cell[0], cell[1]);
-          if (room) this._moveDrag = { id: room.id, from: cell, to: cell, plan: null };
+          // Shift: the rectangle dragged is added to the room it starts in, or else to the first room it reaches
+          if (e.shiftKey) this._growDrag = { a: cell, b: cell, id: room ? room.id : null, fixed: !!room, plan: null };
+          else if (room) this._moveDrag = { id: room.id, from: cell, to: cell, plan: null };
           else this._roomDrag = { a: cell, b: cell, plan: DM.planRoom(this.dungeon, cell, cell) };
           this.requestDraw();
           return;
@@ -419,7 +423,7 @@
           this._extendStroke(e);
           return;
         }
-        if (this._roomDrag || this._moveDrag) {
+        if (this._roomDrag || this._moveDrag || this._growDrag) {
           this._dragRoom(e);
           return;
         }
@@ -445,7 +449,7 @@
           this._finishStroke();
           return;
         }
-        if (this._roomDrag || this._moveDrag) {
+        if (this._roomDrag || this._moveDrag || this._growDrag) {
           this._finishRoomDrag(e);
           return;
         }
@@ -457,6 +461,7 @@
         this._stroke = null;
         this._roomDrag = null;
         this._moveDrag = null;
+        this._growDrag = null;
         end();
         this.requestDraw();
       });
@@ -480,6 +485,7 @@
         e.preventDefault();
         this._roomDrag = null;
         this._moveDrag = null;
+        this._growDrag = null;
         this._deleteRoomAt(this._cellAt(e));
         this.requestDraw();
       });
@@ -552,8 +558,9 @@
         this._hoverStair = this._stairPlan(cell, e.shiftKey);
       } else {
         const cell = this._cellAt(e);
-        if (this._hoverCell && this._hoverCell[0] === cell[0] && this._hoverCell[1] === cell[1]) return;
+        if (this._hoverCell && this._hoverCell[0] === cell[0] && this._hoverCell[1] === cell[1] && this._hoverShift === e.shiftKey) return;
         this._hoverCell = cell;
+        this._hoverShift = e.shiftKey;
         this._hoverStretch = this.editTool === 'draw' ? DM.hallStretchAt(this.dungeon, cell[0], cell[1]) : null;
         this._hoverRoom = this.editTool === 'room' ? DM.roomAt(this.dungeon, cell[0], cell[1]) : null;
       }
@@ -692,6 +699,10 @@
     /** The pointer moved with the room tool down: the rectangle, or the room being carried, follows it. */
     _dragRoom(e) {
       const cell = this._cellAt(e);
+      if (this._growDrag) {
+        this._extendGrow(cell);
+        return;
+      }
       if (this._roomDrag) {
         const drag = this._roomDrag;
         if (cell[0] === drag.b[0] && cell[1] === drag.b[1]) return;
@@ -706,13 +717,49 @@
       this.requestDraw();
     }
 
+    /** The pointer moved to square `cell` with Shift-drag down: the rectangle follows it, and the room it goes to is worked out. */
+    _extendGrow(cell) {
+      const drag = this._growDrag;
+      if (cell[0] === drag.b[0] && cell[1] === drag.b[1]) return;
+      drag.b = cell;
+      if (!drag.fixed) {
+        // started outside: the room is the first one the rectangle reaches, for as long as it reaches it
+        const within = ([x, y]) => x >= Math.min(drag.a[0], cell[0]) && x <= Math.max(drag.a[0], cell[0]) && y >= Math.min(drag.a[1], cell[1]) && y <= Math.max(drag.a[1], cell[1]);
+        const reached = this.dungeon.rooms.filter((r) => r.cells.some(within));
+        const room = reached.find((r) => r.id === drag.id) || reached.find((r) => r === DM.roomAt(this.dungeon, cell[0], cell[1])) || reached[0];
+        drag.id = room ? room.id : null;
+      }
+      drag.plan = drag.id === null ? null : DM.planExpandRoom(this.dungeon, drag.id, drag.a, cell);
+      this.requestDraw();
+    }
+
     /** The button went up: the room is drawn or moved if the plan works, and otherwise the page is told why not. */
     _finishRoomDrag(e) {
-      const { _roomDrag: draw, _moveDrag: move } = this;
+      const { _roomDrag: draw, _moveDrag: move, _growDrag: grow } = this;
+      this._growDrag = null;
       this._roomDrag = null;
       this._moveDrag = null;
+      this._growDrag = null;
       const note = (reason) => this.onNote && this.onNote(reason.charAt(0).toUpperCase() + reason.slice(1));
-      if (draw) {
+      if (grow) {
+        const click = grow.a[0] === grow.b[0] && grow.a[1] === grow.b[1];
+        if (click || (grow.plan && grow.plan.same)) {
+          this.requestDraw();
+          return;
+        }
+        if (grow.id === null) {
+          this.requestDraw();
+          note('to expand a room, the drag has to start in it or reach it.');
+          return;
+        }
+        const token = this.beforeEdit ? this.beforeEdit() : null;
+        const res = DM.expandRoom(this.dungeon, grow.id, grow.a, grow.b);
+        if (res.ok) this._roomsChanged(res, 'expand', token);
+        else {
+          this.requestDraw();
+          note(res.reason);
+        }
+      } else if (draw) {
         // a click is not a room (a single square is too easy to make by accident): it takes a drag over at least two squares
         if (draw.a[0] === draw.b[0] && draw.a[1] === draw.b[1]) {
           this.requestDraw();
@@ -790,10 +837,17 @@
     }
 
     _key(e, down) {
-      if (e.code === 'Escape' && down && (this._stroke || this._roomDrag || this._moveDrag)) {
+      if (e.key === 'Shift' && this.editMode && this.editTool === 'room' && this._hoverRoom && this._hoverShift !== down) {
+        // (the tag over a room says what a drag would do, which Shift changes)
+        this._hoverShift = down;
+        this.requestDraw();
+        return;
+      }
+      if (e.code === 'Escape' && down && (this._stroke || this._roomDrag || this._moveDrag || this._growDrag)) {
         this._stroke = null;
         this._roomDrag = null;
         this._moveDrag = null;
+        this._growDrag = null;
         this.requestDraw();
         return;
       }
@@ -1315,6 +1369,19 @@
         const { plan } = this._roomDrag;
         fill(plan.cells, plan.ok ? T.roomFloor : T.arrow, plan.ok ? 0.9 : 0.3);
         outline(plan.cells, true);
+      } else if (this._growDrag) {
+        const { a, b, id, plan } = this._growDrag;
+        const room = id === null ? null : this.dungeon.rooms.find((r) => r.id === id);
+        if (room) {
+          ctx.globalAlpha = 0.5;
+          outline(room.cells, false);
+          ctx.globalAlpha = 1;
+        }
+        if (plan) fill(plan.cells, plan.ok ? T.roomFloor : T.arrow, plan.ok ? 0.9 : 0.3);
+        if (plan && plan.ok) outline(plan.cells, true);
+        ctx.setLineDash([4 * px, 3 * px]);
+        ctx.strokeRect(Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.abs(a[0] - b[0]) + 1, Math.abs(a[1] - b[1]) + 1);
+        ctx.setLineDash([]);
       } else if (this._moveDrag) {
         const { plan, id } = this._moveDrag;
         const room = DM.roomAt(this.dungeon, this._moveDrag.from[0], this._moveDrag.from[1]);
@@ -1349,6 +1416,17 @@
         const h = Math.abs(a[1] - b[1]) + 1;
         return { x: b[0] + 0.5, y: Math.min(a[1], b[1]), text: plan.ok ? `New room ${w}×${h} (${w * 5}×${h * 5} ft)` : cap(plan.reason) };
       }
+      if (this._growDrag) {
+        const { a, b, id, plan } = this._growDrag;
+        const tip = (text) => ({ x: b[0] + 0.5, y: Math.min(a[1], b[1]), text });
+        const room = d.rooms.find((r) => r.id === id);
+        if (!room) return tip('Drag into a room to expand it');
+        if (!plan || plan.same) return tip(`Drag out of room ${DM.roomTag(room)} to expand it`);
+        if (!plan.ok) return tip(cap(plan.reason));
+        const n = plan.cells.length;
+        const lost = plan.dropEntrances.length;
+        return tip(`Expand room ${DM.roomTag(room)} by ${n} square${n === 1 ? '' : 's'}${lost > 0 ? ` · ${lost} entrance${lost === 1 ? '' : 's'} will go` : ''}`);
+      }
       if (this._moveDrag) {
         const { plan, to, id } = this._moveDrag;
         const room = d.rooms.find((r) => r.id === id);
@@ -1361,6 +1439,7 @@
         const room = this._hoverRoom;
         const x = this._hoverCell[0] + 0.5;
         const y = this._hoverCell[1];
+        if (this._hoverShift) return { x, y, text: `Drag to expand room ${DM.roomTag(room)}` };
         const why = DM.deleteRoomProblem(d, room.id);
         return { x, y, text: `Drag to move room ${DM.roomTag(room)} · ${why ? `it stays: ${why.replace(/\.$/, '')}` : 'right-click to delete'}` };
       }

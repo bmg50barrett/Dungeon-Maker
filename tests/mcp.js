@@ -729,6 +729,14 @@ console.log('== editing rooms');
   problem({ type: 'move_room', room: 3, dx: 1 }, /dy/, 'a move without dy');
   problem({ type: 'move_room', room: 1, dx: 6, dy: 0 }, /cannot move room 1/, 'moving a room onto the room beside it');
 
+  // expand: a rectangle is added to a room (undone again, so the rest is as before)
+  const sizeBefore = d.rooms[2].area;
+  const wider = run([{ type: 'expand_room', room: 3, x: 4, y: 4, x2: 7, y2: 7 }]);
+  if (!/expanded room 3 by \d+ squares, to 1[0-9]/.test(wider.text) || d.rooms[2].area <= sizeBefore) fail('room', `expand_room: ${wider.text.split('\n').slice(0, 2).join(' | ')}`);
+  tools.undo_edit.run({ id: item.id, picture: false });
+  problem({ type: 'expand_room', room: 1, x: 0, y: 0, x2: 7, y2: 0 }, /in the way/, 'expanding a room over another');
+  problem({ type: 'expand_room', room: 9, x: 0, y: 0, x2: 7, y2: 0 }, /no room 9/, 'expanding a room that is not there');
+
   // delete: later rooms are numbered again, and later edits in the same call see the new numbers
   const gone = run([{ type: 'delete_room', room: 2 }, { type: 'name_room', room: 2, name: 'Cellar' }]);
   if (d.rooms.length !== 2 || d.rooms.map((r) => r.label).join() !== '1,2' || d.rooms[1].name !== 'Cellar' || !/deleted room 2/.test(gone.text) || !/numbered again/.test(gone.text)) fail('room', `delete_room: ${gone.text.split('\n').slice(0, 3).join(' | ')}`);

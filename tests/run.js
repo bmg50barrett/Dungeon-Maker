@@ -3612,6 +3612,74 @@ console.log('== editing rooms');
     ok(slid + slidHall > 0, 'moving a room never kept a door');
   }
 
+  // expanding: a rectangle is added to a room; hallways and doors in the way follow
+  {
+    let grown = 0, cut = 0, joined = 0, movedIn = 0, no = 0;
+    for (let i = 0; i < 24; i++) {
+      const dun = DM.generateDungeon({ ...base, levels: i % 4 === 3 ? 2 : 1, hallWidth: 1 + (i % 3), doubleDoors: i % 2 ? 'all' : 'none', hallDoors: ['none', 'less', 'all'][i % 3], layout: ['random', 'ring', 'wide', 'gauntlet'][i % 4], seed: `rooms-expand-${i}` });
+      const rng = new DM.Rng(`rooms-expand-${i}`);
+      const h = new DM.EditHistory();
+      const built = DM.editState(dun);
+      for (let t = 0; t < 30; t++) {
+        const f = DM.floorView(dun, rng.int(1, DM.levelCount(dun)));
+        const r = rng.pick(f.rooms);
+        const a = rng.pick(r.cells);
+        const b = [a[0] + rng.int(-6, 6), a[1] + rng.int(-6, 6)];
+        // which rooms can be walked between, before and after: an expansion never cuts any off
+        const linked = (g) => {
+          const to = new Map(g.rooms.map((q) => [q.id, q.id]));
+          const top = (q) => (to.get(q) === q ? q : top(to.get(q)));
+          for (const c of g.connections) for (const q of c.rooms) to.set(top(q), top(c.rooms[0]));
+          return g.rooms.map((q) => g.rooms.findIndex((p) => top(p.id) === top(q.id)));
+        };
+        const linksBefore = linked(f);
+        const plan = DM.planExpandRoom(f, r.id, a, b);
+        const before = h.snapshot(dun);
+        const size = r.cells.length;
+        const label = r.label;
+        const id = r.id;
+        const res = DM.expandRoom(f, r.id, a, b);
+        ok(res.ok === plan.ok, `expand #${i}.${t}: the plan and the result differ`);
+        if (!res.ok) {
+          ok(h.snapshot(dun) === before, `expand #${i}.${t}: a refused expansion changed the dungeon`);
+          no++;
+          continue;
+        }
+        checkRooms(dun, `expand #${i}.${t}`);
+        const now = DM.floorView(dun, f.level || 1);
+        const grownRoom = now.rooms[id];
+        ok(grownRoom.label === label && grownRoom.cells.length === size + res.added && res.added > 0, `expand #${i}.${t}: the room did not grow by the squares added`);
+        const linksAfter = linked(now);
+        linksBefore.forEach((v, q) => ok(linksAfter[q] === linksAfter[v], `expand #${i}.${t}: room ${q} was cut off from room ${v}`));
+        ok(h.push(dun, 'Expand', before, res), `expand #${i}.${t}: not seen as a change`);
+        grown++;
+        if (plan.openings.length) cut++;
+        joined += plan.doorways.length;
+        movedIn += plan.entrances.length;
+      }
+      while (h.canUndo) h.undo(dun);
+      ok(DM.editState(dun) === built, `expand #${i}: undoing did not give the dungeon back`);
+    }
+    ok(grown > 100 && cut > 20 && joined > 3 && movedIn > 3 && no > 20, `too little was tried: ${grown} expanded, ${cut} hallways cut, ${joined} doorways, ${movedIn} entrances moved, ${no} refused`);
+    console.log(`  ${grown} rooms expanded (${no} refused): ${cut} took over hallway, ${joined} doors became doorways, ${movedIn} entrances moved out`);
+
+    // the door goes straight out with its wall, in the style it had
+    const g = hallFixture();
+    DM.addHallway(g, [[3, 1], [4, 1], [5, 1]]);
+    const conn = g.connections.find((c) => c.type === 'hall');
+    const door = conn.openings.find((o) => o.room === 0);
+    const other = conn.openings.find((o) => o.room === 1);
+    door.style = 'secret';
+    const res = DM.expandRoom(g, 0, [door.x, 0], [door.x + 1, 2]);
+    const after = g.connections[0].openings.find((o) => o.room === 0);
+    ok(res.ok && after && after.style === 'secret' && after.x === door.x + 1 && after.y === door.y && after.d === door.d, `the door did not move out with the wall: ${JSON.stringify(after)}`);
+    // all the way: the other room's door becomes a doorway between the two
+    const all = DM.expandRoom(g, 0, [0, 0], [5, 2]);
+    ok(all.ok && g.halls.length === 0 && g.connections.length === 1 && g.connections[0].type === 'door' && g.connections[0].openings[0].style === other.style, `closing the gap gave ${JSON.stringify(g.connections)}`);
+    ok(!DM.expandRoom(g, 0, [0, 0], [6, 0]).ok && !DM.expandRoom(g, 0, [1, 9], [2, 9]).ok && DM.planExpandRoom(g, 0, [0, 0], [1, 1]).same, 'an expansion into a room, away from the room, or inside it was let through');
+    ok(!DM.expandRoom(g, 0, [0, 0], [0, 70]).ok, 'a room grew past 60 squares');
+  }
+
   // stairs: a room with stairs cannot be moved; deleting one takes its stairs, unless they are the only ones
   {
     const dun = DM.generateDungeon({ ...base, levels: 3, levelStairs: 1, seed: 'rooms-stairs' });
@@ -4154,6 +4222,52 @@ console.log('== edit mode');
     r.draw();
     checkEdited(fx, 'after the tool tests');
     r.setEditMode(false);
+
+    // Shift-drag expands a room, from inside it or from outside into it
+    {
+      const g = hallFixture();
+      r.setDungeon(g);
+      r.view = { scale: 40, tx: 200, ty: 200 };
+      r.setEditMode(true);
+      r.setEditTool('room');
+      const changes = [];
+      const notes = [];
+      r.onRoomChange = (n) => changes.push(n);
+      r.onNote = (t) => notes.push(t);
+      const shift = { shiftKey: true };
+      hc.handlers.pointermove(ev(at(7, 1), shift));
+      ok(/Drag to expand room 2/.test(r._roomTip().text), 'the tag does not say that Shift-drag expands');
+      r._key({ key: 'Shift', code: 'ShiftLeft' }, false);
+      ok(/Drag to move room 2/.test(r._roomTip().text), 'letting go of Shift did not change the tag');
+      const sdrag = (cells) => {
+        hc.handlers.pointerdown(ev(at(...cells[0]), shift));
+        for (const c of cells.slice(1)) hc.handlers.pointermove(ev(at(...c), shift));
+        r.draw();
+      };
+      const up = (c) => hc.handlers.pointerup(ev(at(...c), shift));
+      sdrag([[6, 0], [8, 4]]);
+      ok(r._growDrag && r._growDrag.plan.ok && /Expand room 2 by 6 squares/.test(r._roomTip().text), `the expansion shown is ${JSON.stringify(r._roomTip())}`);
+      up([8, 4]);
+      ok(g.rooms.length === 2 && g.rooms[1].bbox.h === 5 && g.rooms[1].kind === 'rect' && changes.length === 1 && changes[0].kind === 'expand' && !r._growDrag, `expanding from inside gave ${JSON.stringify(g.rooms[1].bbox)}`);
+      // from outside: no room until the drag reaches one
+      sdrag([[2, 5], [1, 4]]);
+      ok(r._growDrag.id === null && /Drag into a room/.test(r._roomTip().text), 'a drag that has reached no room does not say so');
+      hc.handlers.pointermove(ev(at(1, 2), shift));
+      ok(r._growDrag.id === 0 && /Expand room 1 by 6 squares/.test(r._roomTip().text), `joining a room shows ${JSON.stringify(r._roomTip())}`);
+      up([1, 2]);
+      ok(g.rooms[0].cells.length === 15 && g.rooms[0].kind === 'irregular' && changes.length === 2, `expanding from outside gave ${g.rooms[0].cells.length} squares`);
+      sdrag([[4, 4], [4, 5]]);
+      up([4, 5]);
+      ok(changes.length === 2 && /reach/.test(notes[notes.length - 1]), 'a Shift-drag over bare ground did something');
+      sdrag([[7, 1]]);
+      up([7, 1]);
+      ok(changes.length === 2 && notes.length === 1, 'a Shift-click did something');
+      sdrag([[7, 1], [7, 7]]);
+      r._key({ code: 'Escape' }, true);
+      up([7, 7]);
+      ok(changes.length === 2 && !r._growDrag, 'Escape did not drop the expansion');
+      r.setEditMode(false);
+    }
 
     // the room tools: draw a rectangle, move a room, delete a room
     {

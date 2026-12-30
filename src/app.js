@@ -1301,7 +1301,7 @@
     doorTouch: 'Tap a wall to add a door (an entrance, on an outer wall) · tap a door to change it · press and hold to remove it · drag to pan',
     draw: 'Drag to draw a hallway · right-click a hallway to delete a stretch of it · hold Space to pan',
     drawTouch: 'Drag to draw a hallway · press and hold a hallway to delete a stretch of it · pick Doors to pan',
-    room: 'Drag empty squares to draw a room, or a room to move it · right-click a room to delete it · hold Space to pan',
+    room: 'Drag empty squares to draw a room, or a room to move it · Shift-drag to expand a room · right-click a room to delete it · hold Space to pan',
     roomTouch: 'Drag empty squares to draw a room, or a room to move it · press and hold a room to delete it · pick Doors to pan',
     stairs: 'Click a room square to add stairs down (Shift-click: up) · click stairs to remove them',
   };
@@ -1318,7 +1318,7 @@
     doorTouch: [['Tap', 'Add a door to a wall, or change a door'], ['Press and hold', 'Remove a door'], ['Drag', 'Pan']],
     draw: [['Left drag', 'Draw a hallway'], ['Right click', 'Delete a stretch of hallway'], ['Middle drag', 'Pan (or hold Space)']],
     drawTouch: [['Drag', 'Draw a hallway'], ['Press and hold', 'Delete a stretch of hallway'], ['Doors tool', 'Pan']],
-    room: [['Left drag', 'Draw a room (or move the room you start on)'], ['Right click', 'Delete a room'], ['Middle drag', 'Pan (or hold Space)']],
+    room: [['Left drag', 'Draw a room (or move the room you start on)'], ['Shift + drag', 'Expand a room, from inside it or into it'], ['Right click', 'Delete a room'], ['Middle drag', 'Pan (or hold Space)']],
     roomTouch: [['Drag', 'Draw a room (or move the room you start on)'], ['Press and hold', 'Delete a room'], ['Doors tool', 'Pan']],
     stairs: [['Left click', 'Add stairs down, or remove stairs'], ['Shift + click', 'Add stairs up'], ['Drag', 'Pan (left or middle button)']],
     stairsTouch: [['Tap', 'Add stairs down, or remove stairs'], ['Drag', 'Pan']],
@@ -1473,11 +1473,13 @@
     } else if (kind === 'move') {
       const lost = dropped.openings + dropped.doorways + dropped.entrances;
       note = `Moved room ${tag}${lost > 0 ? ` (${plural(lost, 'door')} went where it left)` : ''}.`;
+    } else if (kind === 'expand') {
+      note = `Expanded room ${tag}${dropped.entrances > 0 ? ` (${plural(dropped.entrances, 'entrance')} went where its wall was)` : ''}.`;
     } else {
       note = `Drew room ${tag}. Draw a hallway to it to add doors.`;
     }
     $('canvasHint').textContent = note;
-    recordEdit(`${kind === 'delete' ? 'Delete' : kind === 'move' ? 'Move' : 'Draw'} room ${tag}`, token, { dx, dy });
+    recordEdit(`${kind === 'delete' ? 'Delete' : kind === 'move' ? 'Move' : kind === 'expand' ? 'Expand' : 'Draw'} room ${tag}`, token, { dx, dy });
   };
   renderer.onLayoutChange = ({ kind, dx, dy, token } = {}) => {
     updateDoorLegend();
