@@ -397,16 +397,21 @@
     if (!r) return null;
     const list = [];
     if (r.kind === 'hoard') {
-      const o = r.parts[0];
-      for (const c of o.money) list.push({ text: `${fmt(c.amount)} ${c.unit.toUpperCase()}` });
-      for (const v of o.valuables) list.push({ text: `${L.lineText(v)} (${fmt(L.lineGp(v))} GP)` });
-      for (const it of o.items) list.push({ text: `${it.name} (${L.RARITY_LABEL[it.rarity]}, ${fmt(it.value)} GP)`, name: it.name, url: L.ddbUrl(it.name) || '' });
-      if (!o.items.length) list.push({ text: 'No magic items' });
+      list.push(...lootLines(L, r.parts[0]));
     } else {
       for (const o of r.parts) list.push({ text: `${o.creature}${o.count > 1 ? ` (${o.count})` : ''}: ${fmt(o.money[0].amount)} ${o.money[0].unit.toUpperCase()}` });
       for (const o of r.without || []) list.push({ text: `${o.creature}${o.count > 1 ? ` (${o.count})` : ''}: no coins` });
     }
     return { kind: r.kind, n, summary: r.summary, total: r.total, list, link: r.kind === 'hoard' ? LOOT_PAGE + r.parts[0].link : '' };
+  }
+  /** What one roll of the Loot Generator gave, a line for each pile of coins, valuable and magic item: [{ text, name?, url? }]. */
+  function lootLines(L, o) {
+    const list = [];
+    for (const c of o.money) list.push({ text: `${fmt(c.amount)} ${c.unit.toUpperCase()}` });
+    for (const v of o.valuables) list.push({ text: `${L.lineText(v)} (${fmt(L.lineGp(v))} GP)` });
+    for (const it of o.items) list.push({ text: `${it.name} (${L.RARITY_LABEL[it.rarity]}, ${fmt(it.value)} GP)`, name: it.name, url: L.ddbUrl(it.name) || '' });
+    if (o.mode === 'hoard' && !o.items.length) list.push({ text: 'No magic items' });
+    return list;
   }
   const LOOT_PAGE = 'https://loot.duckweed.dev/';
   /** Roll (or roll again) a room's loot: kind 'individual' or 'hoard'. Returns what the room now has, or null. */
@@ -534,6 +539,8 @@
   DM.encounterLine = encounterLine;
   DM.encounterMarkdown = encounterMarkdown;
   DM.usableLoot = usableLoot;
+  DM.lootLines = lootLines;
+  DM.LOOT_PAGE = LOOT_PAGE;
   DM.rollTreasure = rollTreasure;
   DM.applyTreasure = applyTreasure;
 })();

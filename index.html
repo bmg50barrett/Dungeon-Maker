@@ -34,7 +34,7 @@
   </header>
   <div class="app">
     <aside class="panel">
-      <!-- One form, laid out as five columns ("blades") that can each be collapsed to a thin strip. -->
+      <!-- One form, laid out as seven columns ("blades") that can each be collapsed to a thin strip. -->
       <form id="params" class="blades" novalidate autocomplete="off">
 
         <!-- column 1: the overall shape of the dungeon and how far apart its rooms are -->
@@ -368,7 +368,31 @@
           </div>
         </section>
 
-        <!-- column 5: results (summary), share and export, settings. (The buttons that build a dungeon are above the map.) -->
+        <!-- column 5: treasure on the map, from the Loot Generator (see src/treasure.js). The spots are listed by app.js -->
+        <section class="blade" id="blade-treasure" data-blade="treasure">
+          <h2 class="blade-head">
+            <button type="button" class="blade-toggle" aria-expanded="true" aria-controls="blade-treasure-body" title="Collapse Treasure">
+              <svg class="blade-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20V10C3 3 21 3 21 10V20ZM3 11H21"/><path d="M12 10v5"/></svg>
+              <span class="blade-title">Treasure</span>
+              <svg class="blade-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3L5 8l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+          </h2>
+          <div class="blade-body" id="blade-treasure-body">
+            <p class="encounter-roller" id="treasureStatus" hidden></p>
+            <div class="treasure-place">
+              <button type="button" class="outline-btn" id="placeTreasure" aria-pressed="false" aria-describedby="placeTreasureHint" title="Turn on the Treasure tool of Edit mode, then click a square inside a room">Place treasure</button>
+              <button type="button" class="info" aria-controls="placeTreasureHint" aria-expanded="false" aria-label="About placing treasure">i</button>
+              <p class="info-tip" role="tooltip" id="placeTreasureHint">Click a square inside a room to put treasure there, rolled by the Loot Generator. Drag it to move it, right-click it to remove it. New treasure starts with the settings you used last. Changing a setting does not roll: press Roll.</p>
+            </div>
+            <div class="treasure-head" id="treasureHead" hidden>
+              <span id="treasureCount"></span>
+              <button type="button" class="link-btn" id="saveTreasure" title="Save the treasure as a Markdown note, room by room">Save as note (.md)</button>
+            </div>
+            <div id="treasureList"></div>
+          </div>
+        </section>
+
+        <!-- column 6: results (summary), share and export, settings. (The buttons that build a dungeon are above the map.) -->
         <section class="blade" id="blade-export" data-blade="export">
           <h2 class="blade-head">
             <button type="button" class="blade-toggle" aria-expanded="true" aria-controls="blade-export-body" title="Collapse Export">
@@ -418,7 +442,7 @@
           </div>
         </section>
 
-        <!-- column 5: how the map is drawn, not how it is built: these change at once, without generating again -->
+        <!-- column 7: how the map is drawn, not how it is built: these change at once, without generating again -->
         <section class="blade" id="blade-display" data-blade="display">
           <h2 class="blade-head">
             <button type="button" class="blade-toggle" aria-expanded="true" aria-controls="blade-display-body" title="Collapse Display">
@@ -510,7 +534,7 @@
       <div class="map-stack" id="mapStack">
         <div class="toolbar">
           <div class="toolbar-row">
-            <button type="button" id="editMode" class="edit-toggle" aria-pressed="false" title="Edit the doors, hallways, rooms and stairs (E)" aria-keyshortcuts="E"><u>E</u>dit</button>
+            <button type="button" id="editMode" class="edit-toggle" aria-pressed="false" title="Edit the doors, hallways, rooms, stairs and treasure (E)" aria-keyshortcuts="E"><u>E</u>dit</button>
             <button type="button" id="roomNamesButton" class="names-toggle" aria-pressed="false" aria-controls="roomPanel" title="Give the rooms names, for the key under the picture">Room names</button>
             <button type="button" id="encounterButton" class="names-toggle" aria-pressed="false" aria-controls="encounterPanel" title="Encounters in the rooms, from the Encounter Roller">Encounters</button>
             <button type="button" id="undoEdit" title="Nothing to undo" aria-label="Undo" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="2 4 2 10 8 10"/><path d="M3.5 15a9 9 0 1 0 2.1-9.4L2 10"/></svg></button>
@@ -525,6 +549,7 @@
             <button type="button" data-tool="draw" aria-pressed="false" aria-keyshortcuts="H" title="Hallway (H): drag over squares to draw a hallway; right-click a hallway to delete the stretch under the pointer. Hold Space and drag to pan"><u>H</u>allway</button>
             <button type="button" data-tool="room" aria-pressed="false" aria-keyshortcuts="R" title="Room (R): drag over empty squares to draw a rectangular room, drag a room to move it (its doors go with it where they still meet a hallway), right-click a room to delete it (the rooms after it are renumbered). Hold Space and drag to pan"><u>R</u>oom</button>
             <button type="button" data-tool="stairs" id="stairsTool" aria-pressed="false" aria-keyshortcuts="S" title="Stairs (S): click a room square to put stairs down to the next level (Shift: up); click stairs to remove them" hidden><u>S</u>tairs</button>
+            <button type="button" data-tool="treasure" aria-pressed="false" aria-keyshortcuts="T" title="Treasure (T): click a square inside a room to put treasure there; click treasure for its settings; drag it to move it; right-click it to remove it. Drag elsewhere to pan"><u>T</u>reasure</button>
           </div>
           <!-- shown while Edit is on, under the tools: the mouse (or touch) controls of the tool that is picked; filled in by app.js -->
           <dl class="edit-controls" id="editControls" aria-label="Controls of this tool" hidden></dl>
@@ -579,6 +604,7 @@
             <li id="legendStairsEntrance" hidden><span class="sw sw-stairs"></span> Stairs entrance (inside)</li>
             <li id="legendLevelStairs" hidden><span class="sw sw-stairs"></span> Stairs to another level (&darr; down, &uarr; up)</li>
             <li id="legendEncounter" hidden><span class="sw sw-encounter"></span> Encounter (see Encounters)</li>
+            <li id="legendTreasure" hidden><span class="sw sw-treasure"></span> Treasure (see Treasure)</li>
           </ul>
         </section>
       </div>
@@ -594,7 +620,7 @@
   <dialog id="discardDialog" aria-labelledby="discardTitle" aria-describedby="discardText">
     <form method="dialog">
       <h2 id="discardTitle">Lose your edits?</h2>
-      <p id="discardText">Re-generating the dungeon will lose all edits you made to its doors and hallways, and any room names you typed. To keep them, save the picture or the data first.</p>
+      <p id="discardText">Re-generating the dungeon will lose all edits you made to its doors and hallways, any treasure you placed, and any room names you typed. To keep them, save the picture or the data first.</p>
       <div class="dialog-buttons">
         <button type="submit" value="cancel" id="discardKeep" autofocus>Keep editing</button>
         <button type="submit" value="discard" id="discardConfirm" class="danger">Generate anyway</button>
@@ -612,6 +638,7 @@
   <script src="src/labels.js"></script>
   <script src="src/palette.js"></script>
   <script src="src/encounters.js"></script>
+  <script src="src/treasure.js"></script>
   <script src="src/share.js"></script>
   <script src="src/hatch.js"></script>
   <script src="src/cave.js"></script>

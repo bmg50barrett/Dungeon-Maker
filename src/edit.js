@@ -230,6 +230,14 @@
     return shift;
   }
 
+  /** The treasure in a room (see treasure.js) goes where its squares go. */
+  function moveTreasures(room, dx, dy) {
+    for (const s of room.treasure || []) {
+      s.x += dx;
+      s.y += dy;
+    }
+  }
+
   /** Make the map just big enough for its rooms and hallways, top left at (0, 0). Returns how far everything moved. */
   function fitMap(d) {
     if (d._model) return fitLevels(d);
@@ -242,6 +250,7 @@
         r.cells = r.cells.map(move);
         r.labelCell = move(r.labelCell);
         r.bbox = { ...r.bbox, x: r.bbox.x + dx, y: r.bbox.y + dy };
+        moveTreasures(r, dx, dy);
       }
       for (const h of d.halls) h.cells = h.cells.map(move);
       for (const at of [...d.connections.flatMap((c) => c.openings), ...d.entrances]) {
@@ -645,6 +654,7 @@
     room.cells = plan.cells;
     room.labelCell = [room.labelCell[0] + mx, room.labelCell[1] + my];
     room.bbox = { ...room.bbox, x: room.bbox.x + mx, y: room.bbox.y + my };
+    moveTreasures(room, mx, my);
     const hallOps = [];
     for (const o of hallOpenings(d)) {
       if (o.room !== id) hallOps.push(o);
@@ -841,6 +851,11 @@
     room.area = room.cells.length;
     room.kind = room.area === room.bbox.w * room.bbox.h ? 'rect' : 'irregular';
     room.labelCell = DM.labelCandidates(room.cells)[0].slice(0, 2);
+    const treasure = [room, ...plan.joins].flatMap((r) => r.treasure || []);
+    if (treasure.length) {
+      room.treasure = treasure;
+      DM.settleLabels({ rooms: [room] }, d.stairs || []);
+    }
     const gone = new Set([...plan.lost, ...plan.doorways]);
     const hallOps = [...hallOpenings(d).filter((o) => !gone.has(o)), ...plan.openings];
     for (const o of plan.doorways) {
@@ -861,8 +876,8 @@
     return { ok: true, room, joined, losses, added: plan.cells.length, dropped: { entrances: plan.dropEntrances.length }, ...shift };
   }
 
-  // what every room has, or what a join is meant to settle (its number and its name); anything else in a room is content someone may miss
-  const ROOM_FIELDS = new Set(['id', 'label', 'kind', 'area', 'bbox', 'labelCell', 'cells', 'level', 'role', 'name']);
+  // what every room has, or what a join keeps or is meant to settle (its treasure, its number and its name); anything else in a room is content someone may miss
+  const ROOM_FIELDS = new Set(['id', 'label', 'kind', 'area', 'bbox', 'labelCell', 'cells', 'level', 'role', 'name', 'treasure']);
 
   /**
    * What would be deleted by a join that planExpandRoom gave (besides numbers and names), as a list of phrases: the encounters of the rooms
@@ -1041,6 +1056,7 @@
       const f = floorOf(root, level);
       const room = roomAt(f, x, y);
       if (!room) return { ok: false, reason: `(${x},${y}) is not a room square on level ${level}: stairs need a room square on both levels.` };
+      if ((room.treasure || []).some((s) => s.x === x && s.y === y)) return { ok: false, reason: `there is treasure at (${x},${y}) on level ${level}.` };
       if (busy(f, x, y)) return { ok: false, reason: `there is a door or an entrance at (${x},${y}) on level ${level}.` };
       rooms.push(room.id);
     }
@@ -1180,7 +1196,7 @@
   function floorState(d) {
     const cells = d.halls.flatMap((h) => h.cells.map(([x, y]) => key(x, y))).sort();
     const doors = d.connections.flatMap((c) => c.openings.map((o) => `${o.x},${o.y},${o.d},${o.style}${o.double ? `,${o.double}` : ''}`)).sort();
-    const numbers = d.rooms.map((r) => `${r.label}${r.name ? `:${r.name}` : ''}${r.bbox ? `@${r.bbox.x},${r.bbox.y},${r.bbox.w}x${r.bbox.h}#${r.cells.length}` : ''}`).join(',');
+    const numbers = d.rooms.map((r) => `${r.label}${r.name ? `:${r.name}` : ''}${r.bbox ? `@${r.bbox.x},${r.bbox.y},${r.bbox.w}x${r.bbox.h}#${r.cells.length}` : ''}${r.treasure ? DM.treasureState(r) : ''}`).join(',');
     const entrances = d.entrances.map((e) => `${e.kind},${e.x},${e.y},${e.d}`).join(';');
     return `${cells.join(';')}|${doors.join(';')}|${numbers}|${entrances}`;
   }

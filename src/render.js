@@ -16,7 +16,7 @@
   const MAX_SCALE = 80;
   const CLICK_SLOP = 4; // px a pointer may travel and still count as a click (not a drag) in edit mode
   const MAX_STROKE = 5000; // squares one hallway stroke may cover
-  const EDIT_TOOLS = ['door', 'draw', 'stairs', 'room'];
+  const EDIT_TOOLS = ['door', 'draw', 'stairs', 'room', 'treasure'];
   const DRAG_TOOLS = ['draw', 'room']; // a drag with these does something, so panning takes Space (or the middle button)
 
   // fills in the squares between two the pointer reported, for a hallway stroke (in edit.js)
@@ -68,6 +68,9 @@
       this._growDrag = null; // a room being expanded (room tool, Shift held): { a: [x, y], b: [x, y], id (null until the drag reaches a room), fixed, plan }
       this._hoverRoom = null; // the room under the pointer (room tool)
       this._space = false; // Space is held: dragging pans even while drawing
+      this.onTreasure = null; // called with { kind: 'click'|'remove', cell } or { kind: 'move', cell, to } (treasure tool)
+      this.selectedTreasure = null; // the treasure spot whose settings are open in the column: it has a ring round it
+      this._spotDrag = null; // a treasure spot being moved (treasure tool): { from: [x, y], to: [x, y], sx, sy, moved }
       this._inside = false; // is the pointer over the map?
 
       this._bindEvents();
@@ -123,6 +126,7 @@
       this._roomDrag = null;
       this._moveDrag = null;
       this._growDrag = null;
+      this._spotDrag = null;
       this._clearHover();
       this.requestDraw();
     }
@@ -143,7 +147,7 @@
       const tool = this.editMode ? this.editTool : '';
       cl.toggle('over-door', tool === 'door' && (!!this._hover || !!(this._hoverWall && (this._hoverWall.plan.ok || this._hoverWall.plan.entrance))));
       cl.toggle('tool-draw', (tool === 'draw' || (tool === 'room' && !this._hoverRoom)) && !this._space);
-      cl.toggle('over-hall', (tool === 'stairs' && !!this._hoverStair && this._hoverStair.can) || (tool === 'room' && !!this._hoverRoom && !this._space));
+      cl.toggle('over-hall', (tool === 'stairs' && !!this._hoverStair && this._hoverStair.can) || (tool === 'treasure' && !!this._hoverCell && this._treasureTip(this._hoverCell).can) || (tool === 'room' && !!this._hoverRoom && !this._space));
     }
 
     /**
@@ -397,7 +401,7 @@
       c.addEventListener('pointerdown', (e) => {
         c.setPointerCapture(e.pointerId);
         // with the room, door and draw tools the right button deletes (below, in contextmenu): it neither draws, pans nor clicks
-        if (this.editMode && (this.editTool === 'room' || this.editTool === 'door' || this.editTool === 'draw') && e.button === 2) return;
+        if (this.editMode && (this.editTool === 'room' || this.editTool === 'door' || this.editTool === 'draw' || this.editTool === 'treasure') && e.button === 2) return;
         // with the draw tool a drag draws a hallway; the middle button, or Space held, pans as usual
         if (this.editMode && this.editTool === 'draw' && e.button === 0 && !this._space) {
           this._stroke = { cells: [this._cellAt(e)], plan: null };
@@ -416,6 +420,14 @@
           this.requestDraw();
           return;
         }
+        // with the treasure tool a drag that starts on a spot moves it (any other drag pans)
+        if (this.editMode && this.editTool === 'treasure' && e.button === 0) {
+          const cell = this._cellAt(e);
+          if (this.dungeon && DM.treasureAt(this.dungeon, cell[0], cell[1])) {
+            this._spotDrag = { from: cell, to: cell, sx: e.clientX, sy: e.clientY, moved: false };
+            return;
+          }
+        }
         this._drag = { x: e.clientX, y: e.clientY, tx: this.view.tx, ty: this.view.ty, moved: false };
         c.classList.add('dragging');
       });
@@ -426,6 +438,15 @@
         }
         if (this._roomDrag || this._moveDrag || this._growDrag) {
           this._dragRoom(e);
+          return;
+        }
+        if (this._spotDrag) {
+          const drag = this._spotDrag;
+          if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < CLICK_SLOP) return;
+          drag.moved = true;
+          drag.to = this._cellAt(e);
+          this._hoverCell = drag.to;
+          this.requestDraw();
           return;
         }
         if (!this._drag) {
@@ -454,6 +475,14 @@
           this._finishRoomDrag(e);
           return;
         }
+        if (this._spotDrag) {
+          const { from, to } = this._spotDrag;
+          this._spotDrag = null;
+          const moved = from[0] !== to[0] || from[1] !== to[1];
+          if (this.onTreasure) this.onTreasure(moved ? { kind: 'move', cell: from, to } : { kind: 'click', cell: from });
+          this.requestDraw();
+          return;
+        }
         const drag = this._drag;
         end();
         if (this.editMode && drag && !drag.moved) this._clickAt(e);
@@ -463,6 +492,7 @@
         this._roomDrag = null;
         this._moveDrag = null;
         this._growDrag = null;
+        this._spotDrag = null;
         end();
         this.requestDraw();
       });
@@ -479,6 +509,14 @@
           e.preventDefault();
           this._stroke = null;
           this._deleteStretchAt(this._cellAt(e));
+          this.requestDraw();
+          return;
+        }
+        if (this.editTool === 'treasure') {
+          e.preventDefault();
+          this._spotDrag = null; // (a long press: letting go is not a click too)
+          this._drag = null;
+          if (this.onTreasure) this.onTreasure({ kind: 'remove', cell: this._cellAt(e) });
           this.requestDraw();
           return;
         }
@@ -580,6 +618,10 @@
 
     /** A click in edit mode: with the door tool a click on a wall puts a door in it (an entrance if nothing is beside it), and a click on a door changes it to its next state; with the stairs tool stairs are added or removed. */
     _clickAt(e) {
+      if (this.editTool === 'treasure') {
+        if (this.onTreasure) this.onTreasure({ kind: 'click', cell: this._cellAt(e) });
+        return;
+      }
       if (this.editTool === 'stairs') {
         const plan = this._stairPlan(this._cellAt(e), e.shiftKey);
         if (!plan) return;
@@ -693,6 +735,23 @@
       const p = DM.stairProblem(d, upper, x, y);
       if (!p.ok) return { kind: 'add', upper, can: false, text: p.reason };
       return { kind: 'add', upper, can: true, text: `Click to add stairs ${up ? 'up to' : 'down to'} level ${up ? level - 1 : level + 1}` };
+    }
+
+    /** What the treasure tool says over square `cell`: { can (would a click do something?), text ('' away from the rooms) }. */
+    _treasureTip(cell) {
+      const d = this.dungeon;
+      if (!d) return { can: false, text: '' };
+      const [x, y] = cell;
+      if (this._spotDrag) {
+        const [fx, fy] = this._spotDrag.from;
+        const why = x === fx && y === fy ? '' : DM.treasureProblem(d, x, y);
+        return { can: !why, text: why || 'Let go to put it here' };
+      }
+      const at = DM.treasureAt(d, x, y);
+      if (at) return { can: true, text: DM.treasureLine(at.spot) };
+      if (!DM.roomAt(d, x, y)) return { can: false, text: '' };
+      const why = DM.treasureProblem(d, x, y);
+      return { can: !why, text: why || 'Click to place treasure' };
     }
 
     // ---- drawing and moving rooms -------------------------------------------
@@ -855,7 +914,8 @@
         this.requestDraw();
         return;
       }
-      if (e.code === 'Escape' && down && (this._stroke || this._roomDrag || this._moveDrag || this._growDrag)) {
+      if (e.code === 'Escape' && down && (this._stroke || this._roomDrag || this._moveDrag || this._growDrag || this._spotDrag)) {
+        this._spotDrag = null;
         this._stroke = null;
         this._roomDrag = null;
         this._moveDrag = null;
@@ -1121,6 +1181,7 @@
 
       this._drawDoors(model.doors, s);
       this._drawStairs(model.stairs, s);
+      this._drawTreasure(edit);
       this._drawEntrances(
         dungeon.entrances.filter((e) => e.kind !== 'stairs'),
         s
@@ -1157,6 +1218,10 @@
       if (edit && this.editTool === 'stairs' && this._hoverStair && this._hoverCell) {
         const text = this._hoverStair.text.charAt(0).toUpperCase() + this._hoverStair.text.slice(1);
         this._drawTip((this._hoverCell[0] + 0.5) * s + view.tx, this._hoverCell[1] * s + view.ty - 14, text);
+      }
+      if (edit && this.editTool === 'treasure' && this._hoverCell) {
+        const { text } = this._treasureTip(this._hoverCell);
+        if (text) this._drawTip((this._hoverCell[0] + 0.5) * s + view.tx, this._hoverCell[1] * s + view.ty - 14, text.charAt(0).toUpperCase() + text.slice(1));
       }
       if (scaleBar) this._drawScaleBar();
     }
@@ -1344,6 +1409,15 @@
         outline([this._hoverCell]);
         ctx.globalAlpha = 1;
       }
+      if (this.editTool === 'treasure' && this._hoverCell) {
+        const { can, text } = this._treasureTip(this._hoverCell);
+        if (text) {
+          ctx.globalAlpha = can ? 1 : 0.4;
+          ctx.lineWidth = 2 * px;
+          outline([this._hoverCell]);
+          ctx.globalAlpha = 1;
+        }
+      }
       if (this.editTool === 'draw' && this._hoverStretch && !this._stroke) {
         ctx.globalAlpha = 0.4;
         ctx.fillStyle = T.arrow;
@@ -1511,6 +1585,47 @@
         ctx.stroke();
         ctx.strokeRect(st.x + inset, st.y + inset, 1 - 2 * inset, 1 - 2 * inset);
       }
+    }
+
+    /** A chest on each square with treasure (world space); in Edit mode the one whose settings are open has a ring round it. */
+    _drawTreasure(edit) {
+      const ctx = this.ctx;
+      for (const room of this.dungeon.rooms) {
+        for (const spot of room.treasure || []) {
+          this._drawChest(ctx, spot.x + 0.14, spot.y + 0.17, 0.72, 0.66);
+          if (edit && spot === this.selectedTreasure) {
+            ctx.strokeStyle = this.theme.arrow;
+            ctx.lineWidth = 2.5 / this.view.scale;
+            ctx.strokeRect(spot.x + 0.03, spot.y + 0.03, 0.94, 0.94);
+          }
+        }
+      }
+    }
+
+    /** A treasure chest that fills the box (x, y, w, h): a domed lid over a body, with a lock where they meet. */
+    _drawChest(ctx, x, y, w, h) {
+      const T = this.theme;
+      const seam = y + h * 0.42;
+      ctx.save();
+      ctx.lineWidth = w * 0.09;
+      ctx.lineJoin = 'round';
+      ctx.fillStyle = T.doorFill;
+      ctx.strokeStyle = T.doorStroke;
+      ctx.beginPath();
+      ctx.moveTo(x, y + h);
+      ctx.lineTo(x, seam);
+      ctx.bezierCurveTo(x, y - h * 0.06, x + w, y - h * 0.06, x + w, seam);
+      ctx.lineTo(x + w, y + h);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(x, seam);
+      ctx.lineTo(x + w, seam);
+      ctx.stroke();
+      ctx.fillStyle = T.doorStroke;
+      ctx.fillRect(x + w * 0.39, seam - h * 0.08, w * 0.22, h * 0.3);
+      ctx.restore();
     }
 
     /** "E3" badge on top of each stairs cell (screen space, so it stays readable when zoomed out). */
@@ -1815,6 +1930,7 @@
       if (d.entrances.some((e) => e.kind === 'stairs')) items.push({ kind: 'stairs', text: 'Stairs entrance' });
       if ((d.stairs || []).length > 0) items.push({ kind: 'stairs', text: 'Stairs to another level (\u2193 down, \u2191 up)' });
       if (d.rooms.some((r) => r.encounter)) items.push({ kind: 'encounter', text: 'Encounter' });
+      if (d.rooms.some((r) => r.treasure)) items.push({ kind: 'treasure', text: 'Treasure' });
 
       const swW = 26 * ui;
       const swH = 16 * ui;
@@ -1987,6 +2103,8 @@
         }
         ctx.stroke();
         ctx.strokeRect(x0, y, dw, h);
+      } else if (kind === 'treasure') {
+        this._drawChest(ctx, x + w / 2 - h * 0.5, y + h * 0.04, h, h * 0.92);
       } else if (kind === 'encounter') {
         // the diamond beside a room's number
         const r = h * 0.38;

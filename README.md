@@ -550,6 +550,25 @@ like `p5-5.dh.tcrypt.yundead`: p party, d difficulty, a chance, z zone, g gang, 
 `encr` (rerolls, `level-id.count` by commas,
 where `id` is the room's id in the data, not its number). Pages from before encounters ignore them.
 
+## Treasure
+
+The **Treasure** column (after Encounters; folded away on a first visit) puts treasure on squares of the rooms, rolled by the
+[Loot Generator](https://github.com/bmg50barrett/Loot-Generator). Each spot is a chest on the map, in the legend and in the picture's key.
+
+- **Place treasure** turns on the **Treasure** tool of Edit mode (key **T**). Click a square inside a room to put treasure there; it is
+  rolled at once. Click a chest to open its settings, drag it to another square to move it, right-click it (on a touch screen,
+  press and hold) to remove it. Treasure cannot share a square with stairs or other treasure. A room's number keeps clear of its chests.
+- **Settings** are each spot's own, and are the generator's options for its kind: **Hoard** (monster CR, party level, theme,
+  multiplier, average coins, hoarder, coins only), **Individual** (monster CR, number of creatures, multiplier, average coins) or **Magic
+  items** (number of items, rarity, party level, theme). A new spot starts with the settings used last; the first is a hoard for the
+  party of the Encounters column. Changing a setting does not roll: press **Roll**. **Reroll** rolls fresh dice.
+- **Open in Loot Generator** opens the same roll there. **Save as note (.md)** writes all the treasure, room by room.
+- Placing, moving, removing and rolling treasure are edits: undo takes them back, and the dungeon is kept on this device. Treasure goes with its room when
+  the room is moved or joined to another, and goes when the room is deleted or its level is built again.
+- A share link holds the spots (`trs`: `level-x-y~settings~seed`, by commas, the settings like `h.c5.l7.tarcana.x150`), except those in rooms
+  changed by hand, which the link does not rebuild; Copy link says how many. The data (JSON) has each room's in `room.treasure`.
+- The generator's `loot.js` is loaded, never copied, as for the loot of an encounter. The MCP server describes and draws treasure, but does not place it.
+
 ## Share and export
 
 At the bottom of the Export column (Share & export). All of it is made in the page: nothing is uploaded.
@@ -689,6 +708,7 @@ src/hatch.js             hatched edges, the pen strokes along the walls: `DM.hat
 src/cave.js              cave walls, the wavering outlines of walls and floors: `DM.caveOutline`
 src/palette.js           map colors: the ready-made choices per category, `DM.themeFrom`
 src/encounters.js        encounters in the rooms from the Encounter Roller (loaded from the user's copy): `DM.rollEncounters`, `DM.rerollRoom`, link keys, the Markdown note
+src/treasure.js          treasure on the map from the Loot Generator: `DM.addTreasure`, `DM.rollTreasureSpot`, link key, the Markdown note
 src/share.js             share links, file names, JSON and caption for exports: `DM.encodeShare`, `DM.decodeShare`
 src/edit.js              hallway and room editing on the data: `DM.planHallway`, `DM.addHallway`, `DM.deleteHallStretch`, `DM.planRoom`, `DM.addRoom`, `DM.planMoveRoom`, `DM.moveRoom`, `DM.planExpandRoom`, `DM.expandRoom`, `DM.deleteRoom`, `DM.editState`, `DM.walkCells`
 src/history.js           undo and redo: `DM.EditHistory`, steps kept as copies of the dungeon

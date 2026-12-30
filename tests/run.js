@@ -21,6 +21,7 @@ require('../src/history.js');
 require('../src/labels.js');
 require('../src/palette.js');
 require('../src/encounters.js');
+require('../src/treasure.js');
 require('../src/share.js');
 const DM = globalThis.DM;
 const { DX, DY, OPP } = DM.DIRS;
@@ -2257,11 +2258,11 @@ console.log('== page layout');
   for (const f of ['roomCount', 'avgRoomSize', 'minRoomWidth', 'minRoomLength', 'sizeVariance', 'entrances', 'connectionRandomness']) used.add(`err-${f}`).add(f);
   for (const id of used) if (!ids.includes(id)) fail('layout', `app.js looks up #${id}, which is not on the page`);
 
-  // the inputs are split into six collapsible columns: layout (with room spacing), rooms, hallways (with entrances), encounters, seed / generation / results, then display
+  // the inputs are split into seven collapsible columns: layout (with room spacing), rooms, hallways (with entrances), encounters, seed / generation / results, then display
   const blades = [...html.matchAll(/<section class="blade" id="blade-([a-z]+)" data-blade="([a-z]+)"/g)];
-  if (JSON.stringify(blades.map((m) => m[2])) !== JSON.stringify(['layout', 'rooms', 'hallways', 'encounters', 'export', 'display'])) fail('layout', `columns are [${blades.map((m) => m[2])}]`);
+  if (JSON.stringify(blades.map((m) => m[2])) !== JSON.stringify(['layout', 'rooms', 'hallways', 'encounters', 'treasure', 'export', 'display'])) fail('layout', `columns are [${blades.map((m) => m[2])}]`);
   // on a first visit Encounters, Export and Display start collapsed (the three columns that shape the dungeon are open)
-  if (!/let closed = \['rooms', 'encounters', 'export', 'display'\];/.test(appJs)) fail('layout', 'a first visit should start with only Layout and Hallways open');
+  if (!/let closed = \['rooms', 'encounters', 'treasure', 'export', 'display'\];/.test(appJs)) fail('layout', 'a first visit should start with only Layout and Hallways open');
   for (const [, id, name] of blades) {
     if (id !== name) fail('layout', `column ${name} has id blade-${id}`);
     if (!html.includes(`aria-controls="blade-${name}-body"`) || !html.includes(`id="blade-${name}-body"`)) fail('layout', `the toggle of column ${name} does not control its body`);
@@ -2419,7 +2420,7 @@ console.log('== page layout');
   if (!/@media print[\s\S]*\.map-title/.test(stageCss)) fail('layout', 'the title is not hidden when printing (the printed page is the picture alone)');
   // one form wraps all four columns, so Enter in any field generates
   const formAt = html.indexOf('<form id="params"');
-  if (formAt < 0 || blades.some((m) => m.index < formAt) || html.indexOf('</form>') < blades[blades.length - 1].index) fail('layout', 'the six columns are not all inside the one form');
+  if (formAt < 0 || blades.some((m) => m.index < formAt) || html.indexOf('</form>') < blades[blades.length - 1].index) fail('layout', 'the seven columns are not all inside the one form');
   console.log('  done');
 }
 
@@ -4544,19 +4545,19 @@ console.log('== edit mode');
     // each button underlines the letter of its key (E for Edit, D H R S for the tools)
     for (const [m, k] of [...tools.matchAll(/data-tool="(\w+)"[^>]*aria-keyshortcuts="(\w)"[^>]*><u>(\w)<\/u>/g)].map((x) => [x[1], x[2]])) if (!m) fail('edit', `no tool for key ${k}`);
     if ([...tools.matchAll(/aria-keyshortcuts="(\w)"[^>]*><u>(\w)<\/u>/g)].some((x) => x[1] !== x[2]) || [...tools.matchAll(/aria-keyshortcuts="\w"/g)].length !== [...tools.matchAll(/<u>\w<\/u>/g)].length) fail('edit', 'the underlined letter of a tool button is not its key');
-    if (buttons.join() !== 'door|true|Doors,draw|false|Hallway,room|false|Room') fail('edit', `the edit tools are [${buttons}]`);
+    if (buttons.join() !== 'door|true|Doors,draw|false|Hallway,room|false|Room,treasure|false|Treasure') fail('edit', `the edit tools are [${buttons}]`);
     if (!/id="editTools"[^>]*\shidden/.test(tools)) fail('edit', 'the edit tools should be hidden until Edit is on');
     if (!/id="editControls"[^>]*\shidden/.test(html) || html.indexOf('id="editControls"') < html.indexOf('id="editTools"')) fail('edit', 'the controls list should be under the tools, hidden until Edit is on');
-    for (const tool of ['door', 'draw', 'room', 'stairs']) {
+    for (const tool of ['door', 'draw', 'room', 'stairs', 'treasure']) {
       const rows = (app.match(new RegExp(`\\n    ${tool}: \\[(.*)\\],\\n`)) || [])[1] || '';
       if (!/Right click|Left click|Left drag|Shift/.test(rows) || !/Pan/.test(rows)) fail('edit', `the ${tool} tool has no list of controls with panning in it`);
     }
     if (!/\$\('editControls'\)\.hidden = !on/.test(app)) fail('edit', 'the controls list is not shown and hidden with Edit mode');
     // the keys: E for Edit mode, D H R S for the tools (not while typing, not with Ctrl, Cmd or Alt, and the tools only in Edit mode)
-    if (!/TOOL_KEYS = \{ d: 'door', h: 'draw', r: 'room', s: 'stairs' \}/.test(app) || !/key === 'e'[^]{0,40}setEditMode\(!on\)/.test(app) || !/on && TOOL_KEYS\[key\][^]{0,300}setEditTool\(TOOL_KEYS\[key\]\)/.test(app)) fail('edit', 'the tool keys are not wired up in app.js');
+    if (!/TOOL_KEYS = \{ d: 'door', h: 'draw', r: 'room', s: 'stairs', t: 'treasure' \}/.test(app) || !/key === 'e'[^]{0,40}setEditMode\(!on\)/.test(app) || !/on && TOOL_KEYS\[key\][^]{0,300}setEditTool\(TOOL_KEYS\[key\]\)/.test(app)) fail('edit', 'the tool keys are not wired up in app.js');
     const keyHandler = app.slice(app.indexOf('const TOOL_KEYS'), app.indexOf('renderer.onDoorChange = '));
     if (!/e\.ctrlKey \|\| e\.metaKey \|\| e\.altKey/.test(keyHandler) || !/'INPUT'/.test(keyHandler) || !/discardDialog/.test(keyHandler)) fail('edit', 'the tool keys must leave typing, Ctrl/Cmd/Alt chords and open boxes alone');
-    for (const [tool, k] of [['door', 'D'], ['draw', 'H'], ['room', 'R'], ['stairs', 'S']]) {
+    for (const [tool, k] of [['door', 'D'], ['draw', 'H'], ['room', 'R'], ['stairs', 'S'], ['treasure', 'T']]) {
       if (!new RegExp(`data-tool="${tool}"[^>]*aria-keyshortcuts="${k}"`).test(html)) fail('edit', `the ${tool} button does not say its key is ${k}`);
     }
     const toolbarAt = html.indexOf('<div class="toolbar">');
@@ -4596,7 +4597,7 @@ console.log('== edit mode');
   if (calls !== 6 || guarded < 3) fail('edit', `generate() is called ${calls} times; the buttons that call it should all ask first (found ${guarded} that do)`);
   if (!/editsAsBuilt = DM\.editState\(dungeon\)/.test(app) || !/DM\.editState\(DM\.current\) !== editsAsBuilt/.test(app)) fail('edit', 'app.js does not tell whether a door or hallway was changed since the dungeon was built');
   if (!/renderer\.onDoorChange = \([^)]*\) => \{\s*updateDoorLegend\(\);/.test(app) || !/\$\('editMode'\)\.addEventListener\('click'/.test(app) || !/renderer\.setEditMode\(on\)/.test(app)) fail('edit', 'the Edit button is not wired to the renderer');
-  if (!/editsMade\(\) \? '[^']*without your edits/.test(app)) fail('edit', 'Copy link should say a link does not carry edits');
+  if (!/edited \? `[^`]*without your edits/.test(app)) fail('edit', 'Copy link should say a link does not carry edits');
   for (const k of ['Path2D', 'window', 'requestAnimationFrame', 'document']) delete globalThis[k]; // (the stand-ins are only for this section)
   console.log('  done');
 }
@@ -5267,6 +5268,106 @@ console.log('== statistics');
   DM.tidyDoubleDoors(d);
   if (o.double) fail('double doors', 'a double door whose second door no longer joins the room stayed double');
   console.log(`  12 dungeons each, doors that are double: ${JSON.stringify(counts)}`);
+}
+
+console.log('Treasure');
+{
+  const bad = (msg) => fail('treasure', msg);
+  // a stand-in for the Loot Generator (the real one is used too, when its folder is beside this one)
+  const stub = {
+    RARITY_LABEL: { rare: 'Rare' }, lineText: (v) => v.name, lineGp: (v) => v.total, ddbUrl: () => null,
+    roll: (o) => ({ mode: o.mode, title: `${o.mode} ${o.cr}`, total: 5, money: [{ amount: 5, unit: 'gp' }], valuables: [], items: [], link: `#s=${o.seed}` }),
+  };
+  let L = stub;
+  try {
+    L = require('../../Loot-Generator/loot.js');
+  } catch (err) {
+    console.log('  (no Loot-Generator folder beside this one: a stand-in is used)');
+  }
+
+  // settings: each kind keeps only what it uses, codes come back as they were, and nonsense takes the starting values
+  const full = { mode: 'items', cr: 9, level: 12, theme: 'relics', count: 4, items: 3, rarity: 'very-rare', multiplier: 1.5, average: true, hoarder: true, coinsOnly: true };
+  const codes = { items: 'm.l12.q3.trelics.rvery-rare', hoard: 'h.c9.l12.trelics.x150.a.d.o', individual: 'i.c9.n4.x150.a' };
+  for (const [mode, code] of Object.entries(codes)) {
+    if (DM.treasureOptionsCode({ ...full, mode }) !== code) bad(`the code of ${mode} is ${DM.treasureOptionsCode({ ...full, mode })}, not ${code}`);
+    if (DM.treasureOptionsCode(DM.parseTreasureOptions(code)) !== code) bad(`${code} does not come back as it was`);
+  }
+  for (const junk of ['', 'z', 'h.c999.lx.x-5.t<b>', 'q..,.']) {
+    const o = DM.parseTreasureOptions(junk);
+    if (!(o.cr <= 30 && o.level >= 1 && o.multiplier > 0 && /^[a-z-]+$/.test(o.theme))) bad(`${junk} gives ${JSON.stringify(o)}`);
+  }
+  if (DM.cleanTreasureOptions({ cr: '' }).cr !== 3 || DM.cleanTreasureOptions({ count: 500 }).count !== 100) bad('a number out of range or missing is not put right');
+
+  const inRoom = (d) => DM.treasureList(d).every(({ room, spot }) => room.cells.some(([x, y]) => x === spot.x && y === spot.y));
+  const built = () => DM.generateDungeon({ roomCount: 8, avgRoomSize: 30, sizeVariance: 30, entrances: 1, connectionType: 'hall', connectionRandomness: 14, seed: 'treasure', levels: 2 });
+  const d = built();
+  const plain = DM.editState(d);
+  const f2 = DM.floorView(d, 2);
+  const free = (f, r) => r.cells.find(([x, y]) => !DM.treasureProblem(f, x, y));
+  const room = f2.rooms[2];
+  const [x, y] = free(f2, room);
+  if (DM.addTreasure(f2, -5, -5, {}).ok) bad('treasure went outside the rooms');
+  const st = f2.stairs[0];
+  if (DM.addTreasure(f2, st.x, st.y, {}).ok) bad('treasure went on stairs');
+  const spot = DM.addTreasure(f2, x, y, { mode: 'hoard', cr: 5, level: 5 }, 'abc123').spot;
+  if (DM.addTreasure(f2, x, y, {}).ok) bad('two spots went on one square');
+  if (!DM.treasurePending(spot)) bad('a spot that was never rolled should be waiting');
+  if (DM.applyTreasureSpots(L, d) !== 1 || spot.seed !== 'abc123' || !spot.loot.list.length) bad('a waiting spot is not rolled from its own seed');
+  if (L !== stub) {
+    const same = L.roll({ mode: 'hoard', cr: 5, level: 5, seed: 'abc123' });
+    if (same.total !== spot.loot.total || !spot.loot.link.endsWith(same.link)) bad('a spot is not the roll its link opens in the Loot Generator');
+    for (const mode of ['individual', 'items']) if (!L.roll({ ...full, mode, seed: 'q' }).total) bad(`the Loot Generator gives nothing for ${mode}`);
+  }
+  spot.options = DM.cleanTreasureOptions({ ...spot.options, cr: 9 });
+  if (!DM.treasurePending(spot)) bad('changed settings are not shown as waiting');
+  DM.rollTreasureSpot(L, spot, 'xyz789');
+  if (DM.treasurePending(spot) || spot.seed !== 'xyz789') bad('Roll does not use the settings and new dice');
+
+  // edits: treasure is one, goes with its room, and is kept by a join
+  if (DM.editState(d) === plain) bad('placing treasure should count as an edit');
+  if (DM.withoutTreasure(DM.editState(d)) !== plain) bad('withoutTreasure leaves something behind');
+  if (DM.withoutTreasure(DM.editState(d)).split('||').length !== DM.editState(d).split('||').length) bad('treasure breaks the levels apart in the edit text');
+  const first = DM.addTreasure(DM.floorView(d, 1), ...free(d, d.rooms[0]), {}, 'first1').spot;
+  const before = [first.x, first.y];
+  const grown = DM.addRoom(DM.floorView(d, 2), [-6, -4], [-3, -2]); // (the map grows up and left: every level moves)
+  if (!grown.ok || first.x !== before[0] + grown.dx || first.y !== before[1] + grown.dy || !inRoom(d)) bad('treasure does not move with the map');
+  const loose = grown.room;
+  DM.addTreasure(DM.floorView(d, 2), loose.cells[0][0], loose.cells[0][1], {}, 'loose1');
+  if (!DM.moveRoom(DM.floorView(d, 2), loose.id, -2, 0).ok || !inRoom(d)) bad('treasure does not move with its room');
+  const a = DM.generateDungeon({ roomCount: 2, avgRoomSize: 20, sizeVariance: 0, entrances: 1, connectionType: 'hall', connectionRandomness: 0, seed: 'join' });
+  for (const r of a.rooms) DM.addTreasure(a, ...free(a, r), {}, `r${r.id}`);
+  const xs = a.rooms.flatMap((r) => r.cells.map((c) => c[0]));
+  const ys = a.rooms.flatMap((r) => r.cells.map((c) => c[1]));
+  const joined = DM.expandRoom(a, 0, [Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]);
+  if (!joined.ok || joined.losses.some((l) => /treasure/.test(l)) || DM.treasureList(a).length !== 2 || !inRoom(a)) bad('a join does not keep the treasure of both rooms');
+
+  // moving and removing
+  const e = built();
+  const f = DM.floorView(e, 1);
+  const from = free(f, f.rooms[0]);
+  DM.addTreasure(f, ...from, {}, 'mv');
+  const to = free(f, f.rooms[1]);
+  if (!DM.moveTreasure(f, ...from, ...to).ok || f.rooms[0].treasure || f.rooms[1].treasure.length !== 1) bad('treasure does not move to another room');
+  if (!DM.stairProblem(f, 1, ...to).reason) bad('stairs could go on treasure');
+  // links: the spots come back, on every level; ones in changed rooms are left out, and nonsense is ignored
+  const g = DM.floorView(e, 2);
+  DM.addTreasure(g, ...free(g, g.rooms[3]), full, 'lvl2');
+  const link = (dun) => DM.treasureForLink(dun, DM.generateDungeon({ ...dun.params }));
+  const l1 = link(e);
+  if (l1.left !== 0 || l1.spots.length !== 2) bad(`a link would leave out ${l1.left} spots of an unedited dungeon`);
+  const text = DM.encodeShare({ params: e.params, treasure: l1.spots });
+  const opened = built();
+  if (DM.placeTreasure(opened, DM.decodeShare(text).treasure) !== 2 || DM.editState(opened) !== DM.editState(e)) bad('treasure does not come back from a link');
+  if (DM.decodeShare('v=8&seed=1').treasure.length || DM.decodeShare('seed=1&trs=1-2~h,<b>,1-1-1~h~%3Cb%3E').treasure.length) bad('nonsense in a link gives treasure');
+  if (DM.placeTreasure(built(), [{ level: 9, x: 0, y: 0, code: 'h', seed: 'a' }, { level: 1, x: 999, y: 0, code: 'h', seed: 'a' }]) !== 0) bad('a spot off the map was placed');
+  DM.moveRoom(DM.floorView(e, 1), 1, 0, 0);
+  e.rooms[1].cells = e.rooms[1].cells.slice(1);
+  if (link(e).left !== 1) bad('a spot in a changed room should be left out of a link');
+  if (DM.removeTreasure(g, 0, -1).ok || !DM.removeTreasure(f, ...to).ok || f.rooms[1].treasure) bad('treasure is not removed');
+  // the note
+  DM.applyTreasureSpots(L, opened);
+  if ((DM.treasureMarkdown(opened).match(/^## Room /gm) || []).length !== 2) bad('the note does not list the rooms with treasure');
+  console.log('  settings, placing, moving with rooms and map, joins, links, note');
 }
 
 console.log(failures === 0 ? '\nALL CHECKS PASSED' : `\n${failures} FAILURE(S)`);

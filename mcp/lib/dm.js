@@ -13,7 +13,7 @@ const path = require('path');
 const { createCanvas, Path2D, GlobalFonts } = require('@napi-rs/canvas');
 
 const SRC = path.join(__dirname, '..', '..', 'src');
-const MODULES = ['rng', 'shapes', 'layout', 'building', 'generator', 'edit', 'history', 'labels', 'palette', 'encounters', 'share', 'hatch', 'cave', 'render'];
+const MODULES = ['rng', 'shapes', 'layout', 'building', 'generator', 'edit', 'history', 'labels', 'palette', 'encounters', 'treasure', 'share', 'hatch', 'cave', 'render'];
 
 let DM = null;
 

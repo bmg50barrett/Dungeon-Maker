@@ -70,6 +70,7 @@ body {
 .blade:nth-child(4):not(.collapsed) { grid-column: 5; }
 .blade:nth-child(5):not(.collapsed) { grid-column: 6; }
 .blade:nth-child(6):not(.collapsed) { grid-column: 7; }
+.blade:nth-child(7):not(.collapsed) { grid-column: 8; }
 .blade[data-blade="display"], .blade[data-blade="layout"] { width: 268px; } /* little in them, so they take less of the map's room */
 /* opening and closing a column slides it (the map grows or shrinks beside it) and fades its title in the new place */
 .blade { overflow: hidden; transition: width 0.22s ease; }
@@ -531,6 +532,9 @@ input[aria-invalid='true'] { border-color: var(--heading); box-shadow: inset 0 0
 }
 .sw-entrance { width: 16px; height: 8px; margin: 0 3px; background: var(--c-entrance, var(--wine)); border-color: var(--c-entrance-line, var(--ink)); }
 .sw-encounter { width: 10px; height: 10px; margin: 0 6px 0 6px; border: 0; background: var(--c-arrow, var(--wine)); transform: rotate(45deg); }
+/* a chest: a lid, a line where it meets the body, and a lock */
+.sw-treasure { position: relative; box-sizing: border-box; width: 16px; height: 14px; margin: 0 3px; background: linear-gradient(var(--c-door-line, var(--ink)), var(--c-door-line, var(--ink))) 0 4px / 100% 1.5px no-repeat var(--c-door, var(--gold)); border: 1.5px solid var(--c-door-line, var(--ink)); }
+.sw-treasure::after { content: ''; position: absolute; left: 50%; top: 3px; width: 3px; height: 4px; margin-left: -1.5px; background: var(--c-door-line, var(--ink)); }
 .sw-stairs {
   width: 16px;
   height: 14px;
@@ -741,6 +745,30 @@ details.sources { margin-top: 16px; border-top: 1px solid var(--tint); border-bo
 .encounter-row .what .loot-btns { display: flex; flex-wrap: wrap; gap: 0 12px; }
 .encounter-row .what .loot { color: var(--ink); }
 
+/* the Treasure column: the button that places, then a card for each spot of the level on the map */
+.treasure-place { position: relative; display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.treasure-place .outline-btn { flex: 1; min-height: var(--tap); padding: 8px 12px; font-family: var(--font-display); font-size: 17px; font-weight: 400; color: var(--heading); background: transparent; border: 1px solid var(--wine); cursor: pointer; }
+.treasure-place .outline-btn:hover { background: var(--tint); }
+.treasure-place .outline-btn[aria-pressed='true'] { color: var(--on-fill); background: var(--fill); border-color: var(--fill); }
+.treasure-place .outline-btn:disabled { opacity: 0.45; cursor: default; }
+.treasure-place .outline-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.treasure-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 14.5px; color: var(--muted); border-bottom: 1px solid var(--gold); }
+.treasure-head[hidden] { display: none; }
+.spot { padding: 12px 0 4px; border-bottom: 1px solid var(--tint); }
+.spot h3 { margin: 0; font-family: var(--font-display); font-size: 18px; font-weight: 400; color: var(--heading); }
+.spot p { margin: 2px 0 0; }
+.spot .spot-what { font-weight: 600; }
+.spot ul { margin: 4px 0 0; padding: 0; list-style: none; font-size: 15px; }
+.spot li { margin: 3px 0; overflow-wrap: anywhere; }
+.spot li a { color: inherit; }
+.spot-pending { font-size: 14.5px; color: var(--alert); }
+.spot-pending[hidden] { display: none; }
+.spot-btns { display: flex; flex-wrap: wrap; gap: 0 14px; }
+.spot-btns .link-btn:disabled { opacity: 0.45; cursor: default; }
+.spot-settings { display: grid; gap: 10px; margin: 10px 0 6px; padding: 12px; border: 1px solid var(--gold); }
+.spot-settings label { display: grid; gap: 4px; font-size: 16px; font-weight: 700; }
+.spot-settings .spot-check { display: flex; align-items: center; gap: 10px; min-height: var(--tap); font-weight: 400; cursor: pointer; }
+.spot-check input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--fill); }
 
 /* the tool picked */
 .edit-tools button { font-size: 15px; }

@@ -33,7 +33,7 @@
   }
 
   function restoreBlades() {
-    let closed = ['rooms', 'encounters', 'export', 'display']; // a first visit starts with only Layout and Hallways open, so a newcomer sees the main controls and the map; once the columns have been used, what was chosen wins
+    let closed = ['rooms', 'encounters', 'treasure', 'export', 'display']; // a first visit starts with only Layout and Hallways open, so a newcomer sees the main controls and the map; once the columns have been used, what was chosen wins
     try {
       const saved = JSON.parse(localStorage.getItem(BLADES_KEY));
       if (Array.isArray(saved)) closed = saved;
@@ -544,6 +544,7 @@
     $('legendStairsEntrance').hidden = !d || !d.entrances.some((e) => e.kind === 'stairs');
     $('legendLevelStairs').hidden = !d || (d.stairs || []).length === 0;
     $('legendEncounter').hidden = !d || !d.rooms.some((r) => r.encounter);
+    $('legendTreasure').hidden = !d || !d.rooms.some((r) => r.treasure);
   }
 
   // ---- room names ---------------------------------------------------------------------
@@ -785,6 +786,7 @@
     const tryFrom = (sources) => {
       if (!sources.length) {
         lootTried = true;
+        showTreasure();
         return showEncounters();
       }
       const el = document.createElement('script');
@@ -794,7 +796,9 @@
         lootGen = window.Loot;
         const d = DM.current;
         if (d) DM.applyTreasure(lootGen, d);
+        if (d && DM.applyTreasureSpots(lootGen, d) && editsMade()) saveDungeon();
         showEncounters();
+        showTreasure();
       };
       el.onerror = () => {
         el.remove();
@@ -1297,6 +1301,270 @@
     $('encounterButton').focus();
   });
 
+  // ---- treasure on the map ---------------------------------------------------------------------------------------------
+  // Spots with treasure on squares of the rooms, rolled by the Loot Generator (see src/treasure.js). The Treasure tool of Edit
+  // mode places, moves and removes them on the map; the Treasure column lists those of the level on show, with the settings of
+  // each. Changing a setting does not roll (as for encounters): Roll does. Placing one is an edit: undo takes it back, the dungeon
+  // is kept on this device, and a share link names the spots too (those in rooms the link will build).
+
+  let treasureOptions = null; // what the next spot starts with: the settings used last (none yet: a hoard for the party)
+  let openSpot = null; // the spot whose settings are open
+  let pendingTreasure = null; // the spots a link names, for the dungeon it is about to build
+  const floorOnMap = () => renderer.dungeon;
+  const bigFirst = (text) => text.charAt(0).toUpperCase() + text.slice(1);
+
+  /** After the treasure changed: a step for undo, the marks on the map and the list. The address no longer names this dungeon. */
+  function treasureChanged(label, token, { list = true } = {}) {
+    recordEdit(label, token);
+    renderer.refreshModel(); // (a room's number keeps clear of its treasure)
+    updateDoorLegend();
+    if (list) showTreasure();
+    dropLinkFromAddress();
+  }
+
+  /** Open a spot's settings in the column (null: none), and ring it on the map. */
+  function openTreasure(spot, { scroll = false } = {}) {
+    openSpot = spot;
+    const blade = $('blade-treasure');
+    if (spot && blade.classList.contains('collapsed')) {
+      setBlade(blade, true);
+      saveBlades();
+    }
+    showTreasure();
+    if (scroll) {
+      const card = $('treasureList').querySelector('.spot.open');
+      if (card) card.scrollIntoView({ block: 'nearest' });
+    }
+    renderer.requestDraw();
+  }
+
+  // the Treasure tool: a click places a spot or opens the settings of the one there, a drag moves it, a right click removes it
+  renderer.onTreasure = ({ kind, cell, to }) => {
+    const d = floorOnMap();
+    if (!d) return;
+    const [x, y] = cell;
+    const at = DM.treasureAt(d, x, y);
+    const token = snapshotNow();
+    if (kind === 'remove') {
+      if (at) removeSpot(at.room, at.spot);
+    } else if (kind === 'move') {
+      const res = DM.moveTreasure(d, x, y, to[0], to[1]);
+      if (!res.ok) return void ($('canvasHint').textContent = bigFirst(res.reason));
+      treasureChanged('Move treasure', token);
+      $('canvasHint').textContent = `Moved the treasure in room ${DM.roomTag(res.room)}.`;
+    } else if (at) {
+      openTreasure(at.spot, { scroll: true });
+    } else {
+      if (!DM.roomAt(d, x, y)) return;
+      const res = DM.addTreasure(d, x, y, treasureOptions || DM.firstTreasureOptions(encSettings.party));
+      if (!res.ok) return void ($('canvasHint').textContent = bigFirst(res.reason));
+      if (lootGen) DM.rollTreasureSpot(lootGen, res.spot);
+      treasureChanged(`Place treasure in room ${DM.roomTag(res.room)}`, token, { list: false });
+      openTreasure(res.spot, { scroll: true });
+      $('canvasHint').textContent = `Treasure in room ${DM.roomTag(res.room)}: ${DM.treasureLine(res.spot)}.`;
+    }
+  };
+
+  function removeSpot(room, spot) {
+    const token = snapshotNow();
+    const floor = DM.floorView(DM.current, room.level || 1);
+    if (DM.removeTreasure(floor, spot.x, spot.y).ok) {
+      treasureChanged(`Remove treasure from room ${DM.roomTag(room)}`, token);
+      $('canvasHint').textContent = `Removed the treasure from room ${DM.roomTag(room)}.`;
+    }
+  }
+
+  /** The column: whether the generator is here, and a card for each spot of the level on the map (or of every level, in the All view). */
+  function showTreasure() {
+    const d = DM.current;
+    const status = $('treasureStatus');
+    status.hidden = !!lootGen || !lootTried;
+    status.textContent = status.hidden ? '' : 'The Loot Generator could not be reached (a Loot-Generator folder beside this one, or its website), so treasure cannot be rolled.';
+    const list = $('treasureList');
+    list.textContent = '';
+    const spots = d ? DM.treasureList(d, encounterLevel(d)) : [];
+    // (undo and redo put a copy of the dungeon in place of it: the open spot is then the one on the same square)
+    if (openSpot && !spots.some((s) => s.spot === openSpot)) openSpot = (spots.find((s) => s.spot.x === openSpot.x && s.spot.y === openSpot.y) || {}).spot || null;
+    renderer.selectedTreasure = openSpot;
+    $('treasureHead').hidden = !d || !DM.treasureList(d).length;
+    const total = spots.reduce((n, { spot }) => n + (spot.loot ? spot.loot.total : 0), 0);
+    const level = encounterLevel(d);
+    $('treasureCount').textContent = `${level === null ? '' : `Level ${level}: `}${spots.length} ${spots.length === 1 ? 'spot' : 'spots'}, ${total.toLocaleString('en-US')} GP`;
+    for (const { room, spot } of spots) list.append(treasureCard(room, spot));
+    showPlaceButton();
+  }
+
+  /** Place treasure is pressed in while the Treasure tool is on (there is no editing in the All view). */
+  function showPlaceButton() {
+    const b = $('placeTreasure');
+    const all = !!DM.current && DM.levelCount(DM.current) > 1 && viewLevel === 'all';
+    b.disabled = all;
+    b.title = all ? 'Pick a level first' : 'Turn on the Treasure tool of Edit mode, then click a square inside a room';
+    const on = renderer.editMode && renderer.editTool === 'treasure';
+    b.setAttribute('aria-pressed', String(on));
+    b.textContent = on ? 'Done placing' : 'Place treasure';
+  }
+  $('placeTreasure').addEventListener('click', () => {
+    if (renderer.editMode && renderer.editTool === 'treasure') return setEditMode(false);
+    if (!renderer.editMode) setEditMode(true);
+    setEditTool('treasure');
+  });
+
+  /** One spot: its room, what it holds, its buttons and (when open) its settings. */
+  function treasureCard(room, spot) {
+    const open = spot === openSpot;
+    const card = document.createElement('section');
+    card.className = `spot${open ? ' open' : ''}`;
+    const tag = DM.roomTag(room);
+    card.setAttribute('aria-label', `Treasure in room ${tag}`);
+    const head = document.createElement('h3');
+    head.textContent = `Room ${tag}`;
+    const what = document.createElement('p');
+    what.className = 'spot-what';
+    what.textContent = DM.treasureLine(spot);
+    card.append(head, what);
+    if (spot.loot) {
+      const ul = document.createElement('ul');
+      for (const l of spot.loot.list) {
+        const li = document.createElement('li');
+        if (l.url && l.name) li.append(linkText(l.name, l.url), l.text.slice(l.name.length));
+        else li.textContent = l.text;
+        ul.append(li);
+      }
+      card.append(ul);
+    }
+    const pending = document.createElement('p');
+    pending.className = 'spot-pending';
+    pending.textContent = 'These settings are not rolled yet.';
+    const bar = document.createElement('div');
+    bar.className = 'spot-btns';
+    const button = (text, title, action) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'link-btn';
+      b.textContent = text;
+      b.title = title;
+      b.addEventListener('click', action);
+      bar.append(b);
+      return b;
+    };
+    const roll = button('Reroll', '', () => {
+      const token = snapshotNow();
+      DM.rollTreasureSpot(lootGen, spot);
+      treasureChanged(`Roll treasure in room ${tag}`, token);
+      $('canvasHint').textContent = `Treasure in room ${tag}: ${DM.treasureLine(spot)}.`;
+      const again = $('treasureList').querySelector(`[data-roll="${spot.x},${spot.y},${tag}"]`);
+      if (again) again.focus({ preventScroll: true }); // (the card was made again)
+    });
+    roll.dataset.roll = `${spot.x},${spot.y},${tag}`;
+    const settings = button('Settings', 'What this spot is rolled with', () => openTreasure(open ? null : spot));
+    settings.setAttribute('aria-expanded', String(open));
+    button('Remove', 'Take this treasure off the map', () => removeSpot(room, spot));
+    if (spot.loot) {
+      const a = linkText('Open in Loot Generator', spot.loot.link);
+      a.className = 'link-btn';
+      bar.append(a);
+    }
+    const refresh = () => {
+      const waiting = DM.treasurePending(spot);
+      pending.hidden = !waiting || !spot.loot;
+      roll.textContent = waiting ? 'Roll' : 'Reroll';
+      roll.disabled = !lootGen;
+      roll.title = !lootGen ? 'The Loot Generator is not loaded' : waiting ? 'Roll this treasure with its settings' : 'Roll this treasure again, with fresh dice';
+    };
+    refresh();
+    if (open) card.append(treasureSettings(spot, refresh));
+    card.append(pending, bar);
+    return card;
+  }
+
+  /** The settings of a spot: the kind of treasure, then the options the Loot Generator has for that kind. */
+  function treasureSettings(spot, changed) {
+    const box = document.createElement('div');
+    box.className = 'spot-settings';
+    const o = spot.options;
+    const uses = DM.treasureKind(o.mode).uses;
+    const set = (name, value) => {
+      const next = DM.cleanTreasureOptions({ ...spot.options, [name]: value });
+      if (next[name] !== spot.options[name]) {
+        const token = snapshotNow();
+        spot.options = next;
+        treasureOptions = { ...next };
+        treasureChanged('Change treasure settings', token, { list: false });
+        changed();
+      }
+      return next[name];
+    };
+    const field = (text, input) => {
+      const label = document.createElement('label');
+      label.append(text, input);
+      box.append(label);
+    };
+    const choice = (name, text, choices, then) => {
+      const sel = document.createElement('select');
+      for (const [value, label] of choices) sel.add(new Option(label, value));
+      if (!choices.some(([value]) => value === o[name])) sel.add(new Option(o[name], o[name])); // (the generator is not here to say its name)
+      sel.value = o[name];
+      sel.dataset.option = name;
+      sel.addEventListener('change', () => {
+        set(name, sel.value);
+        if (then) then();
+      });
+      field(text, sel);
+    };
+    const number = (name, text, min, max, step = 1) => {
+      if (!uses.includes(name)) return;
+      const input = document.createElement('input');
+      Object.assign(input, { type: 'number', min, max, step, value: o[name] });
+      input.dataset.option = name;
+      const read = () => (input.value = set(name, input.value === '' ? spot.options[name] : input.value));
+      input.addEventListener('change', read);
+      // (the column is in the form: Enter takes the number, and does not build a new dungeon)
+      input.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        read();
+      });
+      field(text, input);
+    };
+    const tick = (name, text) => {
+      if (!uses.includes(name)) return;
+      const label = document.createElement('label');
+      label.className = 'spot-check';
+      const input = document.createElement('input');
+      input.type = 'checkbox';
+      input.checked = o[name];
+      input.dataset.option = name;
+      input.addEventListener('change', () => set(name, input.checked));
+      label.append(input, text);
+      box.append(label);
+    };
+    const named = (labels, first) => Object.entries({ ...first, ...labels }).map(([value, text]) => [value, first[value] || text]);
+    choice('mode', 'Kind', DM.TREASURE_KINDS.map((k) => [k.id, k.name]), () => {
+      showTreasure();
+      const sel = $('treasureList').querySelector('.spot.open [data-option="mode"]');
+      if (sel) sel.focus({ preventScroll: true });
+    });
+    number('cr', 'Monster CR', 0, 30);
+    number('count', 'Number of creatures', 1, 100);
+    number('items', 'Number of items', 1, 20);
+    if (uses.includes('rarity')) choice('rarity', 'Rarity', named(lootGen ? lootGen.RARITY_LABEL : {}, { roll: 'Roll by party level' }));
+    number('level', 'Party level', 1, 20);
+    if (uses.includes('theme')) choice('theme', 'Theme', named(lootGen ? lootGen.THEME_LABEL : {}, { any: 'Any (1d4 per item)' }));
+    number('multiplier', 'Multiplier', 0.1, 10, 0.1);
+    tick('average', 'Use average coins');
+    tick('hoarder', 'Hoarder (roll twice, e.g. a dragon)');
+    tick('coinsOnly', 'Coins only (no gems, art or goods)');
+    return box;
+  }
+
+  $('saveTreasure').addEventListener('click', () => {
+    if (!DM.current) return;
+    const name = DM.exportFileName(DM.current, 'md').replace(/^dungeon-/, 'treasure-');
+    download(new Blob([DM.treasureMarkdown(DM.current)], { type: 'text/markdown' }), name);
+    setExportStatus(`Saved ${name}`);
+  });
+
   const MAP_HINT = 'Scroll to zoom · drag to pan · double-click or press F to fit';
   const TOOL_HINTS = {
     door: 'Click a wall to add a door (an entrance, on an outer wall) · click a door to change it · right-click to remove it · middle button to pan',
@@ -1306,12 +1574,14 @@
     room: 'Drag empty squares to draw a room, or a room to move it · Shift-drag to expand or join rooms · right-click a room to delete it · hold Space to pan',
     roomTouch: 'Drag empty squares to draw a room, or a room to move it · press and hold a room to delete it · pick Doors to pan',
     stairs: 'Click a room square to add stairs down (Shift-click: up) · click stairs to remove them',
+    treasure: 'Click a room square to place treasure · click treasure for its settings · drag it to move it · right-click to remove it',
+    treasureTouch: 'Tap a room square to place treasure · tap treasure for its settings · drag it to move it · press and hold to remove it',
   };
 
   /** What the hint says for a tool: a touch screen has no Space key, so there it says how else to pan. */
   function toolHint(tool) {
     const touch = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
-    return TOOL_HINTS[touch && ['door', 'draw', 'room'].includes(tool) ? `${tool}Touch` : tool];
+    return TOOL_HINTS[touch && ['door', 'draw', 'room', 'treasure'].includes(tool) ? `${tool}Touch` : tool];
   }
 
   // The controls of each tool, as a list under the tools (the same rows for a mouse, and for a touch screen, which has no right or middle button)
@@ -1324,6 +1594,8 @@
     roomTouch: [['Drag', 'Draw a room (or move the room you start on)'], ['Press and hold', 'Delete a room'], ['Doors tool', 'Pan']],
     stairs: [['Left click', 'Add stairs down, or remove stairs'], ['Shift + click', 'Add stairs up'], ['Drag', 'Pan (left or middle button)']],
     stairsTouch: [['Tap', 'Add stairs down, or remove stairs'], ['Drag', 'Pan']],
+    treasure: [['Left click', 'Place treasure, or open its settings'], ['Drag treasure', 'Move it'], ['Right click', 'Remove treasure'], ['Drag', 'Pan (left or middle button)']],
+    treasureTouch: [['Tap', 'Place treasure, or open its settings'], ['Drag treasure', 'Move it'], ['Press and hold', 'Remove treasure'], ['Drag', 'Pan']],
   };
 
   /** Fill the controls list for a tool (a touch screen gets the touch rows). */
@@ -1343,23 +1615,25 @@
     }
   }
 
-  /** Pick what a click or a drag on the map does in edit mode: 'door', 'draw', 'room' or 'stairs'. */
+  /** Pick what a click or a drag on the map does in edit mode: 'door', 'draw', 'room', 'stairs' or 'treasure'. */
   function setEditTool(tool) {
     renderer.setEditTool(tool);
     showToolControls(renderer.editTool);
     for (const b of $('editTools').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.tool === renderer.editTool));
     $('canvasHint').textContent = toolHint(renderer.editTool);
+    showPlaceButton();
   }
 
   function setEditMode(on) {
     renderer.setEditMode(on);
     const button = $('editMode');
     button.setAttribute('aria-pressed', String(on));
-    button.title = on ? 'Edit mode is on: click here to leave it (E)' : 'Edit the doors, hallways, rooms and stairs (E)';
+    button.title = on ? 'Edit mode is on: click here to leave it (E)' : 'Edit the doors, hallways, rooms, stairs and treasure (E)';
     $('editTools').hidden = !on;
     $('editControls').hidden = !on;
     if (on) setEditTool('door');
     else $('canvasHint').textContent = MAP_HINT;
+    showPlaceButton();
   }
 
   $('editMode').addEventListener('click', () => setEditMode($('editMode').getAttribute('aria-pressed') !== 'true'));
@@ -1401,6 +1675,7 @@
     showSummary(d, builtMs);
     if (namePanelOpen()) showRoomNames(d);
     if (encPanelOpen()) showEncounters();
+    showTreasure();
     $('canvasHint').textContent = `${verb}: ${res.label}`;
     updateHistoryButtons();
     saveDungeon();
@@ -1421,8 +1696,8 @@
     e.preventDefault();
   });
 
-  // Keys: E turns Edit mode on and off, F fits the map to the screen, and in Edit mode D, H, R and S pick the Doors, Hallway, Room and Stairs tools
-  const TOOL_KEYS = { d: 'door', h: 'draw', r: 'room', s: 'stairs' };
+  // Keys: E turns Edit mode on and off, F fits the map to the screen, and in Edit mode D, H, R, S and T pick the Doors, Hallway, Room, Stairs and Treasure tools
+  const TOOL_KEYS = { d: 'door', h: 'draw', r: 'room', s: 'stairs', t: 'treasure' };
   window.addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
     const tag = e.target && e.target.tagName;
@@ -1493,6 +1768,7 @@
       note = `Drew room ${tag}. Draw a hallway to it to add doors.`;
     }
     $('canvasHint').textContent = note;
+    showTreasure(); // (rooms were renumbered, or a room went with its treasure)
     recordEdit(joined.length ? `Join room ${joined.join(', ')} to room ${tag}` : `${kind === 'delete' ? 'Delete' : kind === 'move' ? 'Move' : kind === 'expand' ? 'Expand' : 'Draw'} room ${tag}`, token, { dx, dy });
   };
   renderer.onLayoutChange = ({ kind, dx, dy, token } = {}) => {
@@ -1565,7 +1841,7 @@
     if (floorStates(d)[n - 1] === floorsAsBuilt[n - 1]) return go();
     askToDiscardEdits({
       title: 'Lose your edits to this level?',
-      text: `Building level ${n} again will lose the edits you made to its doors and hallways, and the room names you typed on it. The other levels stay as they are.`,
+      text: `Building level ${n} again will lose the edits you made to its doors and hallways, the treasure you placed, and the room names you typed on it. The other levels stay as they are.`,
       button: 'Generate Level',
     }).then((yes) => yes && go());
   }
@@ -1629,6 +1905,7 @@
     shownDungeon = multi ? d : null;
     updateDoorLegend();
     showEncounters(); // (the list is of the level on the map)
+    showTreasure();
   }
 
   /**
@@ -1682,6 +1959,10 @@
         DM.current = dungeon;
         applyEncounters(dungeon, pendingEncounters || {}); // (the encounters a link names, or a fresh set)
         pendingEncounters = null;
+        // the treasure a link names (rolled now, or once the Loot Generator is loaded)
+        if (fromLink) DM.placeTreasure(dungeon, pendingTreasure);
+        pendingTreasure = null;
+        DM.applyTreasureSpots(lootGen, dungeon);
         editsAsBuilt = DM.editState(dungeon);
         floorsAsBuilt = floorStates(dungeon);
         editHistory.clear();
@@ -2007,9 +2288,17 @@
     setExportStatus(`Saved ${name}`);
   }
 
+  /** The treasure a link can name: the spots in rooms that are as the generator built them (a link builds the dungeon without the edits). */
+  function linkTreasure() {
+    const d = DM.current;
+    if (!DM.treasureList(d).length) return { spots: [], left: 0 };
+    const unchanged = DM.withoutTreasure(DM.editState(d)) === DM.withoutTreasure(editsAsBuilt);
+    return DM.treasureForLink(d, unchanged ? d : DM.generateDungeon({ ...d.params }));
+  }
+
   /** The link for the dungeon on show: its inputs (with the seed it really used) and how it is drawn. */
   function shareLink() {
-    const text = DM.encodeShare({ params: DM.current.params, display: currentDisplay(), encounters: DM.current.encounters });
+    const text = DM.encodeShare({ params: DM.current.params, display: currentDisplay(), encounters: DM.current.encounters, treasure: linkTreasure().spots });
     return `${location.href.split('#')[0]}#${text}`;
   }
 
@@ -2035,7 +2324,10 @@
     field.hidden = copied;
     if (!copied) field.focus();
     // a link holds the settings, not the edits: the dungeon it rebuilds has the doors the generator made
-    const copiedText = editsMade() ? 'Link copied. It brings back this dungeon without your edits to its doors and hallways, or the room names you typed: save the picture or the data to keep those.' : 'Link copied. Opening it brings back this dungeon.';
+    const edited = DM.withoutTreasure(DM.editState(DM.current)) !== DM.withoutTreasure(editsAsBuilt);
+    const { left } = linkTreasure();
+    const lost = left ? ` Treasure in rooms you changed is not in it (${left} ${left === 1 ? 'spot' : 'spots'}).` : '';
+    const copiedText = edited ? `Link copied. It brings back this dungeon without your edits to its doors and hallways, or the room names you typed: save the picture or the data to keep those.${lost}` : 'Link copied. Opening it brings back this dungeon.';
     setExportStatus(copied ? copiedText : 'Copy the link from the box above.');
     return copied;
   }
@@ -2189,6 +2481,7 @@
     encSettings = link.encounters ? link.encounters.settings : DM.encounterDefaults();
     encNone = { diffs: false, envs: false, types: false, books: false };
     pendingEncounters = link.encounters || null;
+    pendingTreasure = link.treasure;
     linkShortBends = link.form.shortBends === true;
     linkNarrowArchways = link.form.narrowArchways === true;
     linkClosedDoorways = link.form.closedDoorways === true;

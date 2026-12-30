@@ -136,8 +136,9 @@
    * @param {object} state.params   the dungeon's validated inputs (dungeon.params, which includes the seed)
    * @param {object} [state.display] { labelPosition, showGrid, showLabels, hatching, caveWalls, colors: { categoryId: '#rrggbb' } }
    * @param {object} [state.encounters] { settings, rerolls } (see src/encounters.js): only named when switched on
+   * @param {object[]} [state.treasure] the treasure spots, as DM.treasureForLink gives them (see src/treasure.js)
    */
-  function encodeShare({ params = {}, display = {}, encounters = null } = {}) {
+  function encodeShare({ params = {}, display = {}, encounters = null, treasure = null } = {}) {
     // every link starts with the version of the starting values it leaves out (see VERSIONS)
     const parts = [`v=${LINK_VERSION}`];
     // an input is left out when it has the usual value (or none)
@@ -172,6 +173,7 @@
     if (params.seed !== undefined && params.seed !== null && String(params.seed) !== '') parts.push(pair('seed', params.seed));
     // the encounters in the rooms (see src/encounters.js): they do not change the map
     if (DM.encodeEncounters) for (const [key, value] of DM.encodeEncounters(encounters)) parts.push(pair(key, value));
+    if (DM.encodeTreasure) for (const [key, value] of DM.encodeTreasure(treasure)) parts.push(pair(key, value));
 
     // how it is drawn: only what is not the usual
     if (display.labelPosition && display.labelPosition !== 'inside') parts.push(pair('label', display.labelPosition));
@@ -202,7 +204,7 @@
    * a dungeon, so with `kept` an input left at its starting value takes today's (only what was changed is kept).
    * @returns {{ form, display, encounters, hasSettings, version, newer, tileMode }}  newer: made by a later version of the page than this one;
    *   tileMode: made with Tile mode, removed in December 2026, so it builds an ordinary dungeon and the page says so;
-   *   encounters: { settings, rerolls } when the link switches encounters on, else null
+   *   encounters: { settings, rerolls } when the link switches encounters on, else null; treasure: the treasure spots it names
    */
   function decodeShare(text, { kept = false } = {}) {
     const form = {};
@@ -211,7 +213,7 @@
     try {
       q = new URLSearchParams(String(text || '').replace(/^[#?]/, ''));
     } catch (err) {
-      return { form, display, encounters: null, hasSettings: false, version: 1, newer: false, tileMode: false };
+      return { form, display, encounters: null, treasure: [], hasSettings: false, version: 1, newer: false, tileMode: false };
     }
     const vText = q.get('v');
     const version = vText !== null && /^\d{1,4}$/.test(vText) && Number(vText) >= 1 ? Number(vText) : 1;
@@ -271,7 +273,7 @@
         if (form[name] === undefined && !isUsual(name, value)) form[name] = Array.isArray(value) ? value.slice() : value;
       }
     }
-    return { form, display, encounters, hasSettings, version, newer: version > LINK_VERSION, tileMode: q.get('tile') === '1' };
+    return { form, display, encounters, treasure: DM.decodeTreasure ? DM.decodeTreasure(q) : [], hasSettings, version, newer: version > LINK_VERSION, tileMode: q.get('tile') === '1' };
   }
 
   const KEPT_VERSION = 1;

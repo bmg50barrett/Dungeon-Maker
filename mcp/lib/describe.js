@@ -124,6 +124,9 @@ function describeDungeon(d, { id, edited, part = false } = {}) {
     if (mine.length === 0) lines.push('  - no doors (this room cannot be reached)');
     if (r.encounter) lines.push(...encounterLines(r.encounter));
     else if (encountersOn(d)) lines.push('  - encounter: none (the encounter check came up empty)');
+    for (const s of r.treasure || []) {
+      lines.push(`  - treasure at (${s.x},${s.y}): ${dm.treasureLine(s)}${s.loot && s.loot.list.length ? `: ${s.loot.list.map((l) => l.text).join('; ')}` : ''}`);
+    }
   }
 
   lines.push('', 'HALLWAYS');

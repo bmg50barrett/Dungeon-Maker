@@ -2602,6 +2602,7 @@
       r.bbox.y += dy;
       r.labelCell = mv(r.labelCell);
       r.cells = r.cells.map(mv);
+      for (const s of r.treasure || []) [s.x, s.y] = mv([s.x, s.y]);
     }
     for (const h of f.halls) h.cells = h.cells.map(mv);
     for (const c of f.connections) {
@@ -2942,11 +2943,11 @@
   /**
    * Keep the numbers of a floor's rooms clear of the badges of its stairs. A number goes on the room's middle cell; where that would run
    * into a stair, it goes on the next best cell that does not (and back to the middle when the stair is gone). A room with no such cell
-   * keeps the one it has. `f` is a floor ({ rooms }), `stairs` the stairs on it ([{ x, y }], as DM.floorStairs gives them).
+   * keeps the one it has. It keeps clear of the room's treasure (treasure.js) in the same way. `f` is a floor ({ rooms }), `stairs` the stairs on it ([{ x, y }], as DM.floorStairs gives them).
    */
   function settleLabels(f, stairs) {
     for (const r of f.rooms) {
-      const free = labelCandidates(r.cells).find((c) => !labelHitsStair(r, c, stairs));
+      const free = labelCandidates(r.cells).find((c) => !labelHitsStair(r, c, r.treasure ? stairs.concat(r.treasure) : stairs));
       if (free) r.labelCell = [free[0], free[1]];
     }
   }
