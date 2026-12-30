@@ -702,21 +702,37 @@
   }
 
   /**
-   * Fill the left column of the room names to the bottom of the panel before starting the next one. With more rooms than
-   * all the columns can show at once, the columns grow evenly and the list scrolls down.
+   * Fill the left column of the room names to the bottom of the panel before starting the next one. While one column is
+   * enough the panel is narrow. With more rooms than all the columns can show at once, the columns grow evenly and the
+   * list scrolls down.
    */
   function layOutRoomNames() {
     const list = $('roomNameList');
+    const panel = $('roomPanel');
     const rows = list.querySelectorAll('.room-name-row');
+    const scrolled = list.scrollTop;
     list.classList.remove('by-column'); // (measured without it, so only the columns that fit are counted)
+    panel.classList.add('one-column');
     if (!rows.length || !list.clientHeight) return;
-    const style = getComputedStyle(list);
-    const columns = style.gridTemplateColumns.split(' ').length;
-    const gap = parseFloat(style.rowGap) || 0;
-    const height = list.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
-    const fit = Math.floor((height + gap) / (rows[0].getBoundingClientRect().height + gap));
+    const measure = () => {
+      const style = getComputedStyle(list);
+      const gap = parseFloat(style.rowGap) || 0;
+      const height = list.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+      return {
+        columns: style.gridTemplateColumns.split(' ').length,
+        fit: Math.floor((height + gap) / (rows[0].getBoundingClientRect().height + gap)),
+      };
+    };
+    let { columns, fit } = measure();
+    if (rows.length > fit) {
+      panel.classList.remove('one-column');
+      ({ columns, fit } = measure());
+      if (columns === 1) panel.classList.add('one-column'); // no room for a second column: no use being wider
+    }
+    // (a list that fits the narrow panel stays in its one column)
     list.style.setProperty('--rows', Math.max(1, fit, Math.ceil(rows.length / columns)));
     list.classList.add('by-column');
+    list.scrollTop = scrolled;
   }
   if (typeof ResizeObserver === 'function') new ResizeObserver(() => layOutRoomNames()).observe($('roomNameList'));
 
