@@ -380,6 +380,17 @@
       this.requestDraw();
     }
 
+    /**
+     * The canvas changed size on the page. Giving it its new size wipes it, so the map is drawn again at once, before the
+     * browser paints: left for the next frame, the map would flash at every step while a column slides open or closed.
+     */
+    _resized() {
+      this.resize();
+      cancelAnimationFrame(this._raf);
+      this._raf = 0;
+      this.draw();
+    }
+
     requestDraw() {
       if (this._raf) return;
       this._raf = requestAnimationFrame(() => {
@@ -553,9 +564,9 @@
       window.addEventListener('keydown', (e) => this._key(e, true));
       window.addEventListener('keyup', (e) => this._key(e, false));
       if (typeof ResizeObserver !== 'undefined') {
-        new ResizeObserver(() => this.resize()).observe(c);
+        new ResizeObserver(() => this._resized()).observe(c);
       } else {
-        window.addEventListener('resize', () => this.resize());
+        window.addEventListener('resize', () => this._resized());
       }
     }
 
