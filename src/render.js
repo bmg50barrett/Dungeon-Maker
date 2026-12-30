@@ -64,6 +64,7 @@
       this.onRoomChange = null; // called with { kind: 'add'|'move'|'expand'|'delete', dx, dy, ... } after a room was drawn, moved, expanded or deleted
       this._roomDrag = null; // a room being drawn (room tool): { a: [x, y], b: [x, y], plan }
       this._moveDrag = null; // a room being moved (room tool): { id, from: [x, y], to: [x, y], plan }
+      this.confirmJoin = null; // asked before joining rooms deletes something: ({ plan, losses }) => a promise of true to go ahead
       this._growDrag = null; // a room being expanded (room tool, Shift held): { a: [x, y], b: [x, y], id (null until the drag reaches a room), fixed, plan }
       this._hoverRoom = null; // the room under the pointer (room tool)
       this._space = false; // Space is held: dragging pans even while drawing
@@ -751,13 +752,25 @@
           note('to expand a room, the drag has to start in it or reach it.');
           return;
         }
-        const token = this.beforeEdit ? this.beforeEdit() : null;
-        const res = DM.expandRoom(this.dungeon, grow.id, grow.a, grow.b);
-        if (res.ok) this._roomsChanged(res, 'expand', token);
-        else {
-          this.requestDraw();
-          note(res.reason);
+        const dungeon = this.dungeon;
+        const expand = () => {
+          const token = this.beforeEdit ? this.beforeEdit() : null;
+          const res = DM.expandRoom(dungeon, grow.id, grow.a, grow.b);
+          if (res.ok) this._roomsChanged(res, 'expand', token);
+          else {
+            this.requestDraw();
+            note(res.reason);
+          }
+        };
+        const losses = grow.plan ? DM.joinLosses(grow.plan) : [];
+        if (losses.length === 0 || !this.confirmJoin) {
+          expand();
+          return;
         }
+        this.requestDraw();
+        this.confirmJoin({ plan: grow.plan, losses }).then((go) => {
+          if (go && this.dungeon === dungeon) expand();
+        });
       } else if (draw) {
         // a click is not a room (a single square is too easy to make by accident): it takes a drag over at least two squares
         if (draw.a[0] === draw.b[0] && draw.a[1] === draw.b[1]) {

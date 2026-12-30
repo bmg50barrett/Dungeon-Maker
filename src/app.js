@@ -500,7 +500,7 @@
     }
   }
 
-  const DISCARD_WORDS = { title: $('discardTitle').textContent, text: $('discardText').textContent, button: $('discardConfirm').textContent };
+  const DISCARD_WORDS = { title: $('discardTitle').textContent, text: $('discardText').textContent, button: $('discardConfirm').textContent, keep: $('discardKeep').textContent };
 
   /** The warning before edits are thrown away (with other words for other things that throw them away). Resolves true if the user goes ahead. */
   function askToDiscardEdits(words = DISCARD_WORDS) {
@@ -508,6 +508,7 @@
     $('discardTitle').textContent = words.title;
     $('discardText').textContent = words.text;
     $('discardConfirm').textContent = words.button;
+    $('discardKeep').textContent = words.keep || DISCARD_WORDS.keep;
     if (typeof dialog.showModal !== 'function') return Promise.resolve(window.confirm(`${words.text} Go ahead?`));
     return new Promise((resolve) => {
       dialog.returnValue = '';
@@ -1459,6 +1460,17 @@
   // a click the stairs tool could not use: say why, in the hint under the map, until the next tool or the next click
   renderer.onNote = (text) => {
     $('canvasHint').textContent = text;
+  };
+  // joining rooms would delete more than a number and a name: ask first
+  renderer.confirmJoin = ({ plan, losses }) => {
+    const from = plan.joins.map(DM.roomTag);
+    const to = DM.roomTag(renderer.dungeon.rooms.find((r) => r.id === plan.keep));
+    return askToDiscardEdits({
+      title: `Join room ${from.join(', ')} to room ${to}?`,
+      text: `This will delete ${losses.join('; ')}. Undo brings everything back.`,
+      button: 'Continue',
+      keep: 'Cancel',
+    });
   };
   // a room was drawn, moved or deleted: the legend, summary and room names follow, and the hint says what else went with it
   renderer.onRoomChange = ({ kind, room, token, dx, dy, removed, dropped, joined = [] } = {}) => {

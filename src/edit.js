@@ -823,7 +823,7 @@
    * Add the rectangle between squares a and b to a room: see planExpandRoom for what happens to the hallways and doors it covers, and to
    * the other rooms it overlaps. The room keeps its number, name and stairs. When rooms are joined the lowest number stays, with that
    * room's name (or, if it has none, the name of the next one that has), the stairs and entrances of all of them are kept, and the numbers
-   * after the others close up. Returns { ok, room, joined: the tags of the rooms taken in, added, dropped: { entrances }, dx, dy } or
+   * after the others close up. Returns { ok, room, joined: the tags of the rooms taken in, losses (see joinLosses), added, dropped: { entrances }, dx, dy } or
    * { ok: false, reason }.
    */
   function expandRoom(d, id, a, b) {
@@ -831,6 +831,7 @@
     if (!plan.ok) return plan;
     const room = roomById(d, plan.keep);
     const joined = plan.joins.map((r) => DM.roomTag(r));
+    const losses = joinLosses(plan);
     room.cells = [...room.cells, ...plan.joins.flatMap((r) => r.cells), ...plan.cells].sort((p, q) => p[1] - q[1] || p[0] - q[0]);
     const xs = room.cells.map((c) => c[0]);
     const ys = room.cells.map((c) => c[1]);
@@ -857,7 +858,34 @@
     refreshRoomStats(d);
     const root = d._model || d;
     if (root.stairs) tidyStairs(root, d);
-    return { ok: true, room, joined, added: plan.cells.length, dropped: { entrances: plan.dropEntrances.length }, ...shift };
+    return { ok: true, room, joined, losses, added: plan.cells.length, dropped: { entrances: plan.dropEntrances.length }, ...shift };
+  }
+
+  // what every room has, or what a join is meant to settle (its number and its name); anything else in a room is content someone may miss
+  const ROOM_FIELDS = new Set(['id', 'label', 'kind', 'area', 'bbox', 'labelCell', 'cells', 'level', 'role', 'name']);
+
+  /**
+   * What would be deleted by a join that planExpandRoom gave (besides numbers and names), as a list of phrases: the encounters of the rooms
+   * taken in with their loot, whatever else those rooms hold, and entrances that would no longer be on an outer wall. Empty for a plan that
+   * joins nothing.
+   */
+  function joinLosses(plan) {
+    if (!plan.ok || plan.joins.length === 0) return [];
+    const out = [];
+    for (const r of plan.joins) {
+      const at = `room ${DM.roomTag(r)}`;
+      for (const [field, value] of Object.entries(r)) {
+        if (ROOM_FIELDS.has(field) || value === null || value === undefined || value === '') continue;
+        if (field !== 'encounter') out.push(`the ${field} of ${at}`);
+        else if (value.loot) out.push(`the loot in ${at} (${value.loot.name})`);
+        else if (value.ok) {
+          const who = (value.creatures || []).map((c) => `${c.count}× ${c.name}`).join(', ');
+          out.push(`the encounter in ${at}${who ? ` (${who})` : ''}${value.treasure ? ' and its loot' : ''}`);
+        }
+      }
+    }
+    for (const e of plan.dropEntrances) out.push(`entrance ${e.label}, which would no longer be on an outer wall`);
+    return out;
   }
 
   /** Rooms `joins` are part of `room` now (their squares are in it already): everything that named them names it, and the numbers close up. */
@@ -1178,6 +1206,7 @@
   DM.moveRoom = moveRoom;
   DM.planExpandRoom = planExpandRoom;
   DM.expandRoom = expandRoom;
+  DM.joinLosses = joinLosses;
   DM.deleteRoomProblem = deleteRoomProblem;
   DM.deleteRoom = deleteRoom;
   DM.addEntrance = addEntrance;

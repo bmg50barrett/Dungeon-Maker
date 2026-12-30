@@ -783,9 +783,10 @@ function applyEdit(d, edit, shift, snap) {
       if (!res.ok) throw new ToolError(`cannot expand room ${dm.roomTag(r)}: ${res.reason}`);
       shift.x += res.dx;
       shift.y += res.dy;
-      const lost = res.dropped.entrances;
+      const lost = res.joined.length ? 0 : res.dropped.entrances;
+      const gone = res.losses.length ? ` Deleted with the join: ${res.losses.join('; ')}.` : '';
       const what = res.joined.length ? `joined room ${res.joined.join(', ')} to room ${dm.roomTag(res.room)} (the numbers after are closed up), adding` : `expanded room ${dm.roomTag(res.room)} by`;
-      return `${what} ${res.added} square${res.added === 1 ? '' : 's'}, to ${res.room.area}${lost ? `; ${lost} entrance${lost === 1 ? '' : 's'} went, no longer on an outer wall` : ''}.`;
+      return `${what} ${res.added} square${res.added === 1 ? '' : 's'}, to ${res.room.area}${lost ? `; ${lost} entrance${lost === 1 ? '' : 's'} went, no longer on an outer wall` : ''}.${gone}`;
     }
     case 'delete_room': {
       const num = needInt(edit.room, 'room');

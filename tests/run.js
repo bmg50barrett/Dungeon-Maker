@@ -4290,6 +4290,43 @@ console.log('== edit mode');
       ok(/Join room 2 to room 1/.test(r._roomTip().text), `joining shows ${JSON.stringify(r._roomTip())}`);
       r._key({ code: 'Escape' }, true);
       up([2, 1]);
+      // a join that would delete an encounter asks first; one that would not, does not (nor for a check that came up empty)
+      {
+        const asked = [];
+        let answer = null;
+        r.confirmJoin = (q) => {
+          asked.push(q);
+          return { then: (f) => (answer = f) };
+        };
+        const before = JSON.stringify(g.rooms.map((q) => q.cells));
+        g.rooms[0].encounter = { ok: true, creatures: [{ count: 1, name: 'Ogre' }] };
+        g.rooms[1].encounter = { ok: true, creatures: [{ count: 4, name: 'Goblin' }], treasure: { kind: 'hoard' } };
+        g.rooms[1].notes = 'a trapdoor';
+        sdrag([[7, 1], [2, 1]]);
+        up([2, 1]);
+        ok(asked.length === 1 && asked[0].losses.join('|') === 'the encounter in room 2 (4× Goblin) and its loot|the notes of room 2', `the join asked ${JSON.stringify(asked.map((q) => q.losses))}`);
+        answer(false);
+        ok(JSON.stringify(g.rooms.map((q) => q.cells)) === before && changes.length === 2 && g.rooms[1].encounter, 'Cancel did not leave the rooms alone');
+        const copy = JSON.parse(JSON.stringify(g));
+        const plan = DM.planExpandRoom(copy, 1, [7, 1], [2, 1]);
+        delete copy.rooms[1].notes;
+        copy.rooms[1].encounter = { ok: false, type: 'Combat' };
+        copy.rooms[1].name = 'Crypt';
+        ok(plan.ok && DM.joinLosses(DM.planExpandRoom(copy, 1, [7, 1], [2, 1])).length === 0, 'a join that deletes only a number and a name would ask');
+        const was = JSON.stringify(g);
+        sdrag([[7, 1], [2, 1]]);
+        up([2, 1]);
+        answer(true);
+        ok(g.rooms.length === 1 && g.rooms[0].encounter.creatures[0].name === 'Ogre' && changes.length === 3 && changes[2].joined.join() === '2', 'Continue did not join the rooms');
+        Object.assign(g, JSON.parse(was));
+        for (const q of g.rooms) {
+          delete q.encounter;
+          delete q.notes;
+        }
+        changes.pop();
+        r.confirmJoin = null;
+        r.refreshModel({ moved: true });
+      }
       sdrag([[4, 4], [4, 5]]);
       up([4, 5]);
       ok(changes.length === 2 && /reach/.test(notes[notes.length - 1]), 'a Shift-drag over bare ground did something');
