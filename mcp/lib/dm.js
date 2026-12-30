@@ -85,10 +85,10 @@ function renderPng(dungeon, look = {}) {
   const drawn = levels === 1 ? [1] : look.level ? [look.level] : Array.from({ length: levels }, (_, i) => i + 1);
   // (the more levels in one picture, the smaller each, as in the page, so that the picture stays a size that can be made)
   const size = drawn.length === 1 ? 3920 : Math.max(500, Math.min(3920, Math.floor(14000 / drawn.length) - 300));
-  const pictures = drawn.map((n) => {
+  const pictures = drawn.map((n, i) => {
     const view = dm.floorView(dungeon, n);
     const caption = levels === 1 ? dm.exportCaption(dungeon) : `Level ${n} of ${levels} · ${dm.exportCaption(view)}`;
-    return renderer.imageOf(view, { legend: look.legend !== false, caption, size });
+    return renderer.imageOf(view, { legend: look.legend !== false, caption, title: i === 0 ? dm.cleanName(dungeon.name) : '', size });
   });
   if (pictures.length === 1) return pictures[0].toBuffer('image/png');
   const gap = 40;

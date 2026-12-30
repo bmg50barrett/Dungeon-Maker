@@ -94,7 +94,7 @@ function describeDungeon(d, { id, edited, part = false } = {}) {
 
   const lines = [];
   if (!part) {
-    const title = id ? `Dungeon ${id}` : 'Dungeon';
+    const title = `${id ? `Dungeon ${id}` : 'Dungeon'}${dm.cleanName(d.name) ? `, "${dm.cleanName(d.name)}"` : ''}`;
     lines.push(`${title} (seed ${d.seed}${edited ? ', edited by hand in this session' : ''}): ${count(d.rooms.length, 'room')}, ${count(d.halls.length, 'hallway')}, ${d.width}×${d.height} squares (${d.width * ft}×${d.height * ft} ft).`);
     lines.push(`One square is ${ft} ft. North is up. Rooms are numbered as on the map. Squares are written (x,y), counted from the top left corner (0,0): x grows to the east, y to the south.`);
     lines.push('A door written like "(12,7) east" is on the east side of square (12,7); edit_dungeon takes that square and side to change it.');
@@ -157,7 +157,7 @@ function describeLevels(d, { id, edited } = {}) {
   const rooms = dm.allRooms(d);
   const tag = (level, roomId) => dm.roomTag(dm.floorView(d, level).rooms[roomId]);
   const lines = [];
-  const title = id ? `Dungeon ${id}` : 'Dungeon';
+  const title = `${id ? `Dungeon ${id}` : 'Dungeon'}${dm.cleanName(d.name) ? `, "${dm.cleanName(d.name)}"` : ''}`;
   // the levels start with the same number of rooms, but rooms added or deleted by hand make them differ
   const perLevel = [];
   for (let level = 1; level <= n; level++) perLevel.push(dm.floorView(d, level).rooms.length);

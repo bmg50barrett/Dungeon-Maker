@@ -569,6 +569,11 @@
           <!-- shown while Edit is on, under the tools: the mouse (or touch) controls of the tool that is picked; filled in by app.js -->
           <dl class="edit-controls" id="editControls" aria-label="Controls of this tool" hidden></dl>
         </div>
+        <!-- the dungeon's name, over the map in its top left corner: click it and type. (The span has the same text, so the box is as wide as the name) -->
+        <label class="dungeon-name" id="dungeonNameBox" title="The dungeon's name: click to change it">
+          <span id="dungeonNameSize" aria-hidden="true">Name this dungeon</span>
+          <input type="text" id="dungeonName" aria-label="Name of the dungeon" placeholder="Name this dungeon" maxlength="60" autocomplete="off" spellcheck="false">
+        </label>
         <div class="map-frame"><div class="map-frame-inner">
         <div class="map-area">
           <canvas id="map" aria-label="Dungeon map"></canvas>

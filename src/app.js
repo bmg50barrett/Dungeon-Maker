@@ -433,8 +433,9 @@
   /** Each level's part of that text (DM.editState), kept up to date as levels are built again: to tell whether one level has been changed. */
   let floorsAsBuilt = [];
   const floorStates = (d) => DM.editState(d).split('||').slice(0, DM.levelCount(d));
-  /** Has anything been changed (and not changed back) since the dungeon was built? */
+  /** Has anything been changed (and not changed back) since the dungeon was built? (Its name is not an edit: see below.) */
   const editsMade = () => !!DM.current && DM.editState(DM.current) !== editsAsBuilt;
+  const worthKeeping = () => editsMade() || !!(DM.current && dungeonName());
   let builtMs = 0; // how long the dungeon on the map took to build, for the summary
 
   // ---- keeping the edited dungeon between visits --------------------------------------------
@@ -455,9 +456,9 @@
     }
   };
 
-  /** Keep the dungeon if it has been changed since it was built, otherwise drop what was kept. */
+  /** Keep the dungeon if it has been changed since it was built, or has a name; otherwise drop what was kept. */
   function saveDungeon() {
-    if (!DM.current || !editsMade()) return forgetDungeon();
+    if (!DM.current || !worthKeeping()) return forgetDungeon();
     try {
       localStorage.setItem(KEPT_KEY, DM.encodeKept({ dungeon: DM.current, asBuilt: editsAsBuilt, floors: floorsAsBuilt, builtMs }));
     } catch (err) {
@@ -494,8 +495,9 @@
       updateHistoryButtons();
       showFloor();
       showSummary(kept.dungeon, builtMs);
-      if (!editsMade()) throw new Error('the kept dungeon has no edits');
-      $('canvasHint').textContent = 'Your edited dungeon is back as you left it. Generate Dungeon builds a new one.';
+      showDungeonName();
+      if (!worthKeeping()) throw new Error('the kept dungeon has no edits and no name');
+      $('canvasHint').textContent = `Your ${editsMade() ? 'edited ' : ''}dungeon is back as you left it. Generate Dungeon builds a new one.`;
       return true;
     } catch (err) {
       console.error(err);
@@ -553,6 +555,78 @@
     $('legendTreasure').hidden = !spots.some((s) => !DM.isSecretSpot(s) && !s.check);
     $('legendHidden').hidden = !spots.some((s) => !DM.isSecretSpot(s) && s.check);
     $('legendFound').hidden = !spots.some(DM.isSecretSpot);
+  }
+
+  // ---- the dungeon's name -------------------------------------------------------------
+  // The name (dungeon.name on the dungeon on the page) is typed straight into the top left corner of the map. It goes on the
+  // picture and the printout, into the file names, the data, the notes and the share link, the players' too. It belongs to the
+  // work, not to one roll of the dice: a dungeon built again keeps it (so nothing asks before building), and only a share
+  // link, Reset all or typing changes it.
+
+  const dungeonName = () => DM.cleanName(DM.current && DM.current.name);
+
+  function setDungeonName(dungeon, name) {
+    if (DM.cleanName(name)) dungeon.name = DM.cleanName(name);
+    else delete dungeon.name;
+  }
+
+  function sizeDungeonName() {
+    const box = $('dungeonName');
+    const text = $('dungeonNameSize');
+    const style = $('dungeonNameBox').style;
+    text.textContent = box.value || box.placeholder;
+    // a long name is written smaller, down to a size that can still be read, before the end of it is cut off
+    style.removeProperty('--name-size');
+    if (text.scrollWidth > text.clientWidth) style.setProperty('--name-size', `${Math.max(17, Math.floor((26 * text.clientWidth) / text.scrollWidth))}px`);
+  }
+
+  /** The name box and the title of the page (which browsers print, and offer as the name of a PDF) say what the dungeon is called. */
+  function showDungeonName() {
+    $('dungeonName').value = dungeonName();
+    sizeDungeonName();
+    document.title = [dungeonName(), 'Dungeon Drafter'].filter(Boolean).join(' - ');
+  }
+
+  {
+    const box = $('dungeonName');
+    let before = null; // the dungeon as it was when typing began: a name typed is one step to undo
+    let was = '';
+    box.addEventListener('focus', () => {
+      before = snapshotNow();
+      was = dungeonName();
+    });
+    box.addEventListener('input', () => {
+      sizeDungeonName();
+      if (!DM.current) return;
+      setDungeonName(DM.current, box.value);
+      saveDungeon();
+    });
+    box.addEventListener('blur', () => {
+      showDungeonName(); // (tidied)
+      if (before && dungeonName() !== was) recordEdit('Name the dungeon', before);
+      before = null;
+    });
+    box.addEventListener('keydown', (e) => {
+      if (e.isComposing || (e.key !== 'Enter' && e.key !== 'Escape')) return;
+      e.preventDefault();
+      if (e.key === 'Escape' && DM.current) { // (put back)
+        setDungeonName(DM.current, was);
+        saveDungeon();
+      }
+      box.blur();
+    });
+    // a click on the map is the end of typing (the map keeps the click to itself, so the box would not hear of it)
+    $('map').addEventListener('pointerdown', () => box.blur(), true);
+    // as wide as it likes, up to the buttons at the right
+    const room = new ResizeObserver(() => {
+      const stack = $('mapStack').clientWidth;
+      const buttons = $('mapStack').querySelector('.toolbar-row').offsetWidth;
+      $('dungeonNameBox').style.setProperty('--name-room', `${Math.max(140, stack - buttons - 60)}px`);
+      sizeDungeonName();
+    });
+    room.observe($('mapStack'));
+    if (document.fonts) document.fonts.ready.then(sizeDungeonName);
+    room.observe($('mapStack').querySelector('.toolbar-row'));
   }
 
   // ---- room names ---------------------------------------------------------------------
@@ -691,6 +765,7 @@
   let encSettings = DM.encounterDefaults(); // what the Encounters column is set to (used when rooms are rolled)
   let encNone = { diffs: false, envs: false, types: false, books: false }; // chip groups with nothing on (encSettings keeps the last choice)
   let pendingEncounters = null; // the encounters a link names ({ settings, rerolls, rooms }), for the dungeon it is about to build
+  let pendingName = null; // the name a link gives the dungeon it is about to build ('' for none); null keeps the one on show
   let linkShortBends = false; // the link being opened is from before short hallways were straight (see generate)
   let linkNarrowArchways = false; // ... or from before Double doors set the width of open archways
   let linkClosedDoorways = false; // ... or from before Doors was about the doorways between rooms too
@@ -1304,7 +1379,7 @@
 
   $('saveEncounters').addEventListener('click', () => {
     if (!DM.current) return;
-    const name = DM.exportFileName(DM.current, 'md').replace(/^dungeon-/, 'encounters-');
+    const name = DM.exportFileName(DM.current, 'md', 'encounters');
     download(new Blob([DM.encounterMarkdown(DM.current)], { type: 'text/markdown' }), name);
     setExportStatus(`Saved ${name}`);
   });
@@ -1755,7 +1830,7 @@
 
   $('saveTreasure').addEventListener('click', () => {
     if (!DM.current) return;
-    const name = DM.exportFileName(DM.current, 'md').replace(/^dungeon-/, 'treasure-');
+    const name = DM.exportFileName(DM.current, 'md', 'treasure');
     download(new Blob([DM.treasureMarkdown(DM.current)], { type: 'text/markdown' }), name);
     setExportStatus(`Saved ${name}`);
   });
@@ -1871,6 +1946,7 @@
     if (DM.levelCount(d) > 1) showFloor();
     else renderer.setDungeon(d, { keepView: true });
     updateDoorLegend();
+    showDungeonName();
     showSummary(d, builtMs);
     if (namePanelOpen()) showRoomNames(d);
     if (encPanelOpen()) showEncounters();
@@ -2155,7 +2231,10 @@
         const t0 = performance.now();
         const dungeon = DM.generateDungeon(check.params);
         const ms = performance.now() - t0;
+        setDungeonName(dungeon, pendingName !== null ? pendingName : dungeonName());
+        pendingName = null;
         DM.current = dungeon;
+        showDungeonName();
         applyEncounters(dungeon, pendingEncounters || {}); // (the encounters a link names, or a fresh set)
         pendingEncounters = null;
         // the treasure a link names (rolled now, or once the Loot Generator is loaded)
@@ -2173,7 +2252,7 @@
         if (namePanelOpen()) showRoomNames(dungeon);
         if (encPanelOpen()) showEncounters();
         setExportStatus('');
-        if (!firstBuild) saveDungeon(); // (a new dungeon has no edits: the kept one goes)
+        if (!firstBuild) saveDungeon(); // (a new dungeon has no edits: the kept one goes, or this one is kept in its place for its name)
         // the random button always shows the seed it picked; a blank box is filled
         // (unless something was typed into it while the dungeon was being built)
         if (randomSeed || (fillBlankSeed && $('seed').value.trim() === '')) $('seed').value = dungeon.seed;
@@ -2428,8 +2507,8 @@
   const forPlayers = () => $('playerVersion').checked;
   /** The dungeon as it goes out: the one on the page, or its player version. */
   const dungeonToExport = () => (forPlayers() ? DM.playerVersion(DM.current) : DM.current);
-  /** The file name of what goes out, such as "dungeon-482910337.png". The players' has no seed in it: "dungeon-player.png". */
-  const exportName = (extension) => DM.exportFileName(forPlayers() ? { seed: 'player' } : DM.current, extension);
+  /** The file name of what goes out, such as "The-Sunken-Crypt.png", or "dungeon-482910337.png" for one with no name. The players' never has the seed. */
+  const exportName = (extension) => DM.exportFileName(DM.current, extension, forPlayers() ? 'player' : '');
   /** What the player version leaves out, for the status line ('' for nothing, or for your own version). */
   function leftOut() {
     const n = forPlayers() ? DM.hiddenRooms(DM.current) : 0;
@@ -2448,7 +2527,7 @@
     if (!DM.current) return [];
     const d = dungeonToExport();
     const legend = $('exportLegend').checked;
-    return levelsToDraw().map((n) => renderer.imageOf(DM.floorView(d, n), { legend, caption: levelCaption(n), size, numbers: !forPlayers() }));
+    return levelsToDraw().map((n, i) => renderer.imageOf(DM.floorView(d, n), { legend, caption: levelCaption(n), title: i === 0 ? dungeonName() : '', size, numbers: !forPlayers() }));
   }
 
   /** The pictures one above the other, in one canvas (one picture of a dungeon of several levels). */
@@ -2521,6 +2600,7 @@
   /** The link for the dungeon on show: its inputs (with the seed it really used) and how it is drawn. */
   function shareLink() {
     const contents = forPlayers() ? {} : { encounters: DM.current.encounters, treasure: linkTreasure().spots };
+    contents.name = dungeonName(); // (the players' link has it too: it is the title of their map)
     const display = currentDisplay();
     if (forPlayers()) display.showLabels = false; // (the players' copy never has room numbers)
     const text = DM.encodeShare({ params: DM.current.params, display, ...contents });
@@ -2592,7 +2672,7 @@
       parent.append(el);
       return el;
     };
-    add(box, 'h2', `Rooms of dungeon ${DM.current.seed}`);
+    add(box, 'h2', dungeonName() ? `Rooms of ${dungeonName()}` : `Rooms of dungeon ${DM.current.seed}`);
     for (const room of rooms) {
       const whole = add(box, 'div', '');
       whole.className = 'print-room';
@@ -2627,6 +2707,11 @@
     for (const urls of levels) {
       const page = document.createElement('div');
       page.className = 'print-page';
+      if (dungeonName() && $('exportLegend').checked) {
+        const title = document.createElement('h1');
+        title.textContent = dungeonName();
+        page.append(title);
+      }
       urls.forEach((url, i) => {
         const img = document.createElement('img');
         img.className = i === 0 ? 'print-map' : 'print-strip';
@@ -2770,6 +2855,7 @@
     encNone = { diffs: false, envs: false, types: false, books: false };
     pendingEncounters = link.encounters || null;
     pendingTreasure = link.treasure;
+    pendingName = link.name;
     linkShortBends = link.form.shortBends === true;
     linkNarrowArchways = link.form.narrowArchways === true;
     linkClosedDoorways = link.form.closedDoorways === true;
@@ -2860,6 +2946,7 @@
         // nothing was kept, or it cannot be reached
       }
       if (rollerByHand) useLiveRoller();
+      pendingName = '';
       generate();
     })
   );
