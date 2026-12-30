@@ -1195,7 +1195,7 @@ console.log('== share and export');
     // the history is fixed: version 1 is what links used before versions were added, and no version may ever be edited
     const V1 = { roomCount: 12, avgRoomSize: 30, minRoomWidth: 3, minRoomLength: 3, sizeVariance: 30, spacing: 'compact', layout: 'random', roomShapes: ['rect', 'chamfer'],
       connectionType: 'hall', connectionRandomness: 14, hallTypes: ['short', 'spine', 'branching'], hallDoors: 'all', hallWidth: 1, levels: 1, levelStairs: 1, entrances: 1, edgeEntrancesOnly: true };
-    const PINNED = { 1: V1, 2: { ...V1, hallWidth: 2 }, 3: { ...V1, hallWidth: 2 }, 4: { ...V1, hallWidth: 2 }, 5: { ...V1, hallWidth: 2 }, 6: { ...V1, hallWidth: 2 } };
+    const PINNED = { 1: V1, 2: { ...V1, hallWidth: 2 }, 3: { ...V1, hallWidth: 2 }, 4: { ...V1, hallWidth: 2 }, 5: { ...V1, hallWidth: 2 }, 6: { ...V1, hallWidth: 2 }, 7: { ...V1, hallWidth: 2 } };
     const vs = DM.LINK_VERSIONS;
     if (vs.map((x) => x.v).join() !== vs.map((x, i) => i + 1).join()) fail('versions', `versions should count up from 1: ${vs.map((x) => x.v)}`);
     for (const [v, want] of Object.entries(PINNED)) if (JSON.stringify(DM.startingValues(Number(v))) !== JSON.stringify(want)) fail('versions', `version ${v}'s starting values have changed: ${JSON.stringify(DM.startingValues(Number(v)))}`);
@@ -1257,20 +1257,20 @@ console.log('== share and export');
     }
     if ('hallWidth' in DM.decodeShare(DM.encodeShare({ params: DM.formDefaults() }), { kept: true }).form) fail('settings', 'kept settings at the starting width should not pin it');
 
-    // a future version: load a copy of share.js with a made-up version 7 that changes more starting values, and check that links
+    // a future version: load a copy of share.js with a made-up version 8 that changes more starting values, and check that links
     // made today read the same under it, that its own links read back, and that today's page flags its links as newer
     const vm = require('vm');
     const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'src', 'share.js'), 'utf8');
-    const marker = "    { v: 6, date: '2026-12', changes: {}, note: 'creatures in a room encounter share a habitat, and beasts, oozes and plants carry no coins' },\n";
-    if (!src.includes(marker)) fail('versions', 'could not find version 6 in share.js to add a made-up version 7 after it');
+    const marker = "    { v: 7, date: '2026-12', changes: {}, note: 'Double doors sets the width of open archways too' },\n";
+    if (!src.includes(marker)) fail('versions', 'could not find version 7 in share.js to add a made-up version 8 after it');
     else {
-      const v7src = src.replace(marker, marker + "    { v: 7, changes: { roomCount: 16, roomShapes: ['rect'], hallDoors: 'less', edgeEntrancesOnly: false } },\n");
+      const v8src = src.replace(marker, marker + "    { v: 8, changes: { roomCount: 16, roomShapes: ['rect'], hallDoors: 'less', edgeEntrancesOnly: false } },\n");
       const box = { DM: Object.assign({}, DM), URLSearchParams, console };
       box.globalThis = box;
-      vm.runInNewContext(v7src, box);
+      vm.runInNewContext(v8src, box);
       const F = box.DM;
-      if (F.LINK_VERSION !== 7 || F.formDefaults().roomCount !== 16 || F.formDefaults().hallWidth !== 2) fail('versions', 'the made-up version 7 did not load');
-      if (F.decodeShare('#v=2&rooms=9&seed=s').form.seed !== 's') fail('versions', 'the made-up version 7 cannot read links (the test sandbox is missing something)');
+      if (F.LINK_VERSION !== 8 || F.formDefaults().roomCount !== 16 || F.formDefaults().hallWidth !== 2) fail('versions', 'the made-up version 8 did not load');
+      if (F.decodeShare('#v=2&rooms=9&seed=s').form.seed !== 's') fail('versions', 'the made-up version 8 cannot read links (the test sandbox is missing something)');
       const futureBuild = (text) => DM.generateDungeon({ ...F.formDefaults(), ...F.decodeShare(text).form });
       const checks = [
         { seed: 'today-1' },
@@ -1282,18 +1282,18 @@ console.log('== share and export');
       for (const raw of checks) {
         const today = DM.generateDungeon({ ...DM.formDefaults(), ...raw });
         const text = DM.encodeShare({ params: today.params });
-        if (JSON.stringify(futureBuild(text)) !== JSON.stringify(today)) fail('versions', `a link made today built something else under version 7: ${text}`);
+        if (JSON.stringify(futureBuild(text)) !== JSON.stringify(today)) fail('versions', `a link made today built something else under version 8: ${text}`);
       }
       // and a link from before versions, through two changes of starting value
       const oldText = '#rooms=8&seed=very-old';
       const oldToday = build(oldText);
-      if (JSON.stringify(futureBuild(oldText)) !== JSON.stringify(oldToday)) fail('versions', 'a link from before versions built something else under version 7');
-      // version 7's own links: read back by version 7, and flagged as newer by today's page
-      const v7dun = DM.generateDungeon({ ...F.formDefaults(), seed: 'v7' });
-      const v7text = F.encodeShare({ params: v7dun.params });
-      if (!v7text.startsWith('v=7&')) fail('versions', `a version 7 link should say so: ${v7text}`);
-      if (JSON.stringify(futureBuild(v7text)) !== JSON.stringify(v7dun)) fail('versions', 'a version 7 link did not build its own dungeon');
-      if (!DM.decodeShare(v7text).newer) fail('versions', 'today\'s page should flag a version 7 link as newer');
+      if (JSON.stringify(futureBuild(oldText)) !== JSON.stringify(oldToday)) fail('versions', 'a link from before versions built something else under version 8');
+      // version 8's own links: read back by version 8, and flagged as newer by today's page
+      const v8dun = DM.generateDungeon({ ...F.formDefaults(), seed: 'v8' });
+      const v8text = F.encodeShare({ params: v8dun.params });
+      if (!v8text.startsWith('v=8&')) fail('versions', `a version 8 link should say so: ${v8text}`);
+      if (JSON.stringify(futureBuild(v8text)) !== JSON.stringify(v8dun)) fail('versions', 'a version 8 link did not build its own dungeon');
+      if (!DM.decodeShare(v8text).newer) fail('versions', 'today\'s page should flag a version 8 link as newer');
     }
   }
 
@@ -5013,7 +5013,7 @@ console.log('== statistics');
           if (!o.double) continue;
           n++;
           if (c.type !== 'hall') fail('double doors', `${label}: a doorway between rooms is a double door`);
-          if (o.style !== 'door') fail('double doors', `${label}: a double door was made as ${o.style}`);
+          if (o.style !== 'door' && o.style !== 'open') fail('double doors', `${label}: a double door was made as ${o.style}`);
           const leaf = DM.doubleLeaf(o);
           // both doors join the same room to the same hallway: nothing floats in empty space or opens onto it
           for (const [x, y] of [[o.x, o.y], [leaf.x, leaf.y]]) {
@@ -5046,6 +5046,22 @@ console.log('== statistics');
   const plan = (d) => JSON.stringify([d.rooms.map((r) => r.cells), d.halls.map((h) => h.cells), d.connections.map((c) => c.openings.map((o) => [o.x, o.y, o.d, o.style])), d.entrances]);
   const base = DM.generateDungeon({ ...DM.formDefaults(), doubleDoors: 'none', seed: 'dd-same' });
   for (const dd of ['less', 'more', 'all']) if (plan(DM.generateDungeon({ ...DM.formDefaults(), doubleDoors: dd, seed: 'dd-same' })) !== plan(base)) fail('double doors', `Double doors ${dd} moved rooms, hallways or doors`);
+  // Hallway doors only says which openings have a door: how wide they are is up to Double doors, None included
+  const widths = (d) => JSON.stringify(d.connections.map((c) => c.openings.map((o) => [o.x, o.y, o.d, o.double || 0])));
+  for (const dd of DM.DOUBLE_DOORS) {
+    const make = (hallDoors, more = {}) => DM.generateDungeon({ ...DM.formDefaults(), hallDoors, doubleDoors: dd, seed: 'dd-arch', ...more });
+    const open = make('none');
+    const wide = check(open, `archways ${dd}`);
+    if (dd === 'none' ? wide !== 0 : dd !== 'less' && wide === 0) fail('double doors', `Hallway doors None with Double doors ${dd} made ${wide} wide archways`);
+    if (open.connections.some((c) => c.type === 'hall' && c.openings.some((o) => o.style !== 'open'))) fail('double doors', 'Hallway doors None made a door');
+    for (const hd of ['less', 'more', 'all']) if (widths(make(hd)) !== widths(open)) fail('double doors', `Hallway doors ${hd} changed how wide the openings are`);
+    // a link from before version 7 keeps its archways 1 square wide, also when shared again
+    const old = DM.decodeShare(`#v=6&doors=none&dbl=${dd}&seed=dd-arch`).form;
+    const was = DM.generateDungeon({ ...DM.formDefaults(), ...old });
+    if (check(was, `old link ${dd}`) !== 0) fail('double doors', 'a version 6 link built wide archways');
+    const again = DM.generateDungeon({ ...DM.formDefaults(), ...DM.decodeShare(DM.encodeShare({ params: was.params })).form });
+    if (widths(again) !== widths(was)) fail('double doors', 'a version 6 link shared again built other openings');
+  }
   // links: one from before version 4 has none, a new one names the setting only when it is not Less
   if (DM.decodeShare('#v=3&rooms=9&seed=s').form.doubleDoors !== 'none') fail('double doors', 'a version 3 link should build no double doors');
   if ('doubleDoors' in DM.decodeShare('#v=4&rooms=9&seed=s').form) fail('double doors', 'a version 4 link that leaves out Double doors should take the usual');

@@ -128,8 +128,8 @@
      */
     hallDoorChance: { none: 0, less: 0.35, more: 0.7, all: 1 },
     /**
-     * Chance that a door into a hallway 2 or more squares wide is a double door, for each setting of the Double doors
-     * choice (a door where a second leaf does not fit stays single).
+     * Chance that an opening into a hallway 2 or more squares wide is two squares wide (a double door, or a wide open archway),
+     * for each setting of the Double doors choice (an opening where a second square does not fit stays single).
      */
     doubleDoorChance: { none: 0, less: 0.35, more: 0.7, all: 1 },
     /**
@@ -326,6 +326,9 @@
     // Short hallways are straight, and shorter than a Long Straight one. Links made before that (version 2 and earlier) built
     // short hallways that could bend round what was in the way: shortBends brings that back, so they build what they built.
     if (raw.shortBends === true) params.shortBends = true;
+    // Double doors sets how wide open archways are too. Links made before that (version 6 and earlier) had only archways 1 square
+    // wide: narrowArchways brings that back.
+    if (raw.narrowArchways === true) params.narrowArchways = true;
     params.seed = raw.seed === undefined || raw.seed === null || String(raw.seed).trim() === '' ? null : String(raw.seed).trim();
     return { ok: Object.keys(errors).length === 0, errors, params };
   }
@@ -2358,9 +2361,9 @@
    *                                     rooms have a door rather than an open archway: none, about
    *                                     1 in 3, about 2 in 3, or all (default 'less'). Doorway
    *                                     connections always have a door.
-   * @param {'none'|'less'|'more'|'all'} [raw.doubleDoors]  how many of the doors into hallways 2 or
-   *                                     more squares wide are double doors (two side by side, both
-   *                                     between the hallway and the room): none, about 1 in 3, about
+   * @param {'none'|'less'|'more'|'all'} [raw.doubleDoors]  how many of the openings into hallways 2 or
+   *                                     more squares wide are two squares wide (double doors, or wide
+   *                                     archways where there is no door): none, about 1 in 3, about
    *                                     2 in 3, or every one that fits (default 'less'). Ignored for
    *                                     hallways 1 square wide.
    * @param {'compact'|'normal'|'spaced'} [raw.spacing]  how far apart rooms are (default 'compact'):
@@ -2505,7 +2508,8 @@
   const edgeKey = (x, y, d) => (d === 0 || d === 3 ? `${x},${y},${d}` : `${x + DX[d]},${y + DY[d]},${OPP[d]}`);
 
   /**
-   * Make some of the doors into hallways 2 or more squares wide double doors (`params.doubleDoors` says how many). Done once the
+   * Make some of the openings into hallways 2 or more squares wide two squares wide (`params.doubleDoors` says how many): double
+   * doors, or wide archways where there is no door. Which ones does not depend on which have doors. Done once the
    * floor is built, from a stream of numbers of its own, so the floor itself comes out the same whatever the setting (and a dungeon
    * from before double doors, with none, is unchanged).
    */
@@ -2524,7 +2528,7 @@
     for (const c of model.connections) {
       if (c.type !== 'hall' || c.hall === null || c.hall === undefined) continue;
       for (const o of c.openings) {
-        if (o.style !== 'door' || o.room === undefined) continue;
+        if (o.room === undefined || (params.narrowArchways && o.style !== 'door')) continue;
         if (!rng.chance(chance)) continue;
         const sides = rng.chance(0.5) ? [1, -1] : [-1, 1];
         const side = sides.find((s) => doubleFits(o, c, s, regionAt, edges, blocked));

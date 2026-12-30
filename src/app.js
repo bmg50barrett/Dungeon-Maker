@@ -143,13 +143,13 @@
   }
 
   const DOUBLE_HINTS = {
-    none: 'Every door into a wide hallway is a single door',
-    less: 'About 1 in 3 doors into wide hallways are double doors',
-    more: 'About 2 in 3 doors into wide hallways are double doors',
-    all: 'Every door into a wide hallway is a double door, where two fit',
+    none: 'Every opening into a wide hallway is 1 square wide',
+    less: 'About 1 in 3 openings into wide hallways are 2 squares wide, with or without doors',
+    more: 'About 2 in 3 openings into wide hallways are 2 squares wide, with or without doors',
+    all: 'Every opening into a wide hallway is 2 squares wide where that fits, with or without doors',
   };
 
-  /** Double doors only go into hallways 2 or more squares wide: at a width of 1 the choice is greyed out and not used. */
+  /** Double doors and wide archways only go into hallways 2 or more squares wide: at a width of 1 the choice is greyed out and not used. */
   function updateDoubleDoors() {
     const width = whole('hallWidth', 1, 10);
     const off = width === 1;
@@ -682,6 +682,7 @@
   let encNone = { diffs: false, envs: false, types: false, books: false }; // chip groups with nothing on (encSettings keeps the last choice)
   let pendingEncounters = null; // the encounters a link names ({ settings, rerolls, rooms }), for the dungeon it is about to build
   let linkShortBends = false; // the link being opened is from before short hallways were straight (see generate)
+  let linkNarrowArchways = false; // ... or from before Double doors set the width of open archways
 
   const encPanelOpen = () => !$('encounterPanel').hidden;
 
@@ -1629,6 +1630,9 @@
     // a link from before short hallways were straight builds them as it did (not a setting of the page: just for that dungeon)
     if (fromLink && linkShortBends) raw.shortBends = true;
     linkShortBends = false;
+    // ... and one from before Double doors set the width of open archways keeps them 1 square wide
+    if (fromLink && linkNarrowArchways) raw.narrowArchways = true;
+    linkNarrowArchways = false;
     const check = DM.validateParams(raw);
     showErrors(check.errors);
     if (!check.ok) {
@@ -2167,6 +2171,7 @@
     encNone = { diffs: false, envs: false, types: false, books: false };
     pendingEncounters = link.encounters || null;
     linkShortBends = link.form.shortBends === true;
+    linkNarrowArchways = link.form.narrowArchways === true;
     showEncounterSettings();
     // a link from a later version of the page than this one (an old copy of the page, cached or saved) may not build the same
     const note = link.newer ? 'This link was made with a newer version of Dungeon Maker than this page. Reload the page to get the latest version, or the dungeon may not come out the same.'
