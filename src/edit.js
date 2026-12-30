@@ -230,7 +230,7 @@
     return shift;
   }
 
-  /** The treasure in a room (see treasure.js) goes where its squares go. */
+  /** The treasure and secrets in a room (see treasure.js) go where its squares go. */
   function moveTreasures(room, dx, dy) {
     for (const s of room.treasure || []) {
       s.x += dx;
@@ -1056,7 +1056,8 @@
       const f = floorOf(root, level);
       const room = roomAt(f, x, y);
       if (!room) return { ok: false, reason: `(${x},${y}) is not a room square on level ${level}: stairs need a room square on both levels.` };
-      if ((room.treasure || []).some((s) => s.x === x && s.y === y)) return { ok: false, reason: `there is treasure at (${x},${y}) on level ${level}.` };
+      const found = (room.treasure || []).find((s) => s.x === x && s.y === y);
+      if (found) return { ok: false, reason: `there is ${DM.isSecretSpot(found) ? 'a secret' : 'treasure'} at (${x},${y}) on level ${level}.` };
       if (busy(f, x, y)) return { ok: false, reason: `there is a door or an entrance at (${x},${y}) on level ${level}.` };
       rooms.push(room.id);
     }

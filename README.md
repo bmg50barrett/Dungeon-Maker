@@ -550,10 +550,10 @@ like `p5-5.dh.tcrypt.yundead`: p party, d difficulty, a chance, z zone, g gang, 
 `encr` (rerolls, `level-id.count` by commas,
 where `id` is the room's id in the data, not its number). Pages from before encounters ignore them.
 
-## Treasure
+## Treasure and secrets
 
-The **Treasure** column (after Encounters; folded away on a first visit) puts treasure on squares of the rooms, rolled by the
-[Loot Generator](https://github.com/bmg50barrett/Loot-Generator). Each spot is a chest on the map, in the legend and in the picture's key.
+The **Treasure & Secrets** column (after Encounters; folded away on a first visit) puts treasure and secrets on squares of the rooms. Treasure is rolled by the
+[Loot Generator](https://github.com/bmg50barrett/Loot-Generator). Treasure is a chest on the map, a secret a question mark in a dashed box, and secret treasure a chest in one; the legend and the picture's key have them too.
 
 - **Place treasure** turns on the **Treasure** tool of Edit mode (key **T**). Click a square inside a room to put treasure there; it is
   rolled at once. Click a chest to open its settings, drag it to another square to move it, right-click it (on a touch screen,
@@ -562,11 +562,15 @@ The **Treasure** column (after Encounters; folded away on a first visit) puts tr
   multiplier, average coins, hoarder, coins only), **Individual** (monster CR, number of creatures, multiplier, average coins) or **Magic
   items** (number of items, rarity, party level, theme). A new spot starts with the settings used last; the first is a hoard for the
   party of the Encounters column. Changing a setting does not roll: press **Roll**. **Reroll** rolls fresh dice.
-- **Open in Loot Generator** opens the same roll there. **Save as note (.md)** writes all the treasure, room by room.
-- Placing, moving, removing and rolling treasure are edits: undo takes them back, and the dungeon is kept on this device. Treasure goes with its room when
+- **Place secret** (the **Secret** tool, key **C**) puts a secret on a square in the same way: anything to find that is not treasure. It has the
+  **skill check** and **DC** (1 to 30) that find it, and its **details**, a paragraph of your own (up to 2,000 characters).
+- **Secret** in a treasure's settings hides it: it then has a skill check and a DC too. The roll does not change.
+- The skill list starts with the four of the Search action (Perception, Insight, Medicine, Survival); under a line are the other skills, by name.
+- **Open in Loot Generator** opens the same roll there. **Save as note (.md)** writes all the treasure and secrets, room by room.
+- Placing, moving, removing, writing and rolling are edits: undo takes them back, and the dungeon is kept on this device. Treasure goes with its room when
   the room is moved or joined to another, and goes when the room is deleted or its level is built again.
-- A share link holds the spots (`trs`: `level-x-y~settings~seed`, by commas, the settings like `h.c5.l7.tarcana.x150`), except those in rooms
-  changed by hand, which the link does not rebuild; Copy link says how many. The data (JSON) has each room's in `room.treasure`.
+- A share link holds the spots (`trs`: `level-x-y~settings~seed`, by commas, the settings like `h.c5.l7.tarcana.x150`, then `~skill.dc` for secret treasure; `sec`: `level-x-y~skill.dc~details`, once for each secret), except those in rooms
+  changed by hand, which the link does not rebuild; Copy link says how many. So a link shows anyone who opens it the secrets too. The data (JSON) has each room's in `room.treasure`.
 - The generator's `loot.js` is loaded, never copied, as for the loot of an encounter. The MCP server describes and draws treasure, but does not place it.
 
 ## Share and export

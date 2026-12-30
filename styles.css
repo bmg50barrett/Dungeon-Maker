@@ -535,6 +535,9 @@ input[aria-invalid='true'] { border-color: var(--heading); box-shadow: inset 0 0
 /* a chest: a lid, a line where it meets the body, and a lock */
 .sw-treasure { position: relative; box-sizing: border-box; width: 16px; height: 14px; margin: 0 3px; background: linear-gradient(var(--c-door-line, var(--ink)), var(--c-door-line, var(--ink))) 0 4px / 100% 1.5px no-repeat var(--c-door, var(--gold)); border: 1.5px solid var(--c-door-line, var(--ink)); }
 .sw-treasure::after { content: ''; position: absolute; left: 50%; top: 3px; width: 3px; height: 4px; margin-left: -1.5px; background: var(--c-door-line, var(--ink)); }
+/* what is hidden has a dashed box: round a chest, or round a question mark */
+.sw-hidden { display: inline-grid; place-items: center; box-sizing: border-box; width: 20px; height: 20px; margin: 0 1px; border: 1.5px dashed var(--c-arrow, var(--wine)); color: var(--c-arrow, var(--wine)); font: 700 14px/1 var(--font-text); }
+.sw-hidden .sw-treasure { width: 12px; height: 11px; margin: 0; }
 .sw-stairs {
   width: 16px;
   height: 14px;
@@ -753,6 +756,7 @@ details.sources { margin-top: 16px; border-top: 1px solid var(--tint); border-bo
 .treasure-place .outline-btn:disabled { opacity: 0.45; cursor: default; }
 .treasure-place .outline-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .treasure-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 14.5px; color: var(--muted); border-bottom: 1px solid var(--gold); }
+.treasure-head .link-btn { flex: none; }
 .treasure-head[hidden] { display: none; }
 .spot { padding: 12px 0 4px; border-bottom: 1px solid var(--tint); }
 .spot h3 { margin: 0; font-family: var(--font-display); font-size: 18px; font-weight: 400; color: var(--heading); }
@@ -761,6 +765,11 @@ details.sources { margin-top: 16px; border-top: 1px solid var(--tint); border-bo
 .spot ul { margin: 4px 0 0; padding: 0; list-style: none; font-size: 15px; }
 .spot li { margin: 3px 0; overflow-wrap: anywhere; }
 .spot li a { color: inherit; }
+.spot .spot-check-line { font-size: 15px; color: var(--heading); }
+.spot .spot-text { font-size: 16px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.spot .spot-text.none { color: var(--muted); }
+.spot-settings textarea { width: 100%; min-height: 120px; padding: 8px 12px; font-family: var(--font-text); font-size: 17px; font-weight: 400; line-height: 1.35; color: var(--ink); background: var(--field); border: 1px solid var(--write-in); border-radius: 0; resize: vertical; }
+.spot-settings textarea:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .spot-pending { font-size: 14.5px; color: var(--alert); }
 .spot-pending[hidden] { display: none; }
 .spot-btns { display: flex; flex-wrap: wrap; gap: 0 14px; }

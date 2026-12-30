@@ -16,7 +16,8 @@
   const MAX_SCALE = 80;
   const CLICK_SLOP = 4; // px a pointer may travel and still count as a click (not a drag) in edit mode
   const MAX_STROKE = 5000; // squares one hallway stroke may cover
-  const EDIT_TOOLS = ['door', 'draw', 'stairs', 'room', 'treasure'];
+  const EDIT_TOOLS = ['door', 'draw', 'stairs', 'room', 'treasure', 'secret'];
+  const SPOT_TOOLS = ['treasure', 'secret']; // both work on the spots of treasure.js; they differ in what a click on an empty square places
   const DRAG_TOOLS = ['draw', 'room']; // a drag with these does something, so panning takes Space (or the middle button)
 
   // fills in the squares between two the pointer reported, for a hallway stroke (in edit.js)
@@ -147,7 +148,7 @@
       const tool = this.editMode ? this.editTool : '';
       cl.toggle('over-door', tool === 'door' && (!!this._hover || !!(this._hoverWall && (this._hoverWall.plan.ok || this._hoverWall.plan.entrance))));
       cl.toggle('tool-draw', (tool === 'draw' || (tool === 'room' && !this._hoverRoom)) && !this._space);
-      cl.toggle('over-hall', (tool === 'stairs' && !!this._hoverStair && this._hoverStair.can) || (tool === 'treasure' && !!this._hoverCell && this._treasureTip(this._hoverCell).can) || (tool === 'room' && !!this._hoverRoom && !this._space));
+      cl.toggle('over-hall', (tool === 'stairs' && !!this._hoverStair && this._hoverStair.can) || (SPOT_TOOLS.includes(tool) && !!this._hoverCell && this._treasureTip(this._hoverCell).can) || (tool === 'room' && !!this._hoverRoom && !this._space));
     }
 
     /**
@@ -401,7 +402,7 @@
       c.addEventListener('pointerdown', (e) => {
         c.setPointerCapture(e.pointerId);
         // with the room, door and draw tools the right button deletes (below, in contextmenu): it neither draws, pans nor clicks
-        if (this.editMode && (this.editTool === 'room' || this.editTool === 'door' || this.editTool === 'draw' || this.editTool === 'treasure') && e.button === 2) return;
+        if (this.editMode && (this.editTool === 'room' || this.editTool === 'door' || this.editTool === 'draw' || SPOT_TOOLS.includes(this.editTool)) && e.button === 2) return;
         // with the draw tool a drag draws a hallway; the middle button, or Space held, pans as usual
         if (this.editMode && this.editTool === 'draw' && e.button === 0 && !this._space) {
           this._stroke = { cells: [this._cellAt(e)], plan: null };
@@ -421,7 +422,7 @@
           return;
         }
         // with the treasure tool a drag that starts on a spot moves it (any other drag pans)
-        if (this.editMode && this.editTool === 'treasure' && e.button === 0) {
+        if (this.editMode && SPOT_TOOLS.includes(this.editTool) && e.button === 0) {
           const cell = this._cellAt(e);
           if (this.dungeon && DM.treasureAt(this.dungeon, cell[0], cell[1])) {
             this._spotDrag = { from: cell, to: cell, sx: e.clientX, sy: e.clientY, moved: false };
@@ -512,7 +513,7 @@
           this.requestDraw();
           return;
         }
-        if (this.editTool === 'treasure') {
+        if (SPOT_TOOLS.includes(this.editTool)) {
           e.preventDefault();
           this._spotDrag = null; // (a long press: letting go is not a click too)
           this._drag = null;
@@ -618,7 +619,7 @@
 
     /** A click in edit mode: with the door tool a click on a wall puts a door in it (an entrance if nothing is beside it), and a click on a door changes it to its next state; with the stairs tool stairs are added or removed. */
     _clickAt(e) {
-      if (this.editTool === 'treasure') {
+      if (SPOT_TOOLS.includes(this.editTool)) {
         if (this.onTreasure) this.onTreasure({ kind: 'click', cell: this._cellAt(e) });
         return;
       }
@@ -751,7 +752,7 @@
       if (at) return { can: true, text: DM.treasureLine(at.spot) };
       if (!DM.roomAt(d, x, y)) return { can: false, text: '' };
       const why = DM.treasureProblem(d, x, y);
-      return { can: !why, text: why || 'Click to place treasure' };
+      return { can: !why, text: why || (this.editTool === 'secret' ? 'Click to place a secret' : 'Click to place treasure') };
     }
 
     // ---- drawing and moving rooms -------------------------------------------
@@ -1219,7 +1220,7 @@
         const text = this._hoverStair.text.charAt(0).toUpperCase() + this._hoverStair.text.slice(1);
         this._drawTip((this._hoverCell[0] + 0.5) * s + view.tx, this._hoverCell[1] * s + view.ty - 14, text);
       }
-      if (edit && this.editTool === 'treasure' && this._hoverCell) {
+      if (edit && SPOT_TOOLS.includes(this.editTool) && this._hoverCell) {
         const { text } = this._treasureTip(this._hoverCell);
         if (text) this._drawTip((this._hoverCell[0] + 0.5) * s + view.tx, this._hoverCell[1] * s + view.ty - 14, text.charAt(0).toUpperCase() + text.slice(1));
       }
@@ -1409,7 +1410,7 @@
         outline([this._hoverCell]);
         ctx.globalAlpha = 1;
       }
-      if (this.editTool === 'treasure' && this._hoverCell) {
+      if (SPOT_TOOLS.includes(this.editTool) && this._hoverCell) {
         const { can, text } = this._treasureTip(this._hoverCell);
         if (text) {
           ctx.globalAlpha = can ? 1 : 0.4;
@@ -1592,7 +1593,11 @@
       const ctx = this.ctx;
       for (const room of this.dungeon.rooms) {
         for (const spot of room.treasure || []) {
-          this._drawChest(ctx, spot.x + 0.14, spot.y + 0.17, 0.72, 0.66);
+          if (DM.isSecretSpot(spot)) this._drawSecretSpot(ctx, spot.x, spot.y, 1);
+          else if (spot.check) {
+            this._drawChest(ctx, spot.x + 0.22, spot.y + 0.24, 0.56, 0.52);
+            this._drawHiddenBox(ctx, spot.x, spot.y, 1);
+          } else this._drawChest(ctx, spot.x + 0.14, spot.y + 0.17, 0.72, 0.66);
           if (edit && spot === this.selectedTreasure) {
             ctx.strokeStyle = this.theme.arrow;
             ctx.lineWidth = 2.5 / this.view.scale;
@@ -1600,6 +1605,34 @@
           }
         }
       }
+    }
+
+    /** The dashed box round what is hidden, in the square (x, y) of side `u`. */
+    _drawHiddenBox(ctx, x, y, u) {
+      ctx.save();
+      ctx.lineCap = 'butt';
+      ctx.strokeStyle = this.theme.arrow;
+      ctx.lineWidth = u * 0.07;
+      ctx.setLineDash([u * 0.16, u * 0.11]);
+      ctx.strokeRect(x + u * 0.09, y + u * 0.09, u * 0.82, u * 0.82);
+      ctx.restore();
+    }
+
+    /** A secret: a question mark in a dashed box, in the square (x, y) of side `u`. */
+    _drawSecretSpot(ctx, x, y, u) {
+      this._drawHiddenBox(ctx, x, y, u);
+      // (drawn with lines, not as text: a font of less than a pixel, which a square is here, is not drawn by every browser)
+      ctx.save();
+      ctx.strokeStyle = this.theme.arrow;
+      ctx.fillStyle = this.theme.arrow;
+      ctx.lineWidth = u * 0.1;
+      ctx.lineCap = 'butt';
+      ctx.beginPath();
+      ctx.arc(x + u * 0.5, y + u * 0.38, u * 0.14, Math.PI, Math.PI * 2.4);
+      ctx.lineTo(x + u * 0.5, y + u * 0.64);
+      ctx.stroke();
+      ctx.fillRect(x + u * 0.445, y + u * 0.69, u * 0.11, u * 0.11);
+      ctx.restore();
     }
 
     /** A treasure chest that fills the box (x, y, w, h): a domed lid over a body, with a lock where they meet. */
@@ -1930,7 +1963,10 @@
       if (d.entrances.some((e) => e.kind === 'stairs')) items.push({ kind: 'stairs', text: 'Stairs entrance' });
       if ((d.stairs || []).length > 0) items.push({ kind: 'stairs', text: 'Stairs to another level (\u2193 down, \u2191 up)' });
       if (d.rooms.some((r) => r.encounter)) items.push({ kind: 'encounter', text: 'Encounter' });
-      if (d.rooms.some((r) => r.treasure)) items.push({ kind: 'treasure', text: 'Treasure' });
+      const spots = d.rooms.flatMap((r) => r.treasure || []);
+      if (spots.some((t) => !DM.isSecretSpot(t) && !t.check)) items.push({ kind: 'treasure', text: 'Treasure' });
+      if (spots.some((t) => !DM.isSecretSpot(t) && t.check)) items.push({ kind: 'hidden', text: 'Secret treasure' });
+      if (spots.some(DM.isSecretSpot)) items.push({ kind: 'found', text: 'Secret' });
 
       const swW = 26 * ui;
       const swH = 16 * ui;
@@ -2103,6 +2139,11 @@
         }
         ctx.stroke();
         ctx.strokeRect(x0, y, dw, h);
+      } else if (kind === 'found') {
+        this._drawSecretSpot(ctx, x + (w - h) / 2, y, h);
+      } else if (kind === 'hidden') {
+        this._drawChest(ctx, x + w / 2 - h * 0.28, y + h * 0.24, h * 0.56, h * 0.52);
+        this._drawHiddenBox(ctx, x + (w - h) / 2, y, h);
       } else if (kind === 'treasure') {
         this._drawChest(ctx, x + w / 2 - h * 0.5, y + h * 0.04, h, h * 0.92);
       } else if (kind === 'encounter') {

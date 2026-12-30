@@ -4545,19 +4545,19 @@ console.log('== edit mode');
     // each button underlines the letter of its key (E for Edit, D H R S for the tools)
     for (const [m, k] of [...tools.matchAll(/data-tool="(\w+)"[^>]*aria-keyshortcuts="(\w)"[^>]*><u>(\w)<\/u>/g)].map((x) => [x[1], x[2]])) if (!m) fail('edit', `no tool for key ${k}`);
     if ([...tools.matchAll(/aria-keyshortcuts="(\w)"[^>]*><u>(\w)<\/u>/g)].some((x) => x[1] !== x[2]) || [...tools.matchAll(/aria-keyshortcuts="\w"/g)].length !== [...tools.matchAll(/<u>\w<\/u>/g)].length) fail('edit', 'the underlined letter of a tool button is not its key');
-    if (buttons.join() !== 'door|true|Doors,draw|false|Hallway,room|false|Room,treasure|false|Treasure') fail('edit', `the edit tools are [${buttons}]`);
+    if (buttons.join() !== 'door|true|Doors,draw|false|Hallway,room|false|Room,treasure|false|Treasure,secret|false|Secret') fail('edit', `the edit tools are [${buttons}]`);
     if (!/id="editTools"[^>]*\shidden/.test(tools)) fail('edit', 'the edit tools should be hidden until Edit is on');
     if (!/id="editControls"[^>]*\shidden/.test(html) || html.indexOf('id="editControls"') < html.indexOf('id="editTools"')) fail('edit', 'the controls list should be under the tools, hidden until Edit is on');
-    for (const tool of ['door', 'draw', 'room', 'stairs', 'treasure']) {
+    for (const tool of ['door', 'draw', 'room', 'stairs', 'treasure', 'secret']) {
       const rows = (app.match(new RegExp(`\\n    ${tool}: \\[(.*)\\],\\n`)) || [])[1] || '';
       if (!/Right click|Left click|Left drag|Shift/.test(rows) || !/Pan/.test(rows)) fail('edit', `the ${tool} tool has no list of controls with panning in it`);
     }
     if (!/\$\('editControls'\)\.hidden = !on/.test(app)) fail('edit', 'the controls list is not shown and hidden with Edit mode');
     // the keys: E for Edit mode, D H R S for the tools (not while typing, not with Ctrl, Cmd or Alt, and the tools only in Edit mode)
-    if (!/TOOL_KEYS = \{ d: 'door', h: 'draw', r: 'room', s: 'stairs', t: 'treasure' \}/.test(app) || !/key === 'e'[^]{0,40}setEditMode\(!on\)/.test(app) || !/on && TOOL_KEYS\[key\][^]{0,300}setEditTool\(TOOL_KEYS\[key\]\)/.test(app)) fail('edit', 'the tool keys are not wired up in app.js');
+    if (!/TOOL_KEYS = \{ d: 'door', h: 'draw', r: 'room', s: 'stairs', t: 'treasure', c: 'secret' \}/.test(app) || !/key === 'e'[^]{0,40}setEditMode\(!on\)/.test(app) || !/on && TOOL_KEYS\[key\][^]{0,300}setEditTool\(TOOL_KEYS\[key\]\)/.test(app)) fail('edit', 'the tool keys are not wired up in app.js');
     const keyHandler = app.slice(app.indexOf('const TOOL_KEYS'), app.indexOf('renderer.onDoorChange = '));
     if (!/e\.ctrlKey \|\| e\.metaKey \|\| e\.altKey/.test(keyHandler) || !/'INPUT'/.test(keyHandler) || !/discardDialog/.test(keyHandler)) fail('edit', 'the tool keys must leave typing, Ctrl/Cmd/Alt chords and open boxes alone');
-    for (const [tool, k] of [['door', 'D'], ['draw', 'H'], ['room', 'R'], ['stairs', 'S'], ['treasure', 'T']]) {
+    for (const [tool, k] of [['door', 'D'], ['draw', 'H'], ['room', 'R'], ['stairs', 'S'], ['treasure', 'T'], ['secret', 'C']]) {
       if (!new RegExp(`data-tool="${tool}"[^>]*aria-keyshortcuts="${k}"`).test(html)) fail('edit', `the ${tool} button does not say its key is ${k}`);
     }
     const toolbarAt = html.indexOf('<div class="toolbar">');
@@ -5367,6 +5367,34 @@ console.log('Treasure');
   // the note
   DM.applyTreasureSpots(L, opened);
   if ((DM.treasureMarkdown(opened).match(/^## Room /gm) || []).length !== 2) bad('the note does not list the rooms with treasure');
+
+  // secrets, and secret treasure
+  if (DM.SEARCH_SKILLS.map((s) => s[1]).join() !== 'Perception,Insight,Medicine,Survival' || DM.SEARCH_SKILLS.length + DM.OTHER_SKILLS.length !== 18) bad('the skills are not the four of the Search action and then the other fourteen');
+  if (DM.OTHER_SKILLS.map((s) => s[1]).join() !== DM.OTHER_SKILLS.map((s) => s[1]).sort().join()) bad('the other skills are not in order');
+  if (DM.checkText({ skill: 'arcana', dc: 99 }) !== 'Arcana (INT) DC 30' || DM.checkText({ skill: '<b>', dc: '' }) !== 'Perception (WIS) DC 15') bad('a skill check is not put right');
+  {
+    const s = built();
+    const bare = DM.editState(s);
+    const f1 = DM.floorView(s, 1);
+    const f2 = DM.floorView(s, 2);
+    const words = `A lever, 5% loose & "stiff"~#1|\n$3.4~h||${'\ud83d\udd11'}, \u00e9`;
+    const at = free(f1, f1.rooms[2]);
+    const sec = DM.addSecret(f1, ...at, { check: { skill: 'investigation', dc: 17 }, text: words });
+    if (!sec.ok || DM.addTreasure(f1, ...at, {}).ok || DM.addSecret(f1, ...at).ok) bad('a secret does not hold its square');
+    DM.addTreasure(f2, ...free(f2, f2.rooms[1]), full, 'hid', { skill: 'survival', dc: 12 });
+    if (DM.applyTreasureSpots(L, s) !== 1 || sec.spot.loot || DM.treasurePending(sec.spot)) bad('a secret was rolled as treasure');
+    if (DM.withoutTreasure(DM.editState(s)) !== bare) bad('the text of a secret gets into the rest of the edit text');
+    const was = DM.editState(s);
+    sec.spot.text += '!';
+    if (DM.editState(s) === was) bad('changing the text of a secret should count as an edit');
+    const again = built();
+    const n = DM.placeTreasure(again, DM.decodeShare(DM.encodeShare({ params: s.params, treasure: link(s).spots })).treasure);
+    if (n !== 2 || DM.editState(again) !== DM.editState(s)) bad('secrets do not come back from a link as they were');
+    const note = DM.treasureMarkdown(s);
+    if (!note.includes('Secret: Investigation (INT) DC 17') || !note.includes('A lever') || !note.includes('Secret: Survival (WIS) DC 12')) bad('the note leaves out a secret or a skill check');
+    if (DM.cleanSecretText('x'.repeat(1999) + '\ud83d\udd11').length !== 1999) bad('a cut character is left at the end of a long text');
+    if (DM.decodeShare('seed=1&sec=1-1-1~perception~x&sec=zzz').treasure.length) bad('nonsense in a link gives a secret');
+  }
   console.log('  settings, placing, moving with rooms and map, joins, links, note');
 }
 
