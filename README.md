@@ -533,6 +533,8 @@ number on the map, and in the legend and the picture's key.
 - **Reroll** beside a room gives it fresh dice, with the column's settings (so rooms can differ: a boss room at High,
   say). **Reroll all** does every room, and its settings become the dungeon's. **Save as note (.md)** writes the encounters
   as one Markdown note, room by room, with D&D Beyond links and each room's roller seed code.
+- **Remove** beside a room's encounter takes just that one away, with its loot. Undo brings it back, and Reroll rolls the room
+  again (Reroll all rolls every room, removed ones too). A share link leaves the room empty as well.
 - **Saved with the seed.** Encounters never change the map, and every room's roll has a seed of its own, made from the
   dungeon's seed, the room, and how many times it has been rerolled. So a share link holds the encounter settings and the
   rerolls, and opening it rolls the same encounters, with the same roller. The data (JSON) and an edited dungeon kept on this
@@ -554,7 +556,7 @@ The link keys are `enc=1` (on), then only what is not the starting value: `encp`
 (`l`, `m`, `h`), `enca` (`w`, `d`, `t`, `c`), `encz` (zone) and `encg` (gang) (only in links from before the Faction zone choice was taken out: rooms are now rolled as in a neutral zone, and those links still bring back the rolls they made), `enct` (table), `ency` (creature types, by
 commas, only with `enct=random`), `encv` (environment), `encb` (source books, as the roller's seed codes write a set of them; none is the roller's starting four), `ench=0` (rolled without the Encounter Roller's filled-in habitats: links from before link version 5 open that way, so their rooms roll as they did; a room's own code says `h0`) or `ench=1` (`h1`: rolled as link version 5 did, before the creatures of a group had to share a habitat that is on, and before beasts, oozes and plants stopped carrying coins; changing a setting in the column rolls by today's rules), `encs` (rooms rolled with other settings than the dungeon's: `level-id~code` by commas, the code
 like `p5-5.dh.tcrypt.yundead`: p party, d difficulty, a chance, z zone, g gang, t table, y types by `_`, v environment, b source books) and
-`encr` (rerolls, `level-id.count` by commas,
+`encx` (rooms whose encounter was removed, `level-id` by commas) and `encr` (rerolls, `level-id.count` by commas,
 where `id` is the room's id in the data, not its number). Pages from before encounters ignore them.
 
 ## Treasure and secrets

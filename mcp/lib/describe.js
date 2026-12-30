@@ -123,7 +123,7 @@ function describeDungeon(d, { id, edited, part = false } = {}) {
     }
     if (mine.length === 0) lines.push('  - no doors (this room cannot be reached)');
     if (r.encounter) lines.push(...encounterLines(r.encounter));
-    else if (encountersOn(d)) lines.push('  - encounter: none (the encounter check came up empty)');
+    else if (encountersOn(d)) lines.push('  - encounter: none (' + (((d._model || d).encounters.removed || []).includes(dm.encounterRoomKey(r)) ? 'removed by hand' : 'the encounter check came up empty') + ')');
     for (const s of r.treasure || []) {
       lines.push(`  - ${dm.isSecretSpot(s) ? 'secret' : s.check ? `secret treasure (found with ${dm.checkText(s.check)})` : 'treasure'} at (${s.x},${s.y}): ${dm.treasureLine(s)}${s.text ? `: ${s.text.replace(/\s+/g, ' ').trim()}` : ''}${s.loot && s.loot.list.length ? `: ${s.loot.list.map((l) => l.text).join('; ')}` : ''}`);
     }
