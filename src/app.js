@@ -1918,6 +1918,7 @@
   function setEditMode(on) {
     renderer.setEditMode(on);
     const button = $('editMode');
+    if (on !== (button.getAttribute('aria-pressed') === 'true')) fadeEditMenu(on);
     button.setAttribute('aria-pressed', String(on));
     button.title = on ? 'Edit mode is on: click here to leave it (E)' : 'Edit the doors, hallways, rooms, stairs, treasure, secrets, room names and encounters (E)';
     $('editTools').hidden = !on;
@@ -1935,6 +1936,27 @@
     fitEditMenu();
   }
 
+  /** Fade the Edit menu in or out, from however faded it is now. (Fading out, .leaving keeps the hidden menu drawn until the end.) */
+  const FADE_MS = 160;
+  let menuFade = null;
+  function fadeEditMenu(on) {
+    const menu = document.querySelector('.edit-menu');
+    const from = menuFade ? Number(getComputedStyle(menu).opacity) : on ? 0 : 1;
+    if (menuFade) menuFade.cancel();
+    menuFade = null;
+    const still = !menu.animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    menu.classList.toggle('leaving', !on && !still);
+    if (still) return;
+    const fade = menu.animate([{ opacity: from }, { opacity: on ? 1 : 0 }], { duration: FADE_MS, easing: 'ease-out', fill: 'forwards' });
+    menuFade = fade;
+    fade.onfinish = () => {
+      menuFade = null;
+      menu.classList.remove('leaving');
+      fade.cancel(); // (let go of the opacity it held)
+      fitEditMenu();
+    };
+  }
+
   /**
    * Make the Edit menu fit the map on show. A map too short for its column gets two columns; the legend, in the corner under
    * it, moves to the bottom left corner when the menu reaches it; and the tool's controls hide while an open list or the legend lies
@@ -1942,6 +1964,7 @@
    */
   function fitEditMenu() {
     const stack = $('mapStack');
+    if (stack.querySelector('.edit-menu').classList.contains('leaving')) return; // (it keeps its shape while it fades out)
     const is = (name, on) => stack.classList.toggle(name, on);
     for (const name of ['menu-wide', 'legend-aside', 'controls-covered']) is(name, false);
     const tools = $('editTools');

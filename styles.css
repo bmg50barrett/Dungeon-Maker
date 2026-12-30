@@ -669,8 +669,8 @@ input[aria-invalid='true'] { border-color: var(--heading); box-shadow: inset 0 0
 .map-stack.menu-wide #roomNamesButton { margin-top: 0; }
 .map-stack.legend-aside .legend { right: auto; left: calc(var(--frame-pad) + 14px); }
 .map-stack.menu-wide .room-panel { width: min(640px, max(calc(100% - 276px), min(340px, calc(100% - 28px)))); }
-.map-stack.controls-covered .edit-controls { display: none; }
-.edit-tools[hidden] { display: none; }
+.map-stack.controls-covered .edit-menu .edit-controls.edit-controls { display: none; }
+.edit-menu:not(.leaving) .edit-tools[hidden] { display: none; }
 /* the controls of the picked tool, to the left of the tools: a card in the legend's style (a gold rule above and below) */
 .edit-controls {
   margin: 0;
@@ -684,7 +684,10 @@ input[aria-invalid='true'] { border-color: var(--heading); box-shadow: inset 0 0
   border-top: 1.2pt solid var(--gold);
   border-bottom: 1.2pt solid var(--gold);
 }
-.edit-controls[hidden] { display: none; }
+.edit-menu:not(.leaving) .edit-controls[hidden] { display: none; }
+/* while the menu fades out (fadeEditMenu in app.js) it is still drawn, but takes no clicks */
+.edit-menu.leaving .edit-controls[hidden] { display: block; }
+.edit-menu.leaving button, .edit-menu.leaving .edit-controls { pointer-events: none; }
 .edit-controls div { display: flex; justify-content: space-between; gap: 16px; padding: 2px 0; }
 .edit-controls dt { flex: none; font-family: var(--font-display); font-size: 15px; color: var(--heading); }
 .edit-controls dd { margin: 0; text-align: right; }
