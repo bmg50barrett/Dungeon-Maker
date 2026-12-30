@@ -130,15 +130,15 @@
   }
 
   const DOORS_HINTS = {
-    none: 'Every hallway opening is an open archway',
-    less: 'About 1 in 3 hallway openings have a door',
-    more: 'About 2 in 3 hallway openings have a door',
-    all: 'Every hallway opening has a door',
+    none: 'Every opening, from a hallway or between rooms, is an open archway',
+    less: 'About 1 in 3 openings, from hallways and between rooms, have a door',
+    more: 'About 2 in 3 openings, from hallways and between rooms, have a door',
+    all: 'Every opening, from a hallway or between rooms, has a door',
   };
 
   function updateDoorsHint() {
     const choice = $('hallDoorsSelect').value;
-    $('hallDoorsHint').textContent = hallwaysPossible() ? DOORS_HINTS[choice] : 'Not used: every connection is a doorway';
+    $('hallDoorsHint').textContent = DOORS_HINTS[choice];
     updateDoubleDoors();
   }
 
@@ -683,6 +683,7 @@
   let pendingEncounters = null; // the encounters a link names ({ settings, rerolls, rooms }), for the dungeon it is about to build
   let linkShortBends = false; // the link being opened is from before short hallways were straight (see generate)
   let linkNarrowArchways = false; // ... or from before Double doors set the width of open archways
+  let linkClosedDoorways = false; // ... or from before Doors was about the doorways between rooms too
 
   const encPanelOpen = () => !$('encounterPanel').hidden;
 
@@ -1635,6 +1636,9 @@
     // ... and one from before Double doors set the width of open archways keeps them 1 square wide
     if (fromLink && linkNarrowArchways) raw.narrowArchways = true;
     linkNarrowArchways = false;
+    // ... and one from before Doors was about the doorways between rooms has a door in every one
+    if (fromLink && linkClosedDoorways) raw.closedDoorways = true;
+    linkClosedDoorways = false;
     const check = DM.validateParams(raw);
     showErrors(check.errors);
     if (!check.ok) {
@@ -2174,6 +2178,7 @@
     pendingEncounters = link.encounters || null;
     linkShortBends = link.form.shortBends === true;
     linkNarrowArchways = link.form.narrowArchways === true;
+    linkClosedDoorways = link.form.closedDoorways === true;
     showEncounterSettings();
     // a link from a later version of the page than this one (an old copy of the page, cached or saved) may not build the same
     const note = link.newer ? 'This link was made with a newer version of Dungeon Maker than this page. Reload the page to get the latest version, or the dungeon may not come out the same.'
