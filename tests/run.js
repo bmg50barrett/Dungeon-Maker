@@ -4632,7 +4632,7 @@ console.log('== edit mode');
     // each button underlines the letter of its key (E for Edit, D H R S for the tools)
     for (const [m, k] of [...tools.matchAll(/data-tool="(\w+)"[^>]*aria-keyshortcuts="(\w)"[^>]*><u>(\w)<\/u>/g)].map((x) => [x[1], x[2]])) if (!m) fail('edit', `no tool for key ${k}`);
     if ([...tools.matchAll(/aria-keyshortcuts="(\w)"[^>]*><u>(\w)<\/u>/g)].some((x) => x[1] !== x[2]) || [...tools.matchAll(/aria-keyshortcuts="\w"/g)].length !== [...tools.matchAll(/<u>\w<\/u>/g)].length) fail('edit', 'the underlined letter of a tool button is not its key');
-    if (buttons.join() !== 'door|true|Doors,draw|false|Hallway,room|false|Room,treasure|false|Treasure,secret|false|Secret,encounter|false|Encounter') fail('edit', `the edit tools are [${buttons}]`);
+    if (buttons.join() !== 'door|true|Doors,encounter|false|Encounter,draw|false|Hallway,room|false|Room,secret|false|Secret,treasure|false|Treasure') fail('edit', `the edit tools are [${buttons}]`);
     if (!/id="editTools"[^>]*\shidden/.test(tools)) fail('edit', 'the edit tools should be hidden until Edit is on');
     for (const tool of ['door', 'draw', 'room', 'stairs', 'treasure', 'secret']) {
       const rows = (app.match(new RegExp(`\\n    ${tool}: \\[(.*)\\],\\n`)) || [])[1] || '';
