@@ -826,10 +826,16 @@ details.sources { margin-top: 16px; border-top: 1px solid var(--tint); border-bo
   font-size: 18px;
   font-style: italic;
   color: var(--ink);
-  background: var(--card);
+  background: var(--tint);
   border-top: 1.2pt solid var(--gold);
   border-bottom: 1.2pt solid var(--gold);
 }
+/* a tool was picked, or Edit switched on (showHint in app.js): the strip lights up gently and settles again, to draw the eye to the controls */
+.canvas-hint { --lit: color-mix(in srgb, var(--sheet) 60%, white); }
+:root[data-theme='dark'] .canvas-hint { --lit: color-mix(in srgb, var(--ink) 24%, var(--tint)); }
+.canvas-hint.lit { animation: hint-lit 1.4s ease-in-out; }
+@keyframes hint-lit { 30%, 45% { background: var(--lit); } }
+@media (prefers-reduced-motion: reduce) { .canvas-hint.lit { animation: none; } }
 .canvas-hint b { margin-right: 7px; font-family: var(--font-display); font-style: normal; font-weight: 400; color: var(--heading); }
 /* (room for a second line where the longest controls need one) */
 @container (max-width: 1120px) { .canvas-hint { min-height: 69px; } }

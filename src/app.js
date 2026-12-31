@@ -1943,6 +1943,15 @@
   }
   showHint();
 
+  /** Light the line up for a moment, so that the eye finds the controls (the fading is in styles.css). */
+  function lightHint() {
+    const line = $('canvasHint');
+    line.classList.remove('lit');
+    void line.offsetWidth; // (so that picking tools quickly starts it again)
+    line.classList.add('lit');
+  }
+  $('canvasHint').addEventListener('animationend', () => $('canvasHint').classList.remove('lit'));
+
   const toolButtons = [...$('editTools').querySelectorAll('[data-tool]')];
 
   /** Pick what a click or a drag on the map does in edit mode: 'door', 'draw', 'room', 'stairs', 'treasure', 'secret' or 'encounter'. */
@@ -1951,6 +1960,7 @@
     fitEditMenu();
     for (const b of toolButtons) b.setAttribute('aria-pressed', String(b.dataset.tool === renderer.editTool));
     showHint();
+    if (renderer.editMode) lightHint();
     showPlaceButton();
   }
 
