@@ -1104,9 +1104,9 @@ console.log('== share and export');
   const fs = require('fs');
   const path = require('path');
   const read = (...p) => fs.readFileSync(path.join(__dirname, '..', ...p), 'utf8');
-  const usual = { labelPosition: 'inside', showGrid: true, showLabels: true, hatching: false, caveWalls: false, colors: DM.defaultColors() };
+  const usual = { labelPosition: 'inside', showGrid: true, showLabels: true, hatching: true, caveWalls: false, colors: DM.defaultColors() };
   // a look that differs from the usual in every way a link can carry
-  const odd = { labelPosition: 'outside', showGrid: false, showLabels: false, hatching: true, caveWalls: true, colors: Object.fromEntries(DM.COLOR_CATEGORIES.map((c) => [c.id, c.presets[1].hex])) };
+  const odd = { labelPosition: 'outside', showGrid: false, showLabels: false, hatching: false, caveWalls: true, colors: Object.fromEntries(DM.COLOR_CATEGORIES.map((c) => [c.id, c.presets[1].hex])) };
 
   // a link brings back the very same dungeon: from the inputs the dungeon was really built with (a blank seed box included)
   const samples = [
@@ -1145,7 +1145,7 @@ console.log('== share and export');
         const got = dun.params.building ? DM.validateParams({ ...DM.formDefaults(), ...link.form }).params : { doubleDoors: DM.DEFAULT_DOUBLE_DOORS, ...DM.formDefaults(), ...link.form };
         if (JSON.stringify(Object.entries(got).sort()) !== JSON.stringify(Object.entries(want).sort())) fail('share', `sample ${i}: the link gave back other inputs: ${JSON.stringify(link.form)}`);
         for (const [k, v] of Object.entries(link.form)) if (k !== 'seed' && JSON.stringify(v) === JSON.stringify(DM.FORM_DEFAULTS[k])) fail('share', `sample ${i}: the link names ${k}, which has its usual value`);
-        const gotLook = { labelPosition: link.display.labelPosition || 'inside', showGrid: link.display.showGrid !== false, showLabels: link.display.showLabels !== false, hatching: link.display.hatching === true, caveWalls: link.display.caveWalls === true, colors: { ...DM.defaultColors(), ...link.display.colors } };
+        const gotLook = { labelPosition: link.display.labelPosition || 'inside', showGrid: link.display.showGrid !== false, showLabels: link.display.showLabels !== false, hatching: link.display.hatching !== false, caveWalls: link.display.caveWalls === true, colors: { ...DM.defaultColors(), ...link.display.colors } };
         if (JSON.stringify(gotLook) !== JSON.stringify(look)) fail('share', `sample ${i}: the look did not survive: ${JSON.stringify(gotLook)}`);
       }
     }
@@ -1168,7 +1168,7 @@ console.log('== share and export');
   const plain = DM.encodeShare({ params: DM.generateDungeon(samples[0]).params, display: usual });
   if (/label=|grid=|nums=|hatch=|cave=|color\./.test(plain)) fail('share', `the usual look should add nothing to a link: ${plain}`);
   const fancy = DM.encodeShare({ params: DM.generateDungeon(samples[0]).params, display: odd });
-  for (const want of ['label=outside', 'grid=0', 'nums=0', 'hatch=1', 'cave=1', ...DM.COLOR_CATEGORIES.map((c) => `color.${c.id}=${odd.colors[c.id].slice(1)}`)]) if (!fancy.includes(want)) fail('share', `the link lacks ${want}`);
+  for (const want of ['label=outside', 'grid=0', 'nums=0', 'hatch=0', 'cave=1', ...DM.COLOR_CATEGORIES.map((c) => `color.${c.id}=${odd.colors[c.id].slice(1)}`)]) if (!fancy.includes(want)) fail('share', `the link lacks ${want}`);
   if (DM.encodeShare({ params: samples[0], display: { colors: { rooms: 'red', nonsense: '#ffffff', doors: '#FFAA00' } } }).match(/color\.[a-z]+=[^&]*/g).join() !== 'color.doors=ffaa00') fail('share', 'only real colors of real categories belong in a link');
 
   // the names of the keys are the format: a link written with them must keep decoding (a leading "v=1", from the first links, is ignored)
@@ -1184,7 +1184,7 @@ console.log('== share and export');
   // (and a door in every doorway between rooms, as there was before version 8)
   if (pinned.form.closedDoorways !== true) fail('share', 'an old link should have a door in every doorway, as it did');
   if (Object.keys(pinned.form).length !== Object.keys(pinnedWant).length + 4) fail('share', 'an old link gives extra inputs');
-  if (JSON.stringify(pinned.display) !== JSON.stringify({ colors: { rooms: '#aabbcc' }, labelPosition: 'outside', showGrid: false, showLabels: false })) fail('share', `an old link gives the look ${JSON.stringify(pinned.display)}`);
+  if (JSON.stringify(pinned.display) !== JSON.stringify({ colors: { rooms: '#aabbcc' }, labelPosition: 'outside', showGrid: false, showLabels: false, hatching: false })) fail('share', `an old link gives the look ${JSON.stringify(pinned.display)}`);
   // a link from before room spacing leaves it out (the page keeps its usual choice); one that names it brings it back
   if ('spacing' in pinned.form) fail('share', 'a link from before room spacing should not set it');
   for (const name of DM.SPACINGS) {
@@ -1212,7 +1212,7 @@ console.log('== share and export');
     'size=0', 'size=1000', 'minw=31', 'minl=0', 'var=101', 'ent=0', 'ent=11', 'rand=101',
     'conn=teleport', 'conn=', 'doors=sometimes', 'spacing=roomy', 'spacing=', 'spacing=Normal', 'spacing=normal,spaced', 'spacing=0', 'halls=loop', 'halls=short,loop', 'shapes=hexagon', 'shapes=rect,hexagon', 'shapes=', 'shapes=,,',
     'edge=2', 'edge=true', 'seed=', 'seed=%20%20', `seed=${'x'.repeat(101)}`,
-    'label=sideways', 'label=', 'grid=2', 'grid=off', 'nums=yes', 'hatch=0', 'hatch=yes', 'cave=0', 'cave=yes', 'color.rooms=red', 'color.rooms=fff', 'color.rooms=%23ffffff', 'color.rooms=gggggg', 'color.rooms=ffffffff', 'color.nonsense=ffffff', 'color.=ffffff',
+    'label=sideways', 'label=', 'grid=2', 'grid=off', 'nums=yes', 'hatch=2', 'hatch=yes', 'cave=0', 'cave=yes', 'color.rooms=red', 'color.rooms=fff', 'color.rooms=%23ffffff', 'color.rooms=gggggg', 'color.rooms=ffffffff', 'color.nonsense=ffffff', 'color.=ffffff',
     'v=1', 'v=99', 'x=1', '__proto__=1', 'constructor=1', 'rooms[]=5', '<script>alert(1)</script>', '%E0%A4%A', '&&&', '===', '', '#', '?', 'rooms=5%', '%00', 'seed',
   ];
   for (const text of dropped) {
@@ -1236,7 +1236,7 @@ console.log('== share and export');
   // a good key survives a bad one next to it, and the dungeon it describes can be built
   const mixed = DM.decodeShare('rooms=7&size=abc&seed=xyz&halls=zigzag&conn=door&label=up&grid=0');
   if (JSON.stringify(mixed.form) !== JSON.stringify({ roomCount: 7, connectionType: 'door', seed: 'xyz', shortBends: true, doubleDoors: 'none', hallWidth: 1 })) fail('share', `a half-good link gave ${JSON.stringify(mixed.form)}`);
-  if (JSON.stringify(mixed.display) !== JSON.stringify({ colors: {}, showGrid: false })) fail('share', `a half-good link gave the look ${JSON.stringify(mixed.display)}`);
+  if (JSON.stringify(mixed.display) !== JSON.stringify({ colors: {}, showGrid: false, hatching: false })) fail('share', `a half-good link gave the look ${JSON.stringify(mixed.display)}`);
   const built = DM.validateParams({ roomCount: 12, avgRoomSize: 30, sizeVariance: 30, entrances: 2, connectionType: 'hall', seed: '', ...mixed.form });
   if (!built.ok) fail('share', `the good parts of a half-good link do not build: ${JSON.stringify(built.errors)}`);
   // a link cannot reach past the keys it is allowed to set
@@ -1248,7 +1248,7 @@ console.log('== share and export');
     // the history is fixed: version 1 is what links used before versions were added, and no version may ever be edited
     const V1 = { roomCount: 12, avgRoomSize: 30, minRoomWidth: 3, minRoomLength: 3, sizeVariance: 30, spacing: 'compact', layout: 'random', roomShapes: ['rect', 'chamfer'],
       connectionType: 'hall', connectionRandomness: 14, hallTypes: ['short', 'spine', 'branching'], hallDoors: 'all', hallWidth: 1, levels: 1, levelStairs: 1, entrances: 1, edgeEntrancesOnly: true };
-    const PINNED = { 1: V1, 2: { ...V1, hallWidth: 2 }, 3: { ...V1, hallWidth: 2 }, 4: { ...V1, hallWidth: 2 }, 5: { ...V1, hallWidth: 2 }, 6: { ...V1, hallWidth: 2 }, 7: { ...V1, hallWidth: 2 }, 8: { ...V1, hallWidth: 2 } };
+    const PINNED = { 1: V1, 2: { ...V1, hallWidth: 2 }, 3: { ...V1, hallWidth: 2 }, 4: { ...V1, hallWidth: 2 }, 5: { ...V1, hallWidth: 2 }, 6: { ...V1, hallWidth: 2 }, 7: { ...V1, hallWidth: 2 }, 8: { ...V1, hallWidth: 2 }, 9: { ...V1, hallWidth: 2 } };
     const vs = DM.LINK_VERSIONS;
     if (vs.map((x) => x.v).join() !== vs.map((x, i) => i + 1).join()) fail('versions', `versions should count up from 1: ${vs.map((x) => x.v)}`);
     for (const [v, want] of Object.entries(PINNED)) if (JSON.stringify(DM.startingValues(Number(v))) !== JSON.stringify(want)) fail('versions', `version ${v}'s starting values have changed: ${JSON.stringify(DM.startingValues(Number(v)))}`);
@@ -1310,20 +1310,29 @@ console.log('== share and export');
     }
     if ('hallWidth' in DM.decodeShare(DM.encodeShare({ params: DM.formDefaults() }), { kept: true }).form) fail('settings', 'kept settings at the starting width should not pin it');
 
-    // a future version: load a copy of share.js with a made-up version 9 that changes more starting values, and check that links
+    // the look: hatched edges start on (cave walls off), a link from before version 9 that does not name them has them off, and
+    // kept settings that never changed them take today's
+    {
+      if (!/id="hatching"[^>]*\schecked/.test(read('index.html')) || /id="caveWalls"[^>]*\schecked/.test(read('index.html'))) fail('versions', 'the page should start with hatched edges on and cave walls off');
+      const hatching = (text, options) => DM.decodeShare(text, options).display.hatching;
+      for (const [text, want] of [['v=8&seed=x', false], ['seed=x', false], ['v=8&seed=x&hatch=1', true], ['v=9&seed=x', undefined], ['v=9&seed=x&hatch=0', false]]) if (hatching(text) !== want) fail('versions', `${text} should give hatched edges ${want}, not ${hatching(text)}`);
+      if (hatching('v=8&rooms=15', { kept: true }) !== undefined || hatching('v=9&hatch=0', { kept: true }) !== false) fail('settings', 'kept settings should hold hatched edges only when they were changed');
+    }
+
+    // a future version: load a copy of share.js with a made-up version 10 that changes more starting values, and check that links
     // made today read the same under it, that its own links read back, and that today's page flags its links as newer
     const vm = require('vm');
     const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'src', 'share.js'), 'utf8');
-    const marker = "    { v: 8, date: '2026-12', changes: {}, note: 'Doors sets the doors between rooms too' },\n";
-    if (!src.includes(marker)) fail('versions', 'could not find version 8 in share.js to add a made-up version 9 after it');
+    const marker = "    { v: 9, date: '2026-12', changes: {}, note: 'hatched edges start on' },\n";
+    if (!src.includes(marker)) fail('versions', 'could not find version 9 in share.js to add a made-up version 10 after it');
     else {
-      const v9src = src.replace(marker, marker + "    { v: 9, changes: { roomCount: 16, roomShapes: ['rect'], hallDoors: 'less', edgeEntrancesOnly: false } },\n");
+      const nextSrc = src.replace(marker, marker + "    { v: 10, changes: { roomCount: 16, roomShapes: ['rect'], hallDoors: 'less', edgeEntrancesOnly: false } },\n");
       const box = { DM: Object.assign({}, DM), URLSearchParams, console };
       box.globalThis = box;
-      vm.runInNewContext(v9src, box);
+      vm.runInNewContext(nextSrc, box);
       const F = box.DM;
-      if (F.LINK_VERSION !== 9 || F.formDefaults().roomCount !== 16 || F.formDefaults().hallWidth !== 2) fail('versions', 'the made-up version 9 did not load');
-      if (F.decodeShare('#v=2&rooms=9&seed=s').form.seed !== 's') fail('versions', 'the made-up version 9 cannot read links (the test sandbox is missing something)');
+      if (F.LINK_VERSION !== 10 || F.formDefaults().roomCount !== 16 || F.formDefaults().hallWidth !== 2) fail('versions', 'the made-up version 10 did not load');
+      if (F.decodeShare('#v=2&rooms=9&seed=s').form.seed !== 's') fail('versions', 'the made-up version 10 cannot read links (the test sandbox is missing something)');
       const futureBuild = (text) => DM.generateDungeon({ ...F.formDefaults(), ...F.decodeShare(text).form });
       const checks = [
         { seed: 'today-1' },
@@ -1335,18 +1344,18 @@ console.log('== share and export');
       for (const raw of checks) {
         const today = DM.generateDungeon({ ...DM.formDefaults(), ...raw });
         const text = DM.encodeShare({ params: today.params });
-        if (JSON.stringify(futureBuild(text)) !== JSON.stringify(today)) fail('versions', `a link made today built something else under version 9: ${text}`);
+        if (JSON.stringify(futureBuild(text)) !== JSON.stringify(today)) fail('versions', `a link made today built something else under version 10: ${text}`);
       }
       // and a link from before versions, through two changes of starting value
       const oldText = '#rooms=8&seed=very-old';
       const oldToday = build(oldText);
-      if (JSON.stringify(futureBuild(oldText)) !== JSON.stringify(oldToday)) fail('versions', 'a link from before versions built something else under version 9');
-      // version 9's own links: read back by version 9, and flagged as newer by today's page
-      const v9dun = DM.generateDungeon({ ...F.formDefaults(), seed: 'v9' });
-      const v9text = F.encodeShare({ params: v9dun.params });
-      if (!v9text.startsWith('v=9&')) fail('versions', `a version 9 link should say so: ${v9text}`);
-      if (JSON.stringify(futureBuild(v9text)) !== JSON.stringify(v9dun)) fail('versions', 'a version 9 link did not build its own dungeon');
-      if (!DM.decodeShare(v9text).newer) fail('versions', 'today\'s page should flag a version 9 link as newer');
+      if (JSON.stringify(futureBuild(oldText)) !== JSON.stringify(oldToday)) fail('versions', 'a link from before versions built something else under version 10');
+      // version 10's own links: read back by version 10, and flagged as newer by today's page
+      const nextDun = DM.generateDungeon({ ...F.formDefaults(), seed: 'v10' });
+      const nextText = F.encodeShare({ params: nextDun.params });
+      if (!nextText.startsWith('v=10&')) fail('versions', `a version 10 link should say so: ${nextText}`);
+      if (JSON.stringify(futureBuild(nextText)) !== JSON.stringify(nextDun)) fail('versions', 'a version 10 link did not build its own dungeon');
+      if (!DM.decodeShare(nextText).newer) fail('versions', 'today\'s page should flag a version 10 link as newer');
     }
   }
 

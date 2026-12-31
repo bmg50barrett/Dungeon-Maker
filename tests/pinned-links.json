@@ -1177,6 +1177,153 @@
           "fingerprint": "b201a5648b74c87e"
         }
       ]
+    },
+    {
+      "name": "version 9",
+      "version": 9,
+      "made": "2026-12-31",
+      "links": [
+        {
+          "link": "v=9&seed=pin-v9-0",
+          "rooms": 12,
+          "fingerprint": "e8566f77322cbd40"
+        },
+        {
+          "link": "v=9&rooms=6&seed=pin-v9-1",
+          "rooms": 6,
+          "fingerprint": "74f144fd8374fa23"
+        },
+        {
+          "link": "v=9&rooms=30&size=20&seed=pin-v9-2",
+          "rooms": 30,
+          "fingerprint": "4e0c97b07a6173b0"
+        },
+        {
+          "link": "v=9&hallw=1&seed=pin-v9-3",
+          "rooms": 12,
+          "fingerprint": "d8015d36cac84e3e"
+        },
+        {
+          "link": "v=9&hallw=3&seed=pin-v9-4",
+          "rooms": 12,
+          "fingerprint": "254093cc1f5104be"
+        },
+        {
+          "link": "v=9&minw=2&minl=4&var=80&seed=pin-v9-5",
+          "rooms": 12,
+          "fingerprint": "57413a39eb11259f"
+        },
+        {
+          "link": "v=9&shapes=rect,L,T,U,H,plus,Z,chamfer&seed=pin-v9-6",
+          "rooms": 12,
+          "fingerprint": "d72b924fb2c8936c"
+        },
+        {
+          "link": "v=9&halls=curly&doors=none&seed=pin-v9-7",
+          "rooms": 12,
+          "fingerprint": "1e3da2e74d545cc0"
+        },
+        {
+          "link": "v=9&rand=60&halls=spine,branching&doors=less&seed=pin-v9-8",
+          "rooms": 12,
+          "fingerprint": "0070619cea892d27"
+        },
+        {
+          "link": "v=9&conn=door&seed=pin-v9-9",
+          "rooms": 12,
+          "fingerprint": "dbde06f61b375671"
+        },
+        {
+          "link": "v=9&rooms=16&rand=100&seed=pin-v9-10",
+          "rooms": 16,
+          "fingerprint": "94ef44c571d998b4"
+        },
+        {
+          "link": "v=9&spacing=normal&seed=pin-v9-11",
+          "rooms": 12,
+          "fingerprint": "dbc507d4b8d80711"
+        },
+        {
+          "link": "v=9&ent=3&edge=0&spacing=spaced&seed=pin-v9-12",
+          "rooms": 12,
+          "fingerprint": "b15b8bc9d7e00a74"
+        },
+        {
+          "link": "v=9&layout=cathedral&seed=pin-v9-13",
+          "rooms": 12,
+          "fingerprint": "3e9ee08fd2551c3e"
+        },
+        {
+          "link": "v=9&layout=ring&seed=pin-v9-14",
+          "rooms": 12,
+          "fingerprint": "4fcf1717feb20030"
+        },
+        {
+          "link": "v=9&layout=spiral&seed=pin-v9-15",
+          "rooms": 12,
+          "fingerprint": "a14d558db0fec356"
+        },
+        {
+          "link": "v=9&layout=gauntlet&seed=pin-v9-16",
+          "rooms": 12,
+          "fingerprint": "bdf9798b4f040a4b"
+        },
+        {
+          "link": "v=9&layout=radial&seed=pin-v9-17",
+          "rooms": 12,
+          "fingerprint": "277e92ed6dca851b"
+        },
+        {
+          "link": "v=9&layout=mainst&seed=pin-v9-18",
+          "rooms": 12,
+          "fingerprint": "693d0d8992b54e00"
+        },
+        {
+          "link": "v=9&layout=square&seed=pin-v9-19",
+          "rooms": 12,
+          "fingerprint": "7cd400a180f30a5f"
+        },
+        {
+          "link": "v=9&layout=long&seed=pin-v9-20",
+          "rooms": 12,
+          "fingerprint": "1f298b6b9421e98e"
+        },
+        {
+          "link": "v=9&layout=wide&seed=pin-v9-21",
+          "rooms": 12,
+          "fingerprint": "834a1f1ba33021c3"
+        },
+        {
+          "link": "v=9&levels=2&lstairs=2&seed=pin-v9-22",
+          "rooms": 24,
+          "fingerprint": "966188f59045ff47"
+        },
+        {
+          "link": "v=9&rooms=8&levels=3&seed=pin-v9-23",
+          "rooms": 24,
+          "fingerprint": "93945f33413e3c8c"
+        },
+        {
+          "link": "v=9&bld=1&seed=pin-v9-24",
+          "rooms": 12,
+          "fingerprint": "e241e742c866c4f7"
+        },
+        {
+          "link": "v=9&levels=2&bld=1&fp=courtyard&circ=mix&seed=pin-v9-25",
+          "rooms": 24,
+          "fingerprint": "ac395b758410af7b"
+        },
+        {
+          "link": "v=9&rooms=20&bld=1&fp=random&circ=rooms&seed=pin-v9-26",
+          "rooms": 20,
+          "fingerprint": "043debbee85bfbd6"
+        },
+        {
+          "link": "v=9&hallw=1&bld=1&circ=hall&seed=pin-v9-27",
+          "rooms": 12,
+          "fingerprint": "10ae8c31a48b324d"
+        }
+      ]
     }
   ]
 }

@@ -2969,7 +2969,7 @@
     renderer.setOption('showGrid', $('showGrid').checked);
     $('showLabels').checked = display.showLabels !== false;
     renderer.setOption('showLabels', $('showLabels').checked);
-    $('hatching').checked = display.hatching === true;
+    $('hatching').checked = display.hatching !== false;
     renderer.setOption('hatching', $('hatching').checked);
     $('caveWalls').checked = display.caveWalls === true;
     renderer.setOption('caveWalls', $('caveWalls').checked);
@@ -3063,7 +3063,7 @@
   factoryForm.seed = '';
   factoryForm.hallTypes = factoryForm.hallTypes.slice();
   factoryForm.roomShapes = factoryForm.roomShapes.slice();
-  const factoryDisplay = { labelPosition: 'inside', showGrid: true, showLabels: true, hatching: false, caveWalls: false, colors: DM.defaultColors() };
+  const factoryDisplay = { labelPosition: 'inside', showGrid: true, showLabels: true, hatching: true, caveWalls: false, colors: DM.defaultColors() };
 
   $('resetSettings').addEventListener('click', () =>
     ifEditsDiscarded(() => {

@@ -266,7 +266,7 @@ into rooms, so the rooms share walls and the outside is a neat shape.
   wall, a thin line joins the number back to it. A room with no free place within reach
   keeps its number inside. This only changes how the map is drawn, so it applies at once
   without regenerating, and the map refits so the outside numbers are not cut off.
-- **Hatched edges** (Display column, off to start with) draws short pen strokes in the rock along the walls, as on a
+- **Hatched edges** (Display column, on to start with) draws short pen strokes in the rock along the walls, as on a
   hand-drawn map, in the Lines and text color. Points are scattered at random, never closer than half a square, and each
   gets a few parallel strokes at an angle of its own, cut off where the next point's begin (`src/hatch.js`; the method is
   the one [Watabou describes](https://www.patreon.com/watawatabou/posts/hatching-in-1pdg-31716880) for One Page Dungeon).
@@ -655,7 +655,7 @@ ignored, and a link with no seed asks for a random dungeon. The usual values are
 test checks them against the page and the MCP server.
 
 The display keys (`label`, `grid`, `nums`, `hatch`, `cave`, `color.<row>`) appear only when they differ from
-the usual look, so what a link leaves out is the usual. (Links made before the brand colors came in leave out the colors the map then started in, so they now open in the parchment look; to bring the old tan map back, add `color.background=e6dbc0&color.hallways=e2c9a8&color.doors=d9a45a&color.entrances=c0392b&color.lines=2a2018&color.grid=78623e`.) Anything in a link that is not
+the usual look, so what a link leaves out is the usual. (Hatched edges started off before link version 9, so an older link that does not name them opens without them. Links made before the brand colors came in leave out the colors the map then started in, so they now open in the parchment look; to bring the old tan map back, add `color.background=e6dbc0&color.hallways=e2c9a8&color.doors=d9a45a&color.entrances=c0392b&color.lines=2a2018&color.grid=78623e`.) Anything in a link that is not
 valid is ignored, key by key, so a damaged link still opens with what is left. Links
 need the page they were made on to still exist: one made from a file on your computer
 only works on your computer.

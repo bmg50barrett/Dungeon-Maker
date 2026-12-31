@@ -49,7 +49,7 @@
       this.model = null;
       this.view = { scale: 10, tx: 0, ty: 0 };
       // labelPosition: 'inside' puts each room's number on the room, 'outside' just beyond one of its walls
-      this.options = { showGrid: true, showLabels: true, labelPosition: 'inside', hatching: false, caveWalls: false };
+      this.options = { showGrid: true, showLabels: true, labelPosition: 'inside', hatching: true, caveWalls: false };
       this.theme = DM.themeFrom(DM.defaultColors()); // what each thing is drawn in
       this._fitted = false; // is the view still the one fit() chose (not panned or zoomed since)?
       this.dpr = 1;

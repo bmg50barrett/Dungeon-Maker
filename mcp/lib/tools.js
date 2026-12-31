@@ -130,7 +130,7 @@ const LOOK = {
   showGrid: { type: 'boolean', description: 'Draw the 5 ft grid (default true).' },
   showRoomNumbers: { type: 'boolean', description: 'Draw the room numbers (default true).' },
   level: int(1, 20, 'A dungeon of several levels: draw only this level (default: every level, one above the other).'),
-  hatching: { type: 'boolean', description: 'Hatched edges: short pen strokes in the rock along the walls, like a hand-drawn map (default false).' },
+  hatching: { type: 'boolean', description: 'Hatched edges: short pen strokes in the rock along the walls, like a hand-drawn map (default true).' },
   caveWalls: { type: 'boolean', description: 'Cave walls: wavering walls with rounded corners instead of straight ones (default false). Only the picture changes; the rooms keep their squares.' },
   showCoordinates: { type: 'boolean', description: 'Number the squares along the top (x) and left (y) edges of the map, the same x and y that edit_dungeon takes (default false). Use it to read off where a door or hallway should go.' },
   colors: {

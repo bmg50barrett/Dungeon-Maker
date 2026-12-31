@@ -63,6 +63,8 @@
     { v: 7, date: '2026-12', changes: {}, note: 'Double doors sets the width of open archways too' },
     // (no starting value changed: the generator did. Links from before it have a door between any two rooms that touch: see OPEN_DOORWAYS_FROM)
     { v: 8, date: '2026-12', changes: {}, note: 'Doors sets the doors between rooms too' },
+    // (no starting value changed: the usual look did. Links from before it have no hatched edges unless they name them: see HATCHED_FROM)
+    { v: 9, date: '2026-12', changes: {}, note: 'hatched edges start on' },
   ];
   const LINK_VERSION = VERSIONS[VERSIONS.length - 1].v;
   // links of this version and earlier were made when short hallways could bend round what was in the way: opening one builds
@@ -84,6 +86,9 @@
   // links from before this version were made when Doors was only about hallways, and a doorway between two rooms always had its
   // door: opening one builds them that way (closedDoorways), so it builds what it built. (On All there is no difference.)
   const OPEN_DOORWAYS_FROM = 8;
+  // links from before this version were made when hatched edges started off: one that does not name them opens without them, so
+  // it looks as it did. From this version on, a link names them only when they are off.
+  const HATCHED_FROM = 9;
 
   /** The starting values of version v (the latest if v is unknown or newer than this page knows). */
   function startingValues(v = LINK_VERSION) {
@@ -189,7 +194,7 @@
     if (display.labelPosition && display.labelPosition !== 'inside') parts.push(pair('label', display.labelPosition));
     if (display.showGrid === false) parts.push(pair('grid', 0));
     if (display.showLabels === false) parts.push(pair('nums', 0));
-    if (display.hatching === true) parts.push(pair('hatch', 1));
+    if (display.hatching === false) parts.push(pair('hatch', 0));
     if (display.caveWalls === true) parts.push(pair('cave', 1));
     const defaults = DM.defaultColors ? DM.defaultColors() : {};
     for (const [id, hex] of Object.entries(display.colors || {})) {
@@ -261,7 +266,7 @@
     if (label !== null && DM.LABEL_POSITIONS && DM.LABEL_POSITIONS.includes(label)) display.labelPosition = label;
     if (q.get('grid') === '0' || q.get('grid') === '1') display.showGrid = q.get('grid') === '1';
     if (q.get('nums') === '0' || q.get('nums') === '1') display.showLabels = q.get('nums') === '1';
-    if (q.get('hatch') === '1') display.hatching = true;
+    if (q.get('hatch') === '0' || q.get('hatch') === '1') display.hatching = q.get('hatch') === '1';
     if (q.get('cave') === '1') display.caveWalls = true;
     for (const cat of DM.COLOR_CATEGORIES || []) {
       const hex = q.get(`color.${cat.id}`);
@@ -275,6 +280,7 @@
     if (hasSettings && !kept && version < DOUBLES_FROM && form.doubleDoors === undefined) form.doubleDoors = 'none';
     if (hasSettings && !kept && version < WIDE_ARCHWAYS_FROM && form.doubleDoors !== 'none') form.narrowArchways = true;
     if (hasSettings && !kept && version < OPEN_DOORWAYS_FROM && (form.hallDoors || startingValues(version).hallDoors) !== 'all') form.closedDoorways = true;
+    if (hasSettings && !kept && version < HATCHED_FROM && display.hatching === undefined) display.hatching = false;
     if (encounters && !kept && version < TOGETHER_FROM) {
       for (const s of [encounters.settings, ...Object.values(encounters.rooms || {})]) s.habitats = version >= HABITATS_FROM && s.habitats !== false;
     }

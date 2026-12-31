@@ -64,7 +64,7 @@ function screenCanvas() {
  * @param {'inside'|'outside'} [look.labelPosition='inside']  room numbers on the rooms or outside their walls
  * @param {boolean} [look.showGrid=true]
  * @param {boolean} [look.showLabels=true]      room numbers
- * @param {boolean} [look.hatching=false]      pen strokes in the rock along the walls
+ * @param {boolean} [look.hatching=true]       pen strokes in the rock along the walls
  * @param {boolean} [look.caveWalls=false]     wavering walls with rounded corners instead of straight ones
  * @param {boolean} [look.showCoordinates=false] x and y square numbers along the top and left edges
  * @param {object} [look.colors]                { categoryId: '#rrggbb' }, see DM.COLOR_CATEGORIES
@@ -78,7 +78,7 @@ function renderPng(dungeon, look = {}) {
   renderer.options.labelPosition = look.labelPosition === 'outside' ? 'outside' : 'inside';
   renderer.options.showGrid = look.showGrid !== false;
   renderer.options.showLabels = look.showLabels !== false;
-  renderer.options.hatching = look.hatching === true;
+  renderer.options.hatching = look.hatching !== false;
   renderer.options.caveWalls = look.caveWalls === true;
   renderer.options.showCoordinates = look.showCoordinates === true;
   const levels = dm.levelCount(dungeon);
