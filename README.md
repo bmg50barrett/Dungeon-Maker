@@ -374,7 +374,9 @@ into rooms, so the rooms share walls and the outside is a neat shape.
       entrance, and each pair of levels at least one stair; the tag says why a room stays.
     - Esc cancels a drag; hold **Space** (or use the middle mouse button) to pan. A room can be expanded but not made
       smaller: for that, draw a new one and delete the old.
-  - **Stairs** (only with several levels). Hover a room square: it lights up if stairs can go there, and the tag says
+  - **Stairs** (only with several levels). While this tool is picked, a faint copy of the level below lies over the
+    map (the level above on the last level, or while **Shift** is held), so you can see where rooms overlap and
+    stairs can go. It is never in a picture or a printout. Hover a room square: it lights up if stairs can go there, and the tag says
     what a click does. **Click** to put stairs *down* to the next level (on the last level, up to the one above;
     **Shift-click** goes the other way). A square works when it is a room square on both of the levels the stairs
     join, with no door, opening or entrance on it and no other stairs. **Click stairs to remove them**; each pair of

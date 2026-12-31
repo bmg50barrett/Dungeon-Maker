@@ -4538,6 +4538,43 @@ console.log('== edit mode');
       r.setEditMode(false);
     }
 
+    // the stairs tool: a faint copy of the level the stairs would lead to (below; above with Shift, or on the last level), never in a picture
+    {
+      const g = DM.generateDungeon({ roomCount: 5, avgRoomSize: 20, sizeVariance: 20, entrances: 1, connectionType: 'hall', levels: 3, seed: 'faint' });
+      const ghost = spy('_drawOtherLevel');
+      const shift = (down) => r._key({ key: 'Shift', code: 'ShiftLeft' }, down);
+      r.setDungeon(DM.floorView(g, 1));
+      r.setEditMode(true);
+      r.setEditTool('door');
+      ghost.calls = 0; // (a change of tool can draw by itself)
+      r.draw();
+      ok(ghost.calls === 0, 'another level is drawn with the door tool');
+      r.setEditTool('stairs');
+      ghost.calls = 0;
+      r.draw();
+      ok(ghost.calls === 1 && r._otherLevel() === 2 && r.model.others[2], 'the level below is not drawn with the stairs tool');
+      r.exportImage({ legend: false });
+      ok(ghost.calls === 1, 'a picture shows the level below');
+      hc.handlers.pointerenter();
+      shift(true);
+      ok(r._otherLevel() === 2, 'Shift on level 1 shows a level above it');
+      shift(false);
+      r.setDungeon(DM.floorView(g, 2), { keepView: true });
+      ok(r._otherLevel() === 3, 'level 2 does not show level 3');
+      shift(true);
+      ok(r._otherLevel() === 1, 'Shift on level 2 does not show level 1');
+      shift(false);
+      ok(r._otherLevel() === 3, 'letting go of Shift does not bring level 3 back');
+      r.setDungeon(DM.floorView(g, 3), { keepView: true });
+      ok(r._otherLevel() === 2, 'the last level does not show the one above');
+      r.draw();
+      r.setDungeon(hallFixture());
+      ok(r._otherLevel() === null, 'a dungeon of one level has another level');
+      r.draw();
+      r.setEditMode(false);
+      hc.handlers.pointerleave();
+    }
+
     // the door tool: a click on a wall adds a door (an entrance if nothing is beside it), a right click takes one out
     {
       const g = hallFixture();

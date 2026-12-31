@@ -121,6 +121,7 @@
       this._moveDrag = null;
       this._growDrag = null;
       this._spotDrag = null;
+      this._hoverShift = false;
       this._clearHover();
       this.requestDraw();
     }
@@ -553,6 +554,7 @@
       c.addEventListener('pointerenter', () => (this._inside = true));
       c.addEventListener('pointerleave', () => {
         this._inside = false;
+        this._hoverShift = false;
         if (this._hover || this._hoverWall || this._hoverCell || this._hoverStretch || this._hoverStair || this._hoverRoom) {
           this._clearHover();
           this.requestDraw();
@@ -764,6 +766,35 @@
       return { kind: 'add', upper, can: true, text: `Click to add stairs ${up ? 'up to' : 'down to'} level ${up ? level - 1 : level + 1}` };
     }
 
+    /** The level the stairs tool would join to the one on show: the one below, or the one above with Shift held or on the last level. Null for a single level. */
+    _otherLevel() {
+      const d = this.dungeon;
+      if (!d || !d._model) return null;
+      return d.level === d._model.levels || (this._hoverShift && d.level > 1) ? d.level - 1 : d.level + 1;
+    }
+
+    /** The stairs tool: a faint copy of the level the stairs would lead to, over the floors of this one, as stairs need a room square on both. */
+    _drawOtherLevel(s) {
+      const level = this._otherLevel();
+      if (level === null) return;
+      // (kept with the model of the level on show, which is built again whenever the dungeon changes)
+      const kept = this.model.others || (this.model.others = {});
+      const other = kept[level] || (kept[level] = this._buildModel(DM.floorView(this.dungeon._model, level)));
+      const ctx = this.ctx;
+      ctx.save();
+      ctx.fillStyle = this.theme.arrow;
+      ctx.strokeStyle = this.theme.arrow;
+      ctx.globalAlpha = 0.12;
+      ctx.fill(other.roomFloor);
+      ctx.globalAlpha = 0.05; // (stairs cannot go in a hallway)
+      ctx.fill(other.hallFloor);
+      ctx.globalAlpha = 0.35;
+      ctx.lineWidth = Math.min(Math.max(s * 0.07, 1), 3) / s;
+      ctx.lineCap = 'square';
+      ctx.stroke(other.wallPath);
+      ctx.restore();
+    }
+
     /** What the treasure tool says over square `cell`: { can (would a click do something?), text ('' away from the rooms) }. */
     _treasureTip(cell) {
       const d = this.dungeon;
@@ -938,6 +969,14 @@
       if (e.key === 'Shift' && this.editMode && this.editTool === 'room' && this._hoverRoom && this._hoverShift !== down) {
         // (the tag over a room says what a drag would do, which Shift changes)
         this._hoverShift = down;
+        this.requestDraw();
+        return;
+      }
+      if (e.key === 'Shift' && this.editMode && this.editTool === 'stairs' && (this._inside || !down) && !!this._hoverShift !== down) {
+        // (Shift turns the stairs the other way: the faint level and the tag follow)
+        this._hoverShift = down;
+        if (this._hoverCell) this._hoverStair = this._stairPlan(this._hoverCell, down);
+        this._cursor();
         this.requestDraw();
         return;
       }
@@ -1199,6 +1238,8 @@
         ctx.stroke();
         ctx.restore();
       }
+
+      if (edit && this.editTool === 'stairs') this._drawOtherLevel(s);
 
       // walls
       ctx.strokeStyle = this.theme.wall;
