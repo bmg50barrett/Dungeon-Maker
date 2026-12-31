@@ -764,6 +764,7 @@
   });
   $('roomPanel').addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
+    e.preventDefault(); // (this press is used up: Edit mode stays on)
     setRoomNamesOpen(false);
     $('roomNamesButton').focus();
   });
@@ -1470,6 +1471,7 @@
   });
   $('encounterPanel').addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
+    e.preventDefault(); // (this press is used up: Edit mode stays on)
     setEncountersOpen(false);
     $('encounterButton').focus();
   });
@@ -1925,6 +1927,7 @@
   // The line under the map. At rest it says how to move around the map or, in Edit mode, the controls of the picked tool. What an edit did,
   // or why it could not be done, takes its place: in Edit mode for a few seconds, so that the controls come back.
   const MAP_CONTROLS = [['Scroll', 'Zoom'], ['Drag', 'Pan'], ['Double-click or F', 'Fit']];
+  const NO_TOOL_CONTROLS = [['Scroll', 'Zoom'], ['Drag', 'Pan'], ['Escape', 'Leave Edit mode']];
   const MAP_CONTROLS_TOUCH = [['Drag', 'Pan'], ['+ and \u2212 buttons', 'Zoom'], ['Fit button', 'Show it all']];
 
   /** Put the line under the map back to its controls (a touch screen gets the touch rows). */
@@ -1932,7 +1935,7 @@
     clearTimeout(hintTimer);
     const touch = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
     const tool = renderer.editTool;
-    const rows = !renderer.editMode ? (touch ? MAP_CONTROLS_TOUCH : MAP_CONTROLS) : TOOL_CONTROLS[touch && TOOL_CONTROLS[`${tool}Touch`] ? `${tool}Touch` : tool];
+    const rows = !renderer.editMode || tool === 'none' ? (touch ? MAP_CONTROLS_TOUCH : renderer.editMode ? NO_TOOL_CONTROLS : MAP_CONTROLS) : TOOL_CONTROLS[touch && TOOL_CONTROLS[`${tool}Touch`] ? `${tool}Touch` : tool];
     $('canvasHint').replaceChildren(...rows.flatMap(([control, what]) => {
       const item = document.createElement('span');
       const key = document.createElement('b');
@@ -1954,13 +1957,13 @@
 
   const toolButtons = [...$('editTools').querySelectorAll('[data-tool]')];
 
-  /** Pick what a click or a drag on the map does in edit mode: 'door', 'draw', 'room', 'stairs', 'treasure', 'secret' or 'encounter'. */
+  /** Pick what a click or a drag on the map does in edit mode: 'door', 'draw', 'room', 'stairs', 'treasure', 'secret', 'encounter', or 'none' for no tool. */
   function setEditTool(tool) {
     renderer.setEditTool(tool);
     fitEditMenu();
     for (const b of toolButtons) b.setAttribute('aria-pressed', String(b.dataset.tool === renderer.editTool));
     showHint();
-    if (renderer.editMode) lightHint();
+    if (renderer.editMode && renderer.editTool !== 'none') lightHint();
     showPlaceButton();
   }
 
@@ -1975,7 +1978,7 @@
     else {
       showHint();
       // the Room names and Encounters lists are part of the Edit menu, so they close with it
-      const inList = ['roomPanel', 'encounterPanel'].some((id) => $(id).contains(document.activeElement));
+      const inList = ['roomPanel', 'encounterPanel', 'editTools'].some((id) => $(id).contains(document.activeElement));
       if (namePanelOpen()) setRoomNamesOpen(false);
       if (encPanelOpen()) setEncountersOpen(false);
       if (inList) button.focus();
@@ -2109,6 +2112,21 @@
     } else {
       return;
     }
+    e.preventDefault();
+  });
+
+  // Escape goes back one step at a time. Whatever else uses it comes first: a tip, a box, a drag on the map, the dungeon's name and the open
+  // list (those with a handler of their own mark the press as used). Then a field is left, an open list closes, the tool is put down, and
+  // with none of those left Edit mode goes off.
+  window.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || e.defaultPrevented || e.repeat || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+    if (!renderer.editMode || document.querySelector('dialog[open]')) return;
+    const at = document.activeElement;
+    if (at && at.matches("input:not([type='checkbox'], [type='radio']), textarea, select")) at.blur();
+    else if (namePanelOpen()) setRoomNamesOpen(false);
+    else if (encPanelOpen()) setEncountersOpen(false);
+    else if (renderer.editTool !== 'none') setEditTool('none');
+    else setEditMode(false);
     e.preventDefault();
   });
 

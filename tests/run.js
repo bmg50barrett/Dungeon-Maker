@@ -4633,10 +4633,11 @@ console.log('== edit mode');
       if (!/Right click|Left click|Left drag|Shift/.test(rows) || !/Pan/.test(rows)) fail('edit', `the ${tool} tool has no list of controls with panning in it`);
     }
     if (/editControls|tool-help/.test(html + app + css)) fail('edit', 'the controls belong in the line under the map, not over the map');
-    if (!/if \(renderer\.editMode\) lightHint\(\)/.test(app) || !/@keyframes hint-lit/.test(css)) fail('edit', 'the line under the map should light up when a tool is picked');
+    if (!/if \(renderer\.editMode && renderer\.editTool !== 'none'\) lightHint\(\)/.test(app) || !/@keyframes hint-lit/.test(css)) fail('edit', 'the line under the map should light up when a tool is picked');
     if (!/TOOL_CONTROLS\[touch/.test(app) || !/setTimeout\(showHint, SAY_MS\)/.test(app)) fail('edit', 'the line under the map should give the controls of the picked tool, and go back to them after a message');
     // the keys: E for Edit mode, D H R S for the tools (not while typing, not with Ctrl, Cmd or Alt, and the tools only in Edit mode)
     if (!/TOOL_KEYS = \{ d: 'door', h: 'draw', r: 'room', s: 'stairs', t: 'treasure', c: 'secret', n: 'encounter' \}/.test(app) || !/key === 'e'[^]{0,40}setEditMode\(!on\)/.test(app) || !/on && TOOL_KEYS\[key\][^]{0,300}setEditTool\(TOOL_KEYS\[key\]\)/.test(app)) fail('edit', 'the tool keys are not wired up in app.js');
+    if (!/namePanelOpen\(\)\) setRoomNamesOpen\(false\);\s*else if \(encPanelOpen\(\)\) setEncountersOpen\(false\);\s*else if \(renderer\.editTool !== 'none'\) setEditTool\('none'\);\s*else setEditMode\(false\);/.test(app)) fail('edit', 'Escape should close a list, then put the tool down, then leave Edit mode');
     const keyHandler = app.slice(app.indexOf('const TOOL_KEYS'), app.indexOf('renderer.onDoorChange = '));
     if (!/e\.ctrlKey \|\| e\.metaKey \|\| e\.altKey/.test(keyHandler) || !/'INPUT'/.test(keyHandler) || !/discardDialog/.test(keyHandler)) fail('edit', 'the tool keys must leave typing, Ctrl/Cmd/Alt chords and open boxes alone');
     for (const [tool, k] of [['door', 'D'], ['draw', 'H'], ['room', 'R'], ['stairs', 'S'], ['treasure', 'T'], ['secret', 'C']]) {

@@ -304,7 +304,8 @@ into rooms, so the rooms share walls and the outside is a neat shape.
   and turning it on again starts on **Doors**. The line under the map
   gives the controls of the picked tool, for a mouse or for touch. What an edit did takes its place for six seconds. **Keys:** **E** turns Edit mode on and off, and in Edit mode **D**
   picks Doors, **H** Hallway, **R** Room and **S** Stairs (only with several levels). They are ignored while you type in a
-  box, with Ctrl, Cmd or Alt held, and in the All view.
+  box, with Ctrl, Cmd or Alt held, and in the All view. **Escape** goes back one step at a time: it drops a drag, closes an open
+  list, puts the tool down (a drag then pans), and with nothing else left turns Edit mode off.
   - **Doors.** Adds, changes and removes doors, with the same controls as the other tools. Every door between rooms (and
     hallways) has a ring round it, so a doorway with no door in it can be seen too.
     - **Add:** **click a wall that has no door**; hovering one draws a heavy line along it and the tag says what a click

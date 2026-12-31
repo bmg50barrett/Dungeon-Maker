@@ -16,7 +16,7 @@
   const MAX_SCALE = 80;
   const CLICK_SLOP = 4; // px a pointer may travel and still count as a click (not a drag) in edit mode
   const MAX_STROKE = 5000; // squares one hallway stroke may cover
-  const EDIT_TOOLS = ['door', 'draw', 'stairs', 'room', 'treasure', 'secret', 'encounter'];
+  const EDIT_TOOLS = ['door', 'draw', 'stairs', 'room', 'treasure', 'secret', 'encounter', 'none']; // ('none': Edit mode with no tool picked, where a drag pans and a click does nothing)
   const SPOT_TOOLS = ['treasure', 'secret']; // both work on the spots of treasure.js; they differ in what a click on an empty square places
   const DRAG_TOOLS = ['draw', 'room']; // a drag with these does something, so panning takes Space (or the middle button)
 
@@ -561,9 +561,9 @@
       c.addEventListener('dblclick', (e) => {
         // in edit mode quick clicks are for the doors and hallways, not for fitting the map (the F key does that, and the Fit button on a touch screen)
         if (this.editMode) {
-          if (this.editTool !== 'door') return;
+          if (this.editTool !== 'door' && this.editTool !== 'none') return;
           const rect = c.getBoundingClientRect();
-          if (this._doorAt(e.clientX - rect.left, e.clientY - rect.top)) return;
+          if (this.editTool === 'door' && this._doorAt(e.clientX - rect.left, e.clientY - rect.top)) return;
         }
         this.fit();
       });
@@ -948,6 +948,7 @@
         this._moveDrag = null;
         this._growDrag = null;
         this.requestDraw();
+        if (e.preventDefault) e.preventDefault(); // (this press is used up: app.js does no more with it)
         return;
       }
       if (e.code !== 'Space') return;
