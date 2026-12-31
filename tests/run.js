@@ -4628,12 +4628,12 @@ console.log('== edit mode');
     if ([...tools.matchAll(/aria-keyshortcuts="(\w)"[^>]*><u>(\w)<\/u>/g)].some((x) => x[1] !== x[2]) || [...tools.matchAll(/aria-keyshortcuts="\w"/g)].length !== [...tools.matchAll(/<u>\w<\/u>/g)].length) fail('edit', 'the underlined letter of a tool button is not its key');
     if (buttons.join() !== 'door|true|Doors,draw|false|Hallway,room|false|Room,treasure|false|Treasure,secret|false|Secret,encounter|false|Encounter') fail('edit', `the edit tools are [${buttons}]`);
     if (!/id="editTools"[^>]*\shidden/.test(tools)) fail('edit', 'the edit tools should be hidden until Edit is on');
-    if (!/id="editControls"[^>]*\shidden/.test(html) || html.indexOf('id="editControls"') < html.indexOf('id="editTools"')) fail('edit', 'the controls list should be under the tools, hidden until Edit is on');
     for (const tool of ['door', 'draw', 'room', 'stairs', 'treasure', 'secret']) {
       const rows = (app.match(new RegExp(`\\n    ${tool}: \\[(.*)\\],\\n`)) || [])[1] || '';
       if (!/Right click|Left click|Left drag|Shift/.test(rows) || !/Pan/.test(rows)) fail('edit', `the ${tool} tool has no list of controls with panning in it`);
     }
-    if (!/\$\('editControls'\)\.hidden = !on/.test(app)) fail('edit', 'the controls list is not shown and hidden with Edit mode');
+    if (/editControls|tool-help/.test(html + app + css)) fail('edit', 'the controls belong in the line under the map, not over the map');
+    if (!/TOOL_CONTROLS\[touch/.test(app) || !/setTimeout\(showHint, SAY_MS\)/.test(app)) fail('edit', 'the line under the map should give the controls of the picked tool, and go back to them after a message');
     // the keys: E for Edit mode, D H R S for the tools (not while typing, not with Ctrl, Cmd or Alt, and the tools only in Edit mode)
     if (!/TOOL_KEYS = \{ d: 'door', h: 'draw', r: 'room', s: 'stairs', t: 'treasure', c: 'secret', n: 'encounter' \}/.test(app) || !/key === 'e'[^]{0,40}setEditMode\(!on\)/.test(app) || !/on && TOOL_KEYS\[key\][^]{0,300}setEditTool\(TOOL_KEYS\[key\]\)/.test(app)) fail('edit', 'the tool keys are not wired up in app.js');
     const keyHandler = app.slice(app.indexOf('const TOOL_KEYS'), app.indexOf('renderer.onDoorChange = '));
@@ -4645,7 +4645,6 @@ console.log('== edit mode');
     if (!/data-tool="secret"[^]*id="roomNamesButton"[^]*id="encounterButton"/.test(tools)) fail('edit', 'Room names and Encounters belong in the Edit menu, after the tools');
     const leaving = app.slice(app.indexOf('function setEditMode('), app.indexOf('function fitEditMenu('));
     if (!/setRoomNamesOpen\(false\)/.test(leaving) || !/setEncountersOpen\(false\)/.test(leaving)) fail('edit', 'leaving Edit mode should close the Room names and Encounters lists');
-    if (!/HELP_MS = 2000/.test(app) || !/showToolHelp\(HELP_MS\)/.test(app) || !/'pointerenter'[^\n]*showToolHelp\(\)/.test(app) || !/hideToolHelp\(\)/.test(leaving)) fail('edit', 'the controls of a tool should show for two seconds when it is picked, and while its button is pointed at');
     if (!/fadeEditMenu\(on\)/.test(leaving) || !/prefers-reduced-motion/.test(leaving)) fail('edit', 'the Edit menu should fade in and out, except with reduced motion');
     if (!/\.edit-tools \{ flex: none; flex-direction: column;/.test(css)) fail('edit', 'the Edit menu should be a column');
     const toolbarAt = html.indexOf('<div class="toolbar">');
@@ -4656,8 +4655,8 @@ console.log('== edit mode');
     if (!/renderer\.onLayoutChange = /.test(app) || !/renderer\.onRoomChange = /.test(app) || !/setEditTool\(/.test(app) || !/\$\('editTools'\)\.hidden = !on/.test(app)) fail('edit', 'the edit tools are not wired up in app.js');
     if (!/showSummary\(DM\.current, builtMs\)/.test(app)) fail('edit', 'the summary does not follow hallway edits');
     // a touch screen has no Space key: its hint for drawing says how else to pan, and the page copes with no matchMedia
-    if (!/drawTouch: '[^']*Doors[^']*'/.test(app) || /drawTouch: '[^']*Space/.test(app)) fail('edit', 'the touch hint for drawing should say to pick Doors to pan, not to hold Space');
-    if (!/typeof window\.matchMedia === 'function' && window\.matchMedia\('\(pointer: coarse\)'\)\.matches/.test(app) || !/\$\('canvasHint'\)\.textContent = toolHint\(renderer\.editTool\)/.test(app)) fail('edit', 'the hint for the tools does not switch to the touch wording on a touch screen');
+    if (!/drawTouch: .*'Doors tool', 'Pan'/.test(app) || /drawTouch: .*Space/.test(app)) fail('edit', 'the touch hint for drawing should say to pick Doors to pan, not to hold Space');
+    if (!/typeof window\.matchMedia === 'function' && window\.matchMedia\('\(pointer: coarse\)'\)\.matches/.test(app) || !/TOOL_CONTROLS\[`\$\{tool\}Touch`\]/.test(app)) fail('edit', 'the hint for the tools does not switch to the touch wording on a touch screen');
     if (!/window\.addEventListener\('keydown'/.test(render) || !/window\.addEventListener\('keyup'/.test(render)) fail('edit', 'Space is not listened for');
     for (const sel of ['\\.edit-tools\\[hidden\\]', "\\.edit-tools button\\[aria-pressed='true'\\]", '#map\\.tool-draw', '#map\\.over-hall', '\\.toolbar-row']) if (!new RegExp(sel).test(css)) fail('edit', `styles.css has no ${sel}`);
   }

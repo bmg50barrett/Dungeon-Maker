@@ -5,6 +5,15 @@
   const DM = globalThis.DM;
   const $ = (id) => document.getElementById(id);
 
+  /** Say something in the line under the map: what an edit did, or why not. In Edit mode the tool's controls come back after a few seconds. */
+  const SAY_MS = 6000;
+  let hintTimer = 0;
+  function say(text) {
+    clearTimeout(hintTimer);
+    $('canvasHint').textContent = text;
+    if (renderer.editMode) hintTimer = setTimeout(showHint, SAY_MS);
+  }
+
   const FIELDS = ['roomCount', 'avgRoomSize', 'minRoomWidth', 'minRoomLength', 'sizeVariance', 'entrances', 'connectionRandomness', 'hallWidth', 'levels', 'levelStairs'];
   const renderer = new DM.DungeonRenderer($('map'));
   DM.renderer = renderer; // handy for poking around in the browser console
@@ -497,7 +506,7 @@
       showSummary(kept.dungeon, builtMs);
       showDungeonName();
       if (!worthKeeping()) throw new Error('the kept dungeon has no edits and no name');
-      $('canvasHint').textContent = `Your ${editsMade() ? 'edited ' : ''}dungeon is back as you left it. Generate Dungeon builds a new one.`;
+      say(`Your ${editsMade() ? 'edited ' : ''}dungeon is back as you left it. Generate Dungeon builds a new one.`);
       return true;
     } catch (err) {
       console.error(err);
@@ -1320,7 +1329,7 @@
     const tag = DM.roomTag(room);
     recordEdit(`Remove the encounter from room ${tag}`, token); // (also fills the panel again)
     encountersChanged(room);
-    $('canvasHint').textContent = `Removed the encounter from room ${tag}.`;
+    say(`Removed the encounter from room ${tag}.`);
     const reroll = $('encounterList').querySelector(`[data-room="${DM.encounterRoomKey(room)}"] .encounter-reroll`);
     if (reroll) reroll.focus({ preventScroll: true }); // (the link that was pressed is gone)
   }
@@ -1330,24 +1339,23 @@
   const NOTHING_FITS = 'Nothing fits the settings in the Encounters column, so there is no encounter here. Switch on more creature types, habitats or sources.';
   renderer.onEncounter = ({ kind, room }) => {
     const d = DM.current;
-    const hint = $('canvasHint');
     if (!d) return;
     if (kind === 'remove') return removeRoomEncounter(d, room);
     if (room.encounter) return showEncounterOf(room);
-    if (!roller) return void (hint.textContent = 'The Encounter Roller is not loaded, so encounters cannot be rolled. The Encounters column says how to load it.');
-    if (encounterMissing().length) return void (hint.textContent = encounterMissing()[0][2]);
+    if (!roller) return void say('The Encounter Roller is not loaded, so encounters cannot be rolled. The Encounters column says how to load it.');
+    if (encounterMissing().length) return void say(encounterMissing()[0][2]);
     const token = snapshotNow();
     const first = !d.encounters;
     const placed = DM.placeEncounter(roller, d, room, encSettings);
     if (!placed) {
       encountersChanged();
-      return void (hint.textContent = NOTHING_FITS);
+      return void say(NOTHING_FITS);
     }
     matchEncounterSwitch();
     const tag = DM.roomTag(room);
     recordEdit(`Place an encounter in room ${tag}`, token);
     encountersChanged(first ? null : room);
-    hint.textContent = `Encounter in room ${tag}: ${DM.encounterLine(placed)}.`;
+    say(`Encounter in room ${tag}: ${DM.encounterLine(placed)}.`);
   };
 
   /** Open the Encounters list at a room's encounter. */
@@ -1415,7 +1423,7 @@
     btn.addEventListener('click', () => {
       if (encounterMissing().length) return;
       if (!DM.isPlacedEncounter(room)) DM.rerollRoom(roller, d, room, encSettings);
-      else if (!DM.placeEncounter(roller, d, room, encSettings)) $('canvasHint').textContent = NOTHING_FITS; // (a placed encounter gives way only to another)
+      else if (!DM.placeEncounter(roller, d, room, encSettings)) say(NOTHING_FITS); // (a placed encounter gives way only to another)
       encountersChanged(room);
     });
     row.dataset.room = DM.encounterRoomKey(room);
@@ -1515,28 +1523,28 @@
       if (at) removeSpot(at.room, at.spot);
     } else if (kind === 'move') {
       const res = DM.moveTreasure(d, x, y, to[0], to[1]);
-      if (!res.ok) return void ($('canvasHint').textContent = bigFirst(res.reason));
+      if (!res.ok) return void say(bigFirst(res.reason));
       treasureChanged(`Move ${spotWord(res.spot)}`, token);
-      $('canvasHint').textContent = `Moved the ${spotWord(res.spot)} in room ${DM.roomTag(res.room)}.`;
+      say(`Moved the ${spotWord(res.spot)} in room ${DM.roomTag(res.room)}.`);
     } else if (at) {
       openTreasure(at.spot, { scroll: true });
     } else if (renderer.editTool === 'secret') {
       if (!DM.roomAt(d, x, y)) return;
       const res = DM.addSecret(d, x, y);
-      if (!res.ok) return void ($('canvasHint').textContent = bigFirst(res.reason));
+      if (!res.ok) return void say(bigFirst(res.reason));
       treasureChanged(`Place a secret in room ${DM.roomTag(res.room)}`, token, { list: false });
       openTreasure(res.spot, { scroll: true });
-      $('canvasHint').textContent = `Secret in room ${DM.roomTag(res.room)}. Write its details in the Treasure & Secrets column.`;
+      say(`Secret in room ${DM.roomTag(res.room)}. Write its details in the Treasure & Secrets column.`);
       const text = $('treasureList').querySelector('.spot.open textarea');
       if (text) text.focus({ preventScroll: true });
     } else {
       if (!DM.roomAt(d, x, y)) return;
       const res = DM.addTreasure(d, x, y, treasureOptions || DM.firstTreasureOptions(encSettings.party));
-      if (!res.ok) return void ($('canvasHint').textContent = bigFirst(res.reason));
+      if (!res.ok) return void say(bigFirst(res.reason));
       if (lootGen) DM.rollTreasureSpot(lootGen, res.spot);
       treasureChanged(`Place treasure in room ${DM.roomTag(res.room)}`, token, { list: false });
       openTreasure(res.spot, { scroll: true });
-      $('canvasHint').textContent = `Treasure in room ${DM.roomTag(res.room)}: ${DM.treasureLine(res.spot)}.`;
+      say(`Treasure in room ${DM.roomTag(res.room)}: ${DM.treasureLine(res.spot)}.`);
     }
   };
 
@@ -1546,7 +1554,7 @@
     const floor = DM.floorView(DM.current, room.level || 1);
     if (DM.removeTreasure(floor, spot.x, spot.y).ok) {
       treasureChanged(`Remove ${spotWord(spot)} from room ${DM.roomTag(room)}`, token);
-      $('canvasHint').textContent = `Removed the ${spotWord(spot)} from room ${DM.roomTag(room)}.`;
+      say(`Removed the ${spotWord(spot)} from room ${DM.roomTag(room)}.`);
     }
   }
 
@@ -1757,7 +1765,7 @@
       const token = snapshotNow();
       DM.rollTreasureSpot(lootGen, spot);
       treasureChanged(`Roll treasure in room ${tag}`, token);
-      $('canvasHint').textContent = `Treasure in room ${tag}: ${DM.treasureLine(spot)}.`;
+      say(`Treasure in room ${tag}: ${DM.treasureLine(spot)}.`);
       const again = $('treasureList').querySelector(`[data-roll="${spot.x},${spot.y},${tag}"]`);
       if (again) again.focus({ preventScroll: true }); // (the card was made again)
     });
@@ -1896,37 +1904,14 @@
     setExportStatus(`Saved ${name}`);
   });
 
-  const MAP_HINT = 'Scroll to zoom · drag to pan · double-click or press F to fit';
-  const TOOL_HINTS = {
-    door: 'Click a wall to add a door (an entrance, on an outer wall) · click a door to change it · right-click to remove it · middle button to pan',
-    doorTouch: 'Tap a wall to add a door (an entrance, on an outer wall) · tap a door to change it · press and hold to remove it · drag to pan',
-    draw: 'Drag to draw a hallway · right-click a hallway to delete a stretch of it · hold Space to pan',
-    drawTouch: 'Drag to draw a hallway · press and hold a hallway to delete a stretch of it · pick Doors to pan',
-    room: 'Drag empty squares to draw a room, or a room to move it · Shift-drag to expand or join rooms · right-click a room to delete it · hold Space to pan',
-    roomTouch: 'Drag empty squares to draw a room, or a room to move it · press and hold a room to delete it · pick Doors to pan',
-    stairs: 'Click a room square to add stairs down (Shift-click: up) · click stairs to remove them',
-    treasure: 'Click a room square to place treasure · click treasure for its settings · drag it to move it · right-click to remove it',
-    treasureTouch: 'Tap a room square to place treasure · tap treasure for its settings · drag it to move it · press and hold to remove it',
-    secret: 'Click a room square to place a secret · click a secret for its details · drag it to move it · right-click to remove it',
-    secretTouch: 'Tap a room square to place a secret · tap a secret for its details · drag it to move it · press and hold to remove it',
-    encounter: 'Click a room to place an encounter · click a room that has one to see it in the list · right-click to remove it · drag to pan',
-    encounterTouch: 'Tap a room to place an encounter · tap a room that has one to see it in the list · press and hold to remove it · drag to pan',
-  };
-
-  /** What the hint says for a tool: a touch screen has no Space key, so there it says how else to pan. */
-  function toolHint(tool) {
-    const touch = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
-    return TOOL_HINTS[touch && ['door', 'draw', 'room', 'treasure', 'secret', 'encounter'].includes(tool) ? `${tool}Touch` : tool];
-  }
-
-  // The controls of each tool, as a list beside the tools (the same rows for a mouse, and for a touch screen, which has no right or middle button)
+  // The controls of each tool, for the line under the map (the same rows for a mouse, and for a touch screen, which has no right or middle button)
   const TOOL_CONTROLS = {
     door: [['Left click', 'Add a door to a wall, or change a door'], ['Right click', 'Remove a door'], ['Drag', 'Pan (left or middle button)']],
     doorTouch: [['Tap', 'Add a door to a wall, or change a door'], ['Press and hold', 'Remove a door'], ['Drag', 'Pan']],
     draw: [['Left drag', 'Draw a hallway'], ['Right click', 'Delete a stretch of hallway'], ['Middle drag', 'Pan (or hold Space)']],
     drawTouch: [['Drag', 'Draw a hallway'], ['Press and hold', 'Delete a stretch of hallway'], ['Doors tool', 'Pan']],
-    room: [['Left drag', 'Draw a room (or move the room you start on)'], ['Shift + drag', 'Expand a room, or join rooms'], ['Right click', 'Delete a room'], ['Middle drag', 'Pan (or hold Space)']],
-    roomTouch: [['Drag', 'Draw a room (or move the room you start on)'], ['Press and hold', 'Delete a room'], ['Doors tool', 'Pan']],
+    room: [['Left drag', 'Draw a room, or move one'], ['Shift + drag', 'Expand or join rooms'], ['Right click', 'Delete a room'], ['Middle drag', 'Pan (or hold Space)']],
+    roomTouch: [['Drag', 'Draw a room, or move one'], ['Press and hold', 'Delete a room'], ['Doors tool', 'Pan']],
     stairs: [['Left click', 'Add stairs down, or remove stairs'], ['Shift + click', 'Add stairs up'], ['Drag', 'Pan (left or middle button)']],
     stairsTouch: [['Tap', 'Add stairs down, or remove stairs'], ['Drag', 'Pan']],
     treasure: [['Left click', 'Place treasure, or open its settings'], ['Drag treasure', 'Move it'], ['Right click', 'Remove treasure'], ['Drag', 'Pan (left or middle button)']],
@@ -1937,59 +1922,35 @@
     encounterTouch: [['Tap', 'Place an encounter, or see it listed'], ['Press and hold', 'Remove an encounter'], ['Drag', 'Pan']],
   };
 
-  /** Fill the controls list for a tool (a touch screen gets the touch rows). */
-  function showToolControls(tool) {
-    const touch = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
-    const rows = TOOL_CONTROLS[touch && TOOL_CONTROLS[`${tool}Touch`] ? `${tool}Touch` : tool] || [];
-    const list = $('editControls');
-    list.textContent = '';
-    for (const [control, what] of rows) {
-      const row = document.createElement('div');
-      const dt = document.createElement('dt');
-      dt.textContent = control;
-      const dd = document.createElement('dd');
-      dd.textContent = what;
-      row.append(dt, dd);
-      list.append(row);
-    }
-  }
+  // The line under the map. At rest it says how to move around the map or, in Edit mode, the controls of the picked tool. What an edit did,
+  // or why it could not be done, takes its place: in Edit mode for a few seconds, so that the controls come back.
+  const MAP_CONTROLS = [['Scroll', 'Zoom'], ['Drag', 'Pan'], ['Double-click or F', 'Fit']];
+  const MAP_CONTROLS_TOUCH = [['Drag', 'Pan'], ['+ and \u2212 buttons', 'Zoom'], ['Fit button', 'Show it all']];
 
-  // The controls show for two seconds when a tool is picked, then fade; pointing at the picked tool's button (or reaching it with the
-  // keyboard) shows them again for as long as that lasts. The fading is in styles.css.
-  const HELP_MS = 2000;
+  /** Put the line under the map back to its controls (a touch screen gets the touch rows). */
+  function showHint() {
+    clearTimeout(hintTimer);
+    const touch = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+    const tool = renderer.editTool;
+    const rows = !renderer.editMode ? (touch ? MAP_CONTROLS_TOUCH : MAP_CONTROLS) : TOOL_CONTROLS[touch && TOOL_CONTROLS[`${tool}Touch`] ? `${tool}Touch` : tool];
+    $('canvasHint').replaceChildren(...rows.flatMap(([control, what]) => {
+      const item = document.createElement('span');
+      const key = document.createElement('b');
+      key.textContent = control;
+      item.append(key, what);
+      return [item, ' '];
+    }));
+  }
+  showHint();
+
   const toolButtons = [...$('editTools').querySelectorAll('[data-tool]')];
-  const toolTitles = new Map(toolButtons.map((b) => [b, b.title]));
-  let helpTimer = 0; // (0 while the controls stay up for a hover or the focus, or are hidden)
-  function showToolHelp(ms) {
-    clearTimeout(helpTimer);
-    helpTimer = ms ? setTimeout(hideToolHelp, ms) : 0;
-    $('mapStack').classList.add('tool-help');
-  }
-  function hideToolHelp() {
-    clearTimeout(helpTimer);
-    helpTimer = 0;
-    $('mapStack').classList.remove('tool-help');
-  }
-  for (const b of toolButtons) {
-    const picked = () => renderer.editMode && b.dataset.tool === renderer.editTool;
-    b.addEventListener('pointerenter', (e) => e.pointerType !== 'touch' && picked() && showToolHelp());
-    b.addEventListener('pointerleave', (e) => e.pointerType !== 'touch' && picked() && !helpTimer && hideToolHelp());
-    b.addEventListener('focus', () => b.matches(':focus-visible') && picked() && showToolHelp());
-    b.addEventListener('blur', () => picked() && !helpTimer && !b.matches(':hover') && hideToolHelp());
-  }
 
   /** Pick what a click or a drag on the map does in edit mode: 'door', 'draw', 'room', 'stairs', 'treasure', 'secret' or 'encounter'. */
   function setEditTool(tool) {
     renderer.setEditTool(tool);
-    showToolControls(renderer.editTool);
-    if (renderer.editMode) showToolHelp(HELP_MS);
     fitEditMenu();
-    for (const b of toolButtons) {
-      const picked = b.dataset.tool === renderer.editTool;
-      b.setAttribute('aria-pressed', String(picked));
-      b.title = picked ? '' : toolTitles.get(b); // (the picked tool has its controls beside it instead)
-    }
-    $('canvasHint').textContent = toolHint(renderer.editTool);
+    for (const b of toolButtons) b.setAttribute('aria-pressed', String(b.dataset.tool === renderer.editTool));
+    showHint();
     showPlaceButton();
   }
 
@@ -2000,11 +1961,9 @@
     button.setAttribute('aria-pressed', String(on));
     button.title = on ? 'Edit mode is on: click here to leave it (E)' : 'Edit the doors, hallways, rooms, stairs, treasure, secrets, room names and encounters (E)';
     $('editTools').hidden = !on;
-    $('editControls').hidden = !on;
     if (on) setEditTool('door');
     else {
-      hideToolHelp();
-      $('canvasHint').textContent = MAP_HINT;
+      showHint();
       // the Room names and Encounters lists are part of the Edit menu, so they close with it
       const inList = ['roomPanel', 'encounterPanel'].some((id) => $(id).contains(document.activeElement));
       if (namePanelOpen()) setRoomNamesOpen(false);
@@ -2052,10 +2011,6 @@
     const meet = (a, b) => a.left < b.right + GAP && b.left < a.right + GAP && a.top < b.bottom + GAP && b.top < a.bottom + GAP;
     is('menu-wide', box(tools).bottom > box(renderer.canvas).bottom - GAP);
     is('legend-aside', meet(box(tools), box($('legend'))));
-    // the controls line up with the button of the picked tool, as far down as the map has room for them
-    const picked = toolButtons.find((b) => b.dataset.tool === renderer.editTool);
-    const room = box(renderer.canvas).bottom - GAP - box(tools).top - $('editControls').offsetHeight;
-    $('editControls').style.setProperty('--help-y', `${Math.max(0, Math.min(box(picked).top - box(tools).top, room))}px`);
   }
   if (typeof ResizeObserver === 'function') {
     const watch = new ResizeObserver(() => fitEditMenu());
@@ -2104,7 +2059,7 @@
     matchEncounterSwitch();
     showEncounters();
     showTreasure();
-    $('canvasHint').textContent = `${verb}: ${res.label}`;
+    say(`${verb}: ${res.label}`);
     updateHistoryButtons();
     saveDungeon();
   }
@@ -2151,7 +2106,7 @@
     updateDoorLegend();
     if (removed || added) showSummary(DM.current, builtMs); // (doorways and entrances are counted, and a hallway serves one room more or fewer)
     const what = kind === 'entrance' ? 'an entrance' : 'a door';
-    if (added) $('canvasHint').textContent = kind === 'entrance' ? 'Added an entrance. Right-click it to remove it.' : kind === 'doorway' ? 'Added a door between the two rooms.' : 'Added a door into the hallway.';
+    if (added) say(kind === 'entrance' ? 'Added an entrance. Right-click it to remove it.' : kind === 'doorway' ? 'Added a door between the two rooms.' : 'Added a door into the hallway.');
     recordEdit(added ? `Add ${what}` : removed ? `Remove ${what}` : 'Change a door', token, { dx, dy });
   };
   // hallways were drawn or deleted: the legend, and the counts and footprint in the summary, follow
@@ -2162,7 +2117,7 @@
   };
   // a click the stairs tool could not use: say why, in the hint under the map, until the next tool or the next click
   renderer.onNote = (text) => {
-    $('canvasHint').textContent = text;
+    say(text);
   };
   // joining rooms would delete more than a number and a name: ask first
   renderer.confirmJoin = ({ plan, losses }) => {
@@ -2195,7 +2150,7 @@
     } else {
       note = `Drew room ${tag}. Draw a hallway to it to add doors.`;
     }
-    $('canvasHint').textContent = note;
+    say(note);
     showTreasure(); // (rooms were renumbered, or a room went with its treasure)
     recordEdit(joined.length ? `Join room ${joined.join(', ')} to room ${tag}` : `${kind === 'delete' ? 'Delete' : kind === 'move' ? 'Move' : kind === 'expand' ? 'Expand' : 'Draw'} room ${tag}`, token, { dx, dy });
   };
@@ -2250,7 +2205,7 @@
       const token = snapshotNow();
       const res = DM.regenerateLevel(d, n);
       if (!res.ok) {
-        $('canvasHint').textContent = res.reason.charAt(0).toUpperCase() + res.reason.slice(1);
+        say(res.reason.charAt(0).toUpperCase() + res.reason.slice(1));
         return;
       }
       // the new rooms get fresh encounters (rolled as rerolls, so they differ from what the old rooms had)
@@ -2263,7 +2218,7 @@
       showFloor();
       showSummary(d, builtMs);
       if (namePanelOpen()) showRoomNames(d);
-      $('canvasHint').textContent = `Level ${n} built again${res.kept ? `, with ${res.kept} stair${res.kept === 1 ? '' : 's'} kept` : ''}.`;
+      say(`Level ${n} built again${res.kept ? `, with ${res.kept} stair${res.kept === 1 ? '' : 's'} kept` : ''}.`);
       $('regenLevel').focus();
     };
     if (floorStates(d)[n - 1] === floorsAsBuilt[n - 1] && !DM.allRooms(d).some((r) => (r.level || 1) === n && DM.isPlacedEncounter(r))) return go();

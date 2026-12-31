@@ -574,8 +574,6 @@
             <button type="button" id="roomNamesButton" aria-pressed="false" aria-controls="roomPanel" title="Give the rooms names, for the key under the picture">Room names</button>
             <button type="button" id="encounterButton" aria-pressed="false" aria-controls="encounterPanel" title="Encounters in the rooms, from the Encounter Roller">Encounters</button>
           </div>
-          <!-- shown while Edit is on, to the left of the tools (under them on a phone): the mouse (or touch) controls of the tool that is picked; filled in by app.js -->
-          <dl class="edit-controls" id="editControls" aria-label="Controls of this tool" hidden></dl>
           </div>
         </div>
         <!-- the dungeon's name, over the map in its top left corner: click it and type. (The span has the same text, so the box is as wide as the name) -->
@@ -639,6 +637,7 @@
           </ul>
         </section>
       </div>
+      <!-- how to move around the map or, while Edit is on, the controls of the picked tool; what an edit did shows here for a moment (app.js) -->
       <p class="canvas-hint" id="canvasHint">Scroll to zoom &middot; drag to pan &middot; double-click or press F to fit</p>
       <!-- only shown when printing: a page for each level, made by the Print button -->
       <div id="printPages"></div>
