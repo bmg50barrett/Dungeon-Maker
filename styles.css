@@ -740,9 +740,9 @@ input[aria-invalid='true'] { border-color: var(--heading); box-shadow: inset 0 0
 /* the Encounters panel: the settings in a row of small fields, then one entry for each room */
 .encounter-roller { margin: 4px 0 12px; font-size: 14.5px; color: var(--muted); }
 .encounter-roller .warn { color: var(--alert); }
-/* the source books in the Encounters column: a long list, so it is folded to start */
+/* Habitats, Creature types and the source books in the Encounters column: long lists, so they are folded to start (as in the Encounter Roller) */
 details.sources { margin-top: 16px; border-top: 1px solid var(--tint); border-bottom: 1px solid var(--tint); }
-.sources summary { display: flex; align-items: center; gap: 10px; min-height: var(--tap); font-weight: 600; list-style: none; cursor: pointer; }
+.sources summary { display: flex; align-items: center; gap: 6px; min-height: var(--tap); font-weight: 600; list-style: none; cursor: pointer; }
 .sources summary::-webkit-details-marker { display: none; }
 .sources summary::before { content: '\25B8'; content: '\25B8' / ''; font-size: 13px; color: var(--gold); }
 .sources[open] > summary::before { transform: rotate(90deg); }
@@ -751,6 +751,13 @@ details.sources { margin-top: 16px; border-top: 1px solid var(--tint); border-bo
 .sources .chips { grid-template-columns: 1fr; padding-bottom: 12px; }
 .sources .chip-body { justify-content: flex-start; }
 .sources .chip-body small { margin-left: auto; font-size: 14px; font-weight: 400; color: var(--muted); }
+.filter-fold ~ details.sources { margin-top: -1px; } /* (the folds are stacked, with one line between two) */
+.filter-fold summary { white-space: nowrap; } /* (Creature types, its i, its count and its links just fit on one line) */
+.filter-fold summary .optional { font-size: 14px; }
+.filter-fold summary .info { flex: none; margin-left: 0; }
+.filter-fold summary .legend-links { flex-wrap: nowrap; gap: 6px; margin-left: auto; }
+.filter-fold .chips { grid-template-columns: 1fr 1fr; padding-top: 4px; }
+.filter-fold ~ .need-one { margin-bottom: 10px; }
 .encounter-note:empty { display: none; }
 .encounter-note .warn, .encounter-panel .warn { color: var(--alert); }
 .encounter-settings[aria-disabled='true'] { opacity: 0.55; }

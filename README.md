@@ -524,6 +524,7 @@ number on the map, and in the legend and the picture's key.
   picks its own creatures, so the chips are locked, greyed like the inputs Building mode takes over). Changing a setting does not roll anything: pick the settings, then press
   **Reroll** on a room or **Reroll all** in the Encounters panel to roll with them (switching encounters on rolls a dungeon
   that has none yet). Until then the column and the panel say the settings are not rolled yet. The map never changes.
+- **Habitats** and **Creature types** are folded to start, as in the roller. Their All and None links, and how many are on when not all are, show while folded.
 - **Sources** (folded, at the foot of the settings): the source books creatures come from, from the roller's own list, with All, None,
   Default (the core books the roller starts with), 5e and 5.5e. It is this page's own choice, kept with its settings and in
   share links; a link that names none uses the default books, as links always have.
