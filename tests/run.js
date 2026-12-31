@@ -2433,6 +2433,12 @@ console.log('== page layout');
     if (!html.includes(`id="need-${grp}" hidden>At least 1 ${word} must be selected.</p>`)) fail('layout', `${grp} needs its "At least 1 ${word} must be selected." note`);
   }
   for (const id of ['encDiffAll', 'encDiffNone', 'encEnvAll', 'encEnvNone', 'encTypesAll', 'encTypesNone']) if (!html.includes(`id="${id}"`)) fail('layout', `#${id} link is missing`);
+  // Habitats, Creature types and Sources are folded to start; a fold's warning is outside it, so it shows while folded
+  for (const id of ['encEnvGroup', 'encTypesGroup', 'encSources']) {
+    const fold = (html.match(new RegExp(`<details[^>]*id="${id}"[^>]*>[\\s\\S]*?</details>`)) || [''])[0];
+    if (!fold || /^<details[^>]*\sopen/.test(fold)) fail('layout', `#${id} should be a fold that starts closed`);
+    if (/need-one|info-tip/.test(fold)) fail('layout', `the warning and tip of #${id} should be outside the fold`);
+  }
   if (/The Encounter Roller is loaded|The Loot Generator is loaded/.test(appJs)) fail('layout', 'the Encounters column should not say the roller and Loot Generator are loaded');
   if (/\$\('(shapesAll|hallTypesAll)'\)\.hidden/.test(appJs)) fail('layout', 'the All links stay shown when everything is on');
   if (!/\$\('generateRandom'\)\.addEventListener\('click', \(\) => !missingChoices\(\)\.length && ifEditsDiscarded\(\(\) => generate\(\{ randomSeed: true \}\)\)\)/.test(appJs)) fail('layout', 'Random Seed should ask for a random seed (after the edits warning)');

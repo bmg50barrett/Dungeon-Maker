@@ -350,18 +350,18 @@
                 <label for="encChance">Chance per room</label>
                 <select id="encChance"></select>
               </div>
-              <fieldset class="field chip-group" id="encEnvGroup" aria-describedby="encEnvHint">
-                <legend><span>Habitats <button type="button" class="info" aria-controls="encEnvHint" aria-expanded="false" aria-label="About Habitats">i</button><span class="optional" id="encEnvCount"></span></span><span class="legend-links"><button type="button" class="link-btn" id="encEnvAll">All</button> <button type="button" class="link-btn" id="encEnvNone">None</button></span></legend>
-                <div class="chips" id="encEnvs"></div>
-                <p class="info-tip" role="tooltip" id="encEnvHint">Where the creatures live: rooms roll creatures from any habitat that is on</p>
-                <p class="need-one" id="need-encEnvs" hidden>At least 1 habitat must be selected.</p>
-              </fieldset>
-              <fieldset class="field chip-group" id="encTypesGroup" aria-describedby="encTypesHint">
-                <legend><span>Creature types <button type="button" class="info" aria-controls="encTypesHint" aria-expanded="false" aria-label="About Creature types">i</button><span class="optional" id="encTypesCount"></span></span><span class="legend-links"><button type="button" class="link-btn" id="encTypesAll">All</button> <button type="button" class="link-btn" id="encTypesNone">None</button></span></legend>
-                <div class="chips" id="encTypes"></div>
-                <p class="info-tip" role="tooltip" id="encTypesHint">Rooms roll only creatures of the types that are on</p>
-                <p class="need-one" id="need-encTypes" hidden>At least 1 creature type must be selected.</p>
-              </fieldset>
+              <details class="sources filter-fold" id="encEnvGroup">
+                <summary>Habitats<button type="button" class="info" aria-controls="encEnvHint" aria-expanded="false" aria-label="About Habitats">i</button><span class="optional" id="encEnvCount"></span><span class="legend-links"><button type="button" class="link-btn" id="encEnvAll" aria-label="All habitats">All</button><button type="button" class="link-btn" id="encEnvNone" aria-label="No habitats">None</button></span></summary>
+                <div class="chips" id="encEnvs" role="group" aria-label="Habitats" aria-describedby="encEnvHint"></div>
+              </details>
+              <p class="info-tip" role="tooltip" id="encEnvHint">Where the creatures live: rooms roll creatures from any habitat that is on</p>
+              <p class="need-one" id="need-encEnvs" hidden>At least 1 habitat must be selected.</p>
+              <details class="sources filter-fold" id="encTypesGroup">
+                <summary>Creature types<button type="button" class="info" aria-controls="encTypesHint" aria-expanded="false" aria-label="About Creature types">i</button><span class="optional" id="encTypesCount"></span><span class="legend-links"><button type="button" class="link-btn" id="encTypesAll" aria-label="All creature types">All</button><button type="button" class="link-btn" id="encTypesNone" aria-label="No creature types">None</button></span></summary>
+                <div class="chips" id="encTypes" role="group" aria-label="Creature types" aria-describedby="encTypesHint"></div>
+              </details>
+              <p class="info-tip" role="tooltip" id="encTypesHint">Rooms roll only creatures of the types that are on</p>
+              <p class="need-one" id="need-encTypes" hidden>At least 1 creature type must be selected.</p>
               <details class="sources" id="encSources" hidden>
                 <summary>Sources <span class="optional" id="encBooksCount"></span></summary>
                 <div class="legend-links"><button type="button" class="link-btn" data-books="all">All</button><button type="button" class="link-btn" data-books="none">None</button><button type="button" class="link-btn" data-books="default">Default</button><button type="button" class="link-btn" data-books="5e">5e</button><button type="button" class="link-btn" data-books="5.5e">5.5e</button></div>
